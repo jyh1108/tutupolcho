@@ -1,9 +1,10 @@
 /**
- * 솔로 전투 시스템
- * - 자동사냥 / AI 팀원 완전 제거
- * - 직업별 고유 평타 (검술사 3갈래 검기 / 마법사 유도 별탄 / 궁수 관통 화살)
- * - 슬라임 몬스터: 접촉 대미지 + 가끔씩 1발 탄막 발사
- * - 장착 스킬(Q/E/R) 동적 실행 + 스킬북 드롭 + 보물상자 3택 스킬 카드
+ * 전투 시뮬레이션 시스템 (1단계: 2D 다크앤다커 PvP 던전 기반)
+ * - 현재 로컬 플레이어가 속한 방(roomId)의 독립 상태(room.enemies, room.boss, room.chests, room.drops)를 직접 시뮬레이션
+ * - 포탈 채널링 중 이동하거나 피격 시 즉시 취소
+ * - 방의 모든 몬스터를 처치해야만 상자 잠금 해제
+ * - 기본 몬스터 6종 + 비네임드 엘리트(강화 패턴, 좋은 템 확정 드랍 없음) + 보스 1마리(기본 공격)
+ * - 스킬 파밍 드롭 제거 (캐릭터 해금 스킬 데이터 사용)
  */
 window.Abyss.Systems.Combat = (function () {
   const { Utils, Config, Data, Systems } = window.Abyss;
@@ -11,55 +12,29 @@ window.Abyss.Systems.Combat = (function () {
   let world = null;
 
   function createWorld(stageData) {
-    const cls = Systems.Storage.getClassData();
-    const stats = Systems.Storage.getComputedHeroStats();
-    const { CX, CY } = Config.ARENA;
+    const dungeon = Systems.Dungeon.getDungeon();
+    const players = Systems.PlayerManager.initForDungeon(dungeon);
+    const localPlayer = Systems.PlayerManager.getLocalPlayer();
 
     world = {
       stage: stageData,
-      classData: cls,
       elapsed: 0,
-      portalLockTimer: 0.7,
       shakeTime: 0,
       shakeMag: 0,
       kills: 0,
       stageLoot: [],
       stageGoldEarned: 0,
-      pendingSkillEvent: null,
+      bossDefeated: false,
 
-      hero: {
-        x: CX,
-        y: CY + 110,
-        facing: -Math.PI / 2,
-        facingFlip: false,
-        hp: stats.maxHp,
-        shield: 0,
-        ...stats,
-        fireTimer: 0,
-        dashTimer: 0,
-        dashVx: 0,
-        dashVy: 0,
-        invulnTimer: 0,
-        afterimages: []
-      },
+      // 멀티플레이 대비 플레이어 배열 참조 + 현재 로컬 플레이어 편의 참조
+      players,
+      hero: localPlayer,
+      classData: localPlayer.classData,
 
-      cooldowns: {
-        slotQ: 0,
-        slotE: 0,
-        slotR: 0,
-        dash: 0,
-        potion: 0
-      },
-      potions: Config.POTION_CHARGES,
-
-      enemies: [],
-      boss: null,
+      // 현재 보고 있는 방의 일시적 이펙트/투사체 (방 이동 시 초기화)
       playerBullets: [],
       enemyBullets: [],
       telegraphs: [],
-      lasers: [],
-      drops: [],
-      chest: null,
       particles: [],
       floatTexts: [],
       shockwaves: [],
@@ -69,132 +44,52 @@ window.Abyss.Systems.Combat = (function () {
     return world;
   }
 
-  function getWorld() { return world; }
-
-  function syncHeroStatsFromStorage() {
-    if (!world) return;
-    const st = Systems.Storage.getComputedHeroStats();
-    const h = world.hero;
-    const ratio = h.maxHp > 0 ? h.hp / h.maxHp : 1;
-    Object.assign(h, st);
-    h.hp = Math.min(h.maxHp, Math.max(1, Math.round(h.maxHp * ratio)));
+  function getWorld() {
+    return world;
   }
 
-  function setupRoom(room, enteredFrom = null) {
-    const { CX, CY, PORTAL_DIST } = Config.ARENA;
-    world.enemies = [];
-    world.boss = null;
+  function getActiveRoom() {
+    const p = Systems.PlayerManager.getLocalPlayer();
+    return p ? Systems.Dungeon.getRoom(p.roomId) : null;
+  }
+
+  function syncHeroStatsFromStorage() {
+    Systems.PlayerManager.syncLocalPlayerFromAdapter();
+  }
+
+  // 방 진입 시 일시 이펙트만 정리 (몬스터/상자/드롭은 방 객체에 독립 유지!)
+  function onEnterRoom(room) {
+    if (!world || !room) return;
+    room.visited = true;
     world.playerBullets = [];
     world.enemyBullets = [];
     world.telegraphs = [];
-    world.lasers = [];
-    world.drops = [];
-    world.chest = null;
+    world.particles = [];
     world.shockwaves = [];
     world.lightningArcs = [];
-    world.portalLockTimer = 0.75;
 
-    let spawnX = CX, spawnY = CY + 125;
-    if (enteredFrom === "N") { spawnX = CX; spawnY = CY - PORTAL_DIST + 58; }
-    else if (enteredFrom === "S") { spawnX = CX; spawnY = CY + PORTAL_DIST - 58; }
-    else if (enteredFrom === "W") { spawnX = CX - PORTAL_DIST + 58; spawnY = CY; }
-    else if (enteredFrom === "E") { spawnX = CX + PORTAL_DIST - 58; spawnY = CY; }
-
-    world.hero.x = spawnX;
-    world.hero.y = spawnY;
-    clampToArena(world.hero);
-
-    if (room.type === "treasure") {
-      room.cleared = true;
-      if (!room.chestOpened) {
-        world.chest = { x: CX, y: CY - 10, radius: 32, pulse: 0 };
-      }
-      Systems.UI.showRoomBanner("✨ 보물 방", room.chestOpened ? "이미 보물을 회수했습니다" : "상자를 열면 장비와 3택 스킬 카드를 획득합니다!");
-      return;
-    }
-
-    if (room.cleared) {
-      Systems.UI.showRoomBanner("클리어된 구역", "포탈을 통해 인접 방으로 이동하세요");
-      return;
-    }
+    const coordLabel = `(${room.x + 1}, ${room.y + 1})`;
+    const dummiesHere = Systems.PlayerManager.getPlayersInRoom(room.id).filter((p) => p.isDummy);
 
     if (room.type === "boss") {
-      spawnBoss(world.stage.boss);
-      Systems.UI.showRoomBanner("⚠ BOSS 구역", world.stage.boss.name);
-      return;
-    }
-
-    // 초반 슬라임 무리 스폰
-    const scale = world.stage.enemyScale;
-    const count = room.type === "start" ? 4 : Utils.randInt(5, 7);
-    const pool = world.stage.enemyPool;
-
-    for (let i = 0; i < count; i++) {
-      const typeKey = Utils.pick(pool);
-      const base = Data.Stages.ENEMY_TYPES[typeKey];
-      const ang = (Math.PI * 2 * i) / count + Utils.rand(-0.35, 0.35);
-      const dist = Utils.rand(75, 160);
-      let ex = CX + Math.cos(ang) * dist;
-      let ey = CY + Math.sin(ang) * dist;
-
-      if (Utils.dist(ex, ey, world.hero.x, world.hero.y) < 120) {
-        ex = CX - Math.cos(ang) * dist;
-        ey = CY - Math.sin(ang) * dist;
+      if (room.boss) {
+        Systems.UI.showRoomBanner(`⚠ 보스 방 ${coordLabel}`, room.boss.name);
+      } else {
+        Systems.UI.showRoomBanner(`보스 방 ${coordLabel} (클리어)`, "보스가 이미 처치된 방입니다");
       }
-
-      world.enemies.push({
-        id: Utils.uid(),
-        typeKey,
-        spriteKey: base.spriteKey,
-        name: base.name,
-        x: ex,
-        y: ey,
-        hp: Math.round(base.hp * scale),
-        maxHp: Math.round(base.hp * scale),
-        atk: Math.round(base.atk * scale),
-        contactDmg: Math.round(base.contactDmg * scale),
-        speed: base.speed,
-        radius: base.radius,
-        drawSize: base.drawSize,
-        bulletColor: base.bulletColor,
-        bulletSpeed: base.bulletSpeed,
-        pattern: base.pattern,
-        fireCd: base.fireCd,
-        fireTimer: Utils.rand(1.1, base.fireCd + 0.9),
-        hopPhase: Utils.rand(0, Math.PI * 2),
-        gold: Math.round(base.gold * scale),
-        hitFlash: 0
-      });
+    } else if (room.cleared) {
+      const sub = dummiesHere.length > 0
+        ? "이 방에 다른 플레이어(더미)가 있습니다"
+        : "이미 클리어한 방입니다 (몬스터 리스폰 없음)";
+      Systems.UI.showRoomBanner(`방 ${coordLabel} · 클리어`, sub);
+    } else if (room.hasElite) {
+      Systems.UI.showRoomBanner(`방 ${coordLabel} · 엘리트 출현`, "모든 몬스터를 처치하면 상자가 열립니다");
+    } else {
+      const sub = dummiesHere.length > 0
+        ? "다른 플레이어(더미)가 같은 방에 있습니다!"
+        : "몬스터를 모두 잡아야 상자 잠금이 풀립니다";
+      Systems.UI.showRoomBanner(`던전 구역 ${coordLabel}`, sub);
     }
-
-    Systems.UI.showRoomBanner(
-      room.type === "start" ? `${world.stage.id} 던전 진입` : "슬라임 구역",
-      "슬라임 접촉과 탄막을 피해 모두 처치하세요!"
-    );
-  }
-
-  function spawnBoss(b) {
-    const { CX, CY } = Config.ARENA;
-    world.boss = {
-      id: "boss_" + Utils.uid(),
-      name: b.name,
-      spriteKey: b.spriteKey,
-      x: CX,
-      y: CY - 68,
-      hp: b.hp,
-      maxHp: b.hp,
-      atk: b.atk,
-      contactDmg: b.contactDmg,
-      radius: b.radius,
-      drawSize: b.drawSize,
-      speed: b.speed,
-      patterns: b.patterns,
-      patternIdx: 0,
-      actionTimer: 1.5,
-      enraged: false,
-      hitFlash: 0,
-      animTime: 0
-    };
   }
 
   function clampToArena(ent) {
@@ -210,25 +105,28 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function addShake(time, mag) {
+    if (!world) return;
     world.shakeTime = Math.max(world.shakeTime, time);
     world.shakeMag = Math.max(world.shakeMag, mag);
   }
 
-  function addFloatText(x, y, text, color = "#fff", size = 16, bold = false) {
+  function addFloatText(x, y, text, color = "#fff", size = 15, bold = false) {
+    if (!world) return;
     world.floatTexts.push({
-      x: x + Utils.rand(-12, 12),
+      x: x + Utils.rand(-10, 10),
       y: y + Utils.rand(-8, 6),
-      vy: -48,
+      vy: -46,
       text: String(text),
       color,
       size,
       bold,
-      life: 0.72,
-      maxLife: 0.72
+      life: 0.78,
+      maxLife: 0.78
     });
   }
 
   function spawnParticles(x, y, color, count = 8, speed = 130, size = 4) {
+    if (!world) return;
     for (let i = 0; i < count; i++) {
       const a = Utils.rand(0, Math.PI * 2);
       const sp = Utils.rand(speed * 0.35, speed);
@@ -238,79 +136,84 @@ window.Abyss.Systems.Combat = (function () {
         vy: Math.sin(a) * sp,
         color,
         size: Utils.rand(size * 0.6, size * 1.3),
-        life: Utils.rand(0.22, 0.55),
-        maxLife: 0.55
+        life: Utils.rand(0.22, 0.52),
+        maxLife: 0.52
       });
     }
   }
 
-  // ==================== 동적 스킬 슬롯(Q / E / R) 실행 ====================
+  // ==================== 스킬 슬롯 실행 (해금 스킬 데이터 기반) ====================
   function useSkillSlot(slotKey) {
-    if (!world || world.cooldowns[slotKey] > 0) return;
-    const save = Systems.Storage.get();
-    const skillId = save.equippedSkills[slotKey];
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = getActiveRoom();
+    if (!world || !p || !room || p.cooldowns[slotKey] > 0) return;
+
+    const skillId = p.equippedSkills[slotKey];
     const sk = Data.Skills[skillId];
-    if (!sk) return;
+    const lv = p.unlockedSkills[skillId] || 0;
+    if (!sk || lv <= 0) return; // 해금되지 않은 스킬은 사용 불가
 
-    const lv = save.unlockedSkills[skillId] || 1;
+    // 스킬 시전 시 포탈 채널링 취소
+    Systems.Portal.cancelChanneling(p, "스킬 사용", () => {
+      addFloatText(p.x, p.y - 32, "포탈 취소!", "#ff9f5a", 13, true);
+    });
+
     const lvMult = 1 + (lv - 1) * 0.14;
-    world.cooldowns[slotKey] = sk.cooldown;
+    p.cooldowns[slotKey] = sk.cooldown;
 
-    const h = world.hero;
-    const target = findNearestEnemy(h.x, h.y);
-    const aim = target ? Utils.angle(h.x, h.y, target.x, target.y) : h.facing;
+    const target = findNearestTarget(room, p.x, p.y);
+    const aim = target ? Utils.angle(p.x, p.y, target.x, target.y) : p.facing;
 
     if (sk.clearsAllBullets) {
       Systems.Audio.playUltimate();
-      addShake(0.42, 10);
+      addShake(0.4, 9);
       world.enemyBullets.forEach((b) => spawnParticles(b.x, b.y, sk.color, 2, 65, 3));
       world.enemyBullets = [];
     } else {
       Systems.Audio.playSkill();
-      addShake(0.16, 6);
+      addShake(0.15, 5);
     }
 
-    // 스킬별 고유 효과 실행
     if (skillId === "cross_slash") {
       for (let i = 0; i < 8; i++) {
-        spawnPlayerBullet(h.x, h.y, aim + (Math.PI * 2 * i) / 8, 460, h.atk * sk.damageMult * lvMult, sk.color, "slash", true, 14);
+        spawnPlayerBullet(p.x, p.y, aim + (Math.PI * 2 * i) / 8, 460, p.atk * sk.damageMult * lvMult, sk.color, "slash", true, 14);
       }
       [-0.18, 0, 0.18].forEach((off) => {
-        spawnPlayerBullet(h.x, h.y, aim + off, 540, h.atk * sk.damageMult * 0.85 * lvMult, "#fff2a8", "slash", true, 16);
+        spawnPlayerBullet(p.x, p.y, aim + off, 540, p.atk * sk.damageMult * 0.85 * lvMult, "#fff2a8", "slash", true, 16);
       });
     } else if (skillId === "arcane_barrage") {
       const cnt = sk.count || 7;
       for (let i = 0; i < cnt; i++) {
-        const off = ((i - (cnt - 1) / 2) * 0.24);
-        spawnPlayerBullet(h.x, h.y, aim + off, 380, h.atk * sk.damageMult * lvMult, sk.color, "magic", false, 10, true);
+        const off = (i - (cnt - 1) / 2) * 0.24;
+        spawnPlayerBullet(p.x, p.y, aim + off, 380, p.atk * sk.damageMult * lvMult, sk.color, "magic", false, 10, true);
       }
     } else if (skillId === "piercing_volley") {
       for (let i = -3; i <= 3; i++) {
-        spawnPlayerBullet(h.x, h.y, aim + i * 0.12, 600, h.atk * sk.damageMult * lvMult, sk.color, "arrow", true, 11);
+        spawnPlayerBullet(p.x, p.y, aim + i * 0.12, 600, p.atk * sk.damageMult * lvMult, sk.color, "arrow", true, 11);
       }
     } else if (skillId === "flame_vortex") {
       for (let i = 0; i < 12; i++) {
-        spawnPlayerBullet(h.x, h.y, aim + (Math.PI * 2 * i) / 12, 390, h.atk * sk.damageMult * lvMult, sk.color, "magic", true, 12);
+        spawnPlayerBullet(p.x, p.y, aim + (Math.PI * 2 * i) / 12, 390, p.atk * sk.damageMult * lvMult, sk.color, "magic", true, 12);
       }
-      world.shockwaves.push({ x: h.x, y: h.y, r: 16, maxR: 130, color: sk.color, life: 0.35, maxLife: 0.35 });
+      world.shockwaves.push({ x: p.x, y: p.y, r: 16, maxR: 130, color: sk.color, life: 0.35, maxLife: 0.35 });
     } else if (skillId === "chain_lightning") {
-      const targets = getAllTargets()
-        .map((e) => ({ e, d: Utils.dist(h.x, h.y, e.x, e.y) }))
+      const targets = getRoomTargets(room)
+        .map((e) => ({ e, d: Utils.dist(p.x, p.y, e.x, e.y) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, sk.maxTargets || 5);
-      let prevX = h.x, prevY = h.y;
+      let prevX = p.x, prevY = p.y;
       targets.forEach(({ e }) => {
         world.lightningArcs.push({ x1: prevX, y1: prevY, x2: e.x, y2: e.y, life: 0.28, maxLife: 0.28 });
-        damageEnemy(e, h.atk * sk.damageMult * lvMult, h.critRate + 0.15, h.critMult, sk.color);
+        damageEnemy(room, e, p.atk * sk.damageMult * lvMult, p.critRate + 0.15, p.critMult, sk.color);
         spawnParticles(e.x, e.y, sk.color, 10, 140, 4);
         prevX = e.x; prevY = e.y;
       });
     } else if (skillId === "whirlwind_guard" || skillId === "abyss_pulse" || skillId === "gale_step" || skillId === "abyss_shield") {
       const rad = sk.radius || 165;
-      world.shockwaves.push({ x: h.x, y: h.y, r: 18, maxR: rad, color: sk.color, life: 0.38, maxLife: 0.38 });
+      world.shockwaves.push({ x: p.x, y: p.y, r: 18, maxR: rad, color: sk.color, life: 0.38, maxLife: 0.38 });
       if (sk.clearsBullets) {
         world.enemyBullets = world.enemyBullets.filter((b) => {
-          if (Utils.dist(h.x, h.y, b.x, b.y) <= rad) {
+          if (Utils.dist(p.x, p.y, b.x, b.y) <= rad) {
             spawnParticles(b.x, b.y, sk.color, 3, 70, 3);
             return false;
           }
@@ -318,17 +221,16 @@ window.Abyss.Systems.Combat = (function () {
         });
       }
       if (sk.shieldRatio) {
-        h.shield = Math.min(Math.round(h.maxHp * 0.6), h.shield + Math.round(h.maxHp * sk.shieldRatio * lvMult));
-        addFloatText(h.x, h.y - 26, "보호막!", "#6be6ff", 16, true);
+        p.shield = Math.min(Math.round(p.maxHp * 0.6), p.shield + Math.round(p.maxHp * sk.shieldRatio * lvMult));
+        addFloatText(p.x, p.y - 26, "보호막!", "#6be6ff", 16, true);
       }
-      getAllTargets().forEach((e) => {
-        if (Utils.dist(h.x, h.y, e.x, e.y) <= rad + e.radius) {
-          damageEnemy(e, h.atk * sk.damageMult * lvMult, h.critRate, h.critMult, sk.color);
-          // 슬라임 넉백
-          if (!world.boss || e.id !== world.boss.id) {
-            const ka = Utils.angle(h.x, h.y, e.x, e.y);
-            e.x += Math.cos(ka) * 42;
-            e.y += Math.sin(ka) * 42;
+      getRoomTargets(room).forEach((e) => {
+        if (Utils.dist(p.x, p.y, e.x, e.y) <= rad + e.radius) {
+          damageEnemy(room, e, p.atk * sk.damageMult * lvMult, p.critRate, p.critMult, sk.color);
+          if (!room.boss || e.id !== room.boss.id) {
+            const ka = Utils.angle(p.x, p.y, e.x, e.y);
+            e.x += Math.cos(ka) * 38;
+            e.y += Math.sin(ka) * 38;
             clampToArena(e);
           }
         }
@@ -338,374 +240,359 @@ window.Abyss.Systems.Combat = (function () {
       world.shockwaves.push({ x: CX, y: CY, r: 22, maxR: 280, color: sk.color, life: 0.55, maxLife: 0.55 });
       if (skillId === "spirit_tempest") {
         for (let i = 0; i < 16; i++) {
-          spawnPlayerBullet(h.x, h.y, (Math.PI * 2 * i) / 16, 560, h.atk * 2.2 * lvMult, sk.color, "arrow", true, 12);
+          spawnPlayerBullet(p.x, p.y, (Math.PI * 2 * i) / 16, 560, p.atk * 2.2 * lvMult, sk.color, "arrow", true, 12);
         }
       }
-      getAllTargets().forEach((e) => {
-        damageEnemy(e, h.atk * sk.damageMult * lvMult, h.critRate + 0.2, h.critMult, sk.color);
+      getRoomTargets(room).forEach((e) => {
+        damageEnemy(room, e, p.atk * sk.damageMult * lvMult, p.critRate + 0.2, p.critMult, sk.color);
         spawnParticles(e.x, e.y, sk.color, 16, 185, 5);
       });
-      if (sk.healRatio) healHero(h.maxHp * sk.healRatio);
-      addFloatText(h.x, h.y - 30, sk.name + "!", sk.color, 18, true);
+      if (sk.healRatio) healPlayer(p, p.maxHp * sk.healRatio);
+      addFloatText(p.x, p.y - 30, sk.name + "!", sk.color, 18, true);
     }
   }
 
   function useDash() {
-    if (!world || world.cooldowns.dash > 0) return;
+    const p = Systems.PlayerManager.getLocalPlayer();
+    if (!world || !p || p.cooldowns.dash > 0) return;
+
+    Systems.Portal.cancelChanneling(p, "대시", () => {
+      addFloatText(p.x, p.y - 32, "포탈 취소!", "#ff9f5a", 13, true);
+    });
+
     const dCfg = Config.DASH;
-    world.cooldowns.dash = dCfg.cooldown;
+    p.cooldowns.dash = dCfg.cooldown;
     Systems.Audio.playDash();
 
-    const h = world.hero;
     const mv = Systems.Input.getMoveVector();
-    const dx = mv.active ? mv.x : Math.cos(h.facing);
-    const dy = mv.active ? mv.y : Math.sin(h.facing);
+    const dx = mv.active ? mv.x : Math.cos(p.facing);
+    const dy = mv.active ? mv.y : Math.sin(p.facing);
     const len = Math.hypot(dx, dy) || 1;
-    h.dashVx = (dx / len) * h.speed * dCfg.speedMult;
-    h.dashVy = (dy / len) * h.speed * dCfg.speedMult;
-    h.dashTimer = dCfg.duration;
-    h.invulnTimer = Math.max(h.invulnTimer, dCfg.invulnDuration);
-    spawnParticles(h.x, h.y, world.classData.ringColor, 12, 130, 4);
+    p.dashVx = (dx / len) * p.speed * dCfg.speedMult;
+    p.dashVy = (dy / len) * p.speed * dCfg.speedMult;
+    p.dashTimer = dCfg.duration;
+    p.invulnTimer = Math.max(p.invulnTimer, dCfg.invulnDuration);
+    spawnParticles(p.x, p.y, p.classData.ringColor, 12, 130, 4);
   }
 
   function usePotion() {
-    if (!world || world.potions <= 0 || world.cooldowns.potion > 0) return;
-    if (world.hero.hp >= world.hero.maxHp) return;
-    world.potions -= 1;
-    world.cooldowns.potion = Config.POTION_COOLDOWN;
+    const p = Systems.PlayerManager.getLocalPlayer();
+    if (!world || !p || p.potions <= 0 || p.cooldowns.potion > 0) return;
+    if (p.hp >= p.maxHp) return;
+    p.potions -= 1;
+    p.cooldowns.potion = Config.POTION_COOLDOWN;
     Systems.Audio.playHeal();
-    healHero(world.hero.maxHp * Config.POTION_HEAL_RATIO);
+    healPlayer(p, p.maxHp * Config.POTION_HEAL_RATIO);
   }
 
-  function healHero(amount) {
-    const h = world.hero;
+  function healPlayer(p, amount) {
     const val = Math.round(amount);
-    h.hp = Math.min(h.maxHp, h.hp + val);
-    addFloatText(h.x, h.y - 24, `+${val}`, "#69ff7a", 15, true);
-    spawnParticles(h.x, h.y, "#69ff7a", 8, 90, 3);
+    p.hp = Math.min(p.maxHp, p.hp + val);
+    addFloatText(p.x, p.y - 24, `+${val}`, "#69ff7a", 15, true);
+    spawnParticles(p.x, p.y, "#69ff7a", 8, 90, 3);
   }
 
-  // ==================== 메인 업데이트 ====================
+  // ==================== 메인 프레임 업데이트 ====================
   function update(dt) {
     if (!world) return null;
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = getActiveRoom();
+    if (!p || !room) return null;
 
     world.elapsed += dt;
-    if (world.portalLockTimer > 0) world.portalLockTimer -= dt;
     if (world.shakeTime > 0) world.shakeTime -= dt;
 
-    Object.keys(world.cooldowns).forEach((k) => {
-      if (world.cooldowns[k] > 0) world.cooldowns[k] = Math.max(0, world.cooldowns[k] - dt);
+    Object.keys(p.cooldowns).forEach((k) => {
+      if (p.cooldowns[k] > 0) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt);
     });
 
-    const room = Systems.Dungeon.getCurrentRoom();
+    const mv = Systems.Input.getMoveVector();
+    updateLocalPlayer(p, room, dt, mv);
+    Systems.PlayerManager.updateDummies(dt, clampToArena);
 
-    updateHero(dt);
-    updateEnemies(dt);
-    if (world.boss) updateBoss(dt);
-    updateTelegraphs(dt);
-    updateLasers(dt);
-    updateBullets(dt);
-    const pickupEvent = updateDropsAndChest(dt, room);
+    // 포탈 채널링 업데이트 (portalSpeed 반영, 이동/피격 시 취소)
+    const teleported = Systems.Portal.updatePlayerPortal(p, room, dt, mv.active, {
+      onStart: (portal, dur) => {
+        addFloatText(p.x, p.y - 34, `포탈 채널링 (${dur.toFixed(1)}s)`, "#7deeff", 13, true);
+      },
+      onCancel: (reason) => {
+        addFloatText(p.x, p.y - 34, `채널링 취소 (${reason})`, "#ff7a6b", 13, true);
+      }
+    });
+
+    if (teleported) {
+      Systems.Audio.playPortal();
+      const nextRoom = Systems.Dungeon.getRoom(teleported.toRoomId);
+      onEnterRoom(nextRoom);
+      return "ROOM_CHANGED";
+    }
+
+    updateRoomMonsters(room, p, dt);
+    if (room.boss) updateRoomBoss(room, p, dt);
+    updateTelegraphs(room, p, dt);
+    updateBullets(room, p, dt);
+    updateRoomChestsAndDrops(room, p, dt);
     updateEffects(dt);
 
-    if (pickupEvent) return pickupEvent;
-
-    // 방 클리어 판정
-    if (!room.cleared && world.enemies.length === 0 && !world.boss) {
-      room.cleared = true;
+    // 방 몬스터 전멸 시 상자 잠금 자동 해제
+    const newlyCleared = Systems.Room.updateChestLocks(room);
+    if (newlyCleared) {
       if (room.type === "boss") {
-        return handleStageVictory();
-      } else {
+        world.bossDefeated = true;
+        Systems.Audio.playVictory();
+        Systems.CharacterAdapter.onDungeonBossDefeated(world.stage.index);
+        Systems.CharacterAdapter.grantGold(world.stage.clearGold);
+        world.stageGoldEarned += world.stage.clearGold;
+        Systems.CharacterAdapter.grantExp(140 + world.stage.index * 70);
+        Systems.UI.showRoomBanner("보스 처치!", "보스방 상자 잠금이 해제되었습니다!");
+      } else if (room.chests.length > 0) {
         Systems.Audio.playPortal();
-        Systems.UI.showRoomBanner("구역 클리어!", "포탈이 열렸습니다. 다음 방으로 이동하세요");
+        Systems.UI.showRoomBanner("방 클리어!", "상자 잠금이 해제되었습니다");
+      } else {
+        Systems.UI.showRoomBanner("방 클리어!", "포탈에서 멈춰 채널링하면 옆 방으로 이동합니다");
       }
     }
 
-    // 포탈 이동
-    if (room.cleared && world.portalLockTimer <= 0) {
-      const portals = Systems.Dungeon.getPortalPositions(room);
-      for (const p of portals) {
-        if (Utils.dist(world.hero.x, world.hero.y, p.x, p.y) < Config.ARENA.PORTAL_RADIUS + 10) {
-          Systems.Audio.playPortal();
-          const moved = Systems.Dungeon.moveThroughPortal(p.dir);
-          if (moved) {
-            setupRoom(moved.room, moved.enteredFrom);
-            return "ROOM_CHANGED";
-          }
-        }
-      }
-    }
-
-    if (world.hero.hp <= 0) return "GAME_OVER";
+    if (p.hp <= 0) return "GAME_OVER";
     return null;
   }
 
-  function handleStageVictory() {
-    Systems.Audio.playVictory();
-    const stage = world.stage;
-    Systems.Storage.markStageCleared(stage.index);
-    Systems.Storage.addGold(stage.clearGold);
-    world.stageGoldEarned += stage.clearGold;
-    Systems.Storage.addExp(120 + stage.index * 70);
+  // ==================== 로컬 플레이어 이동 & 기본 공격 ====================
+  function updateLocalPlayer(p, room, dt, mv) {
+    if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    p.afterimages.forEach((a) => (a.life -= dt));
+    p.afterimages = p.afterimages.filter((a) => a.life > 0);
 
-    const dropCount = stage.index >= 4 ? 2 : 1;
-    for (let i = 0; i < dropCount; i++) {
-      const item = Data.Items.generateItem(stage.index, true);
-      Systems.Storage.addItem(item);
-      world.stageLoot.push(item);
+    if (p.dashTimer > 0) {
+      p.dashTimer -= dt;
+      p.x += p.dashVx * dt;
+      p.y += p.dashVy * dt;
+      p.afterimages.push({ x: p.x, y: p.y, life: 0.22 });
+    } else if (mv.active) {
+      p.x += mv.x * p.speed * dt;
+      p.y += mv.y * p.speed * dt;
+      p.facing = Math.atan2(mv.y, mv.x);
+      if (Math.abs(mv.x) > 0.1) p.facingFlip = mv.x < 0;
     }
+    clampToArena(p);
 
-    // 보스 격파 보상으로 스킬북 1종 자동 해금/강화 기록
-    const allSkillIds = Object.keys(Data.Skills);
-    const bonusSkill = Utils.pick(allSkillIds);
-    const res = Systems.Storage.unlockOrUpgradeSkill(bonusSkill);
-    world.stageLoot.push({
-      isSkillBook: true,
-      name: `${Data.Skills[bonusSkill].name} ${res.isNew ? "해금!" : `Lv.${res.level}`}`,
-      icon: Data.Skills[bonusSkill].icon,
-      rarity: Data.Skills[bonusSkill].rarity
-    });
+    // 포탈 채널링 중에는 기본 공격 중단 (채널링 집중)
+    if (p.channeling && p.channeling.active) return;
 
-    return "STAGE_CLEAR";
-  }
+    p.fireTimer -= dt;
+    const target = findNearestTarget(room, p.x, p.y);
+    if (target && p.fireTimer <= 0) {
+      p.fireTimer = p.fireInterval;
+      const ang = Utils.angle(p.x, p.y, target.x, target.y);
+      p.facing = ang;
+      if (Math.cos(ang) < -0.15) p.facingFlip = true;
+      else if (Math.cos(ang) > 0.15) p.facingFlip = false;
 
-  // ==================== 수동 영웅 이동 & 직업별 기본 공격 ====================
-  function updateHero(dt) {
-    const h = world.hero;
-    if (h.invulnTimer > 0) h.invulnTimer -= dt;
-
-    h.afterimages.forEach((a) => (a.life -= dt));
-    h.afterimages = h.afterimages.filter((a) => a.life > 0);
-
-    if (h.dashTimer > 0) {
-      h.dashTimer -= dt;
-      h.x += h.dashVx * dt;
-      h.y += h.dashVy * dt;
-      h.afterimages.push({ x: h.x, y: h.y, life: 0.22 });
-    } else {
-      const mv = Systems.Input.getMoveVector();
-      if (mv.active) {
-        h.x += mv.x * h.speed * dt;
-        h.y += mv.y * h.speed * dt;
-        h.facing = Math.atan2(mv.y, mv.x);
-        if (Math.abs(mv.x) > 0.1) h.facingFlip = mv.x < 0;
-      }
-    }
-    clampToArena(h);
-
-    // 전투 중 가장 가까운 적을 향해 직업별 기본 공격 발사
-    h.fireTimer -= dt;
-    const target = findNearestEnemy(h.x, h.y);
-    if (target && h.fireTimer <= 0) {
-      h.fireTimer = h.fireInterval;
-      const ang = Utils.angle(h.x, h.y, target.x, target.y);
-      h.facing = ang;
-      if (Math.cos(ang) < -0.15) h.facingFlip = true;
-      else if (Math.cos(ang) > 0.15) h.facingFlip = false;
-
-      const cls = world.classData;
+      const cls = p.classData;
       if (cls.id === "swordsman") {
         Systems.Audio.playSlash();
         [-0.14, 0, 0.14].forEach((off, idx) => {
-          spawnPlayerBullet(h.x, h.y, ang + off, 510, h.atk * (idx === 1 ? 0.65 : 0.42), cls.bulletColor, "slash", false, 10);
+          spawnPlayerBullet(p.x, p.y, ang + off, 510, p.atk * (idx === 1 ? 0.65 : 0.42), cls.bulletColor, "slash", false, 10);
         });
       } else if (cls.id === "mage") {
         Systems.Audio.playMagic();
         [-0.22, 0, 0.22].forEach((off) => {
-          spawnPlayerBullet(h.x, h.y, ang + off, 390, h.atk * 0.5, cls.bulletColor, "magic", false, 9, true);
+          spawnPlayerBullet(p.x, p.y, ang + off, 390, p.atk * 0.5, cls.bulletColor, "magic", false, 9, true);
         });
       } else if (cls.id === "ranger") {
         Systems.Audio.playArrow();
         [-0.06, 0.06].forEach((off) => {
-          spawnPlayerBullet(h.x, h.y, ang + off, 610, h.atk * 0.55, cls.bulletColor, "arrow", true, 8);
+          spawnPlayerBullet(p.x, p.y, ang + off, 610, p.atk * 0.55, cls.bulletColor, "arrow", true, 8);
         });
       }
     }
   }
 
-  // ==================== 슬라임 몬스터 (접촉 대미지 + 가끔 1발 탄막) ====================
-  function updateEnemies(dt) {
-    const h = world.hero;
-    for (const e of world.enemies) {
+  // ==================== 다크 판타지 기본 몬스터 6종 + 비네임드 엘리트 AI ====================
+  function updateRoomMonsters(room, p, dt) {
+    for (const e of room.enemies) {
       if (e.hitFlash > 0) e.hitFlash -= dt;
-      e.hopPhase += dt * 4.5;
+      e.animPhase += dt * (e.behavior === "swooper" ? 8.5 : 4.2);
 
-      const d = Utils.dist(e.x, e.y, h.x, h.y);
-      const ang = Utils.angle(e.x, e.y, h.x, h.y);
+      const d = Utils.dist(e.x, e.y, p.x, p.y);
+      const ang = Utils.angle(e.x, e.y, p.x, p.y);
 
-      // 슬라임이 플레이어를 향해 통통 튀며 접근
-      if (d > 4) {
-        const hopBoost = 0.75 + Math.abs(Math.sin(e.hopPhase)) * 0.45;
-        e.x += Math.cos(ang) * e.speed * hopBoost * dt;
-        e.y += Math.sin(ang) * e.speed * hopBoost * dt;
-        clampToArena(e);
+      // 행동 패턴별 이동
+      if (e.behavior === "ranged_kiter") {
+        if (d > e.preferredDist + 24) {
+          e.x += Math.cos(ang) * e.speed * dt;
+          e.y += Math.sin(ang) * e.speed * dt;
+        } else if (d < e.preferredDist - 28) {
+          e.x -= Math.cos(ang) * e.speed * 0.85 * dt;
+          e.y -= Math.sin(ang) * e.speed * 0.85 * dt;
+        } else {
+          e.x += Math.cos(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.55 * dt;
+          e.y += Math.sin(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.55 * dt;
+        }
+      } else if (e.behavior === "swooper") {
+        const wobble = Math.sin(e.animPhase) * 0.85;
+        e.x += Math.cos(ang + wobble) * e.speed * dt;
+        e.y += Math.sin(ang + wobble) * e.speed * dt;
+      } else if (e.behavior === "skirmisher") {
+        const side = Math.sin(e.animPhase * 0.7) * 0.55;
+        if (d > e.preferredDist) {
+          e.x += Math.cos(ang + side) * e.speed * dt;
+          e.y += Math.sin(ang + side) * e.speed * dt;
+        } else {
+          e.x += Math.cos(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.85 * dt;
+          e.y += Math.sin(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.85 * dt;
+        }
+      } else {
+        // melee_cleave (해골 전사), tank_shambler (좀비), curse_caster (미라)
+        if (d > e.preferredDist) {
+          e.x += Math.cos(ang) * e.speed * dt;
+          e.y += Math.sin(ang) * e.speed * dt;
+        }
+      }
+      clampToArena(e);
+
+      // 접촉 피격
+      if (d < e.radius + p.radius - 2) {
+        damagePlayer(p, e.contactDmg, e.x, e.y);
       }
 
-      // 가까이 붙으면 접촉 대미지!
-      if (d < e.radius + h.radius - 2) {
-        damageHero(e.contactDmg, e.x, e.y);
-      }
-
-      // 가끔씩 탄 1발씩 발사
+      // 공격 패턴 (엘리트는 강화 패턴 사용)
       e.fireTimer -= dt;
       if (e.fireTimer <= 0) {
-        e.fireTimer = e.fireCd * Utils.rand(0.85, 1.25);
-        const radius = e.pattern === "single_heavy" ? 9 : 7;
-        spawnEnemyBullet(e.x, e.y, ang, e.bulletSpeed, e.atk, e.bulletColor, radius);
+        e.fireTimer = e.fireCd * Utils.rand(0.88, 1.18);
+        executeMonsterAttack(e, ang, d);
       }
     }
   }
 
-  // ==================== 보스 업데이트 ====================
-  function updateBoss(dt) {
-    const b = world.boss;
-    const h = world.hero;
+  function executeMonsterAttack(e, aim, distToPlayer) {
+    if (e.isElite) {
+      // 엘리트 강화 패턴 (체력 + 패턴 강화, 확정 레어 드랍 없음)
+      if (e.behavior === "ranged_kiter") {
+        [-0.24, -0.08, 0.08, 0.24].forEach((off) => {
+          spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed * 1.12, e.atk, e.bulletColor, 7);
+        });
+      } else if (e.behavior === "melee_cleave" || e.behavior === "tank_shambler") {
+        world.telegraphs.push({
+          type: "cone", x: e.x, y: e.y, angle: aim, spread: 0.95, radius: 135,
+          elapsed: 0, duration: 0.78, damage: e.atk * 1.25
+        });
+        for (let i = 0; i < 6; i++) {
+          spawnEnemyBullet(e.x, e.y, aim + (Math.PI * 2 * i) / 6, e.bulletSpeed * 0.9, e.atk * 0.85, e.bulletColor, 7);
+        }
+      } else {
+        [-0.28, 0, 0.28].forEach((off) => {
+          spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed * 1.05, e.atk, e.bulletColor, 8);
+        });
+        world.telegraphs.push({
+          type: "circle", x: e.x + Math.cos(aim) * 70, y: e.y + Math.sin(aim) * 70, radius: 36,
+          elapsed: 0, duration: 0.85, damage: e.atk * 1.1
+        });
+      }
+      return;
+    }
+
+    // 일반 몬스터 기본 공격
+    if (e.behavior === "ranged_kiter") {
+      spawnEnemyBullet(e.x, e.y, aim, e.bulletSpeed, e.atk, e.bulletColor, 6);
+    } else if (e.behavior === "melee_cleave") {
+      if (distToPlayer < 120) {
+        world.telegraphs.push({
+          type: "cone", x: e.x, y: e.y, angle: aim, spread: 0.75, radius: 96,
+          elapsed: 0, duration: 0.72, damage: e.atk
+        });
+      } else {
+        spawnEnemyBullet(e.x, e.y, aim, e.bulletSpeed, e.atk * 0.85, e.bulletColor, 6);
+      }
+    } else if (e.behavior === "curse_caster") {
+      [-0.18, 0.18].forEach((off) => {
+        spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk, e.bulletColor, 7);
+      });
+    } else {
+      spawnEnemyBullet(e.x, e.y, aim, e.bulletSpeed, e.atk, e.bulletColor, 6);
+    }
+  }
+
+  // ==================== 보스 AI (1단계: 자리 배치 & 기본 공격) ====================
+  function updateRoomBoss(room, p, dt) {
+    const b = room.boss;
     b.animTime += dt;
     if (b.hitFlash > 0) b.hitFlash -= dt;
 
-    if (!b.enraged && b.hp / b.maxHp <= 0.5) {
-      b.enraged = true;
-      addShake(0.4, 9);
-      addFloatText(b.x, b.y - b.radius - 10, "광폭화!", "#ff3855", 22, true);
-      world.shockwaves.push({ x: b.x, y: b.y, r: 20, maxR: 220, color: "#ff2644", life: 0.5, maxLife: 0.5 });
-    }
-
     const { CX, CY } = Config.ARENA;
-    const goalX = CX + Math.sin(b.animTime * 0.65) * 65;
-    const goalY = CY - 62 + Math.cos(b.animTime * 0.48) * 36;
-    b.x += (goalX - b.x) * dt * 1.2;
-    b.y += (goalY - b.y) * dt * 1.2;
+    const d = Utils.dist(b.x, b.y, p.x, p.y);
+    const aim = Utils.angle(b.x, b.y, p.x, p.y);
 
-    // 보스 몸통 접촉 대미지
-    if (Utils.dist(b.x, b.y, h.x, h.y) < b.radius + h.radius - 6) {
-      damageHero(b.contactDmg, b.x, b.y);
+    if (b.archetype === "minotaur") {
+      // 미노타우로스: 플레이어 쪽으로 묵직하게 추격
+      if (d > 68) {
+        b.x += Math.cos(aim) * b.speed * dt;
+        b.y += Math.sin(aim) * b.speed * dt;
+        clampToArena(b);
+      }
+    } else {
+      // 리치: 아레나 중앙 상단에서 완만하게 부유
+      const gx = CX + Math.sin(b.animTime * 0.65) * 58;
+      const gy = CY - 55 + Math.cos(b.animTime * 0.5) * 32;
+      b.x += (gx - b.x) * dt * 1.2;
+      b.y += (gy - b.y) * dt * 1.2;
     }
 
-    b.actionTimer -= dt;
-    if (b.actionTimer <= 0) {
-      const pat = b.patterns[b.patternIdx % b.patterns.length];
-      b.patternIdx++;
-      executeBossPattern(b, pat);
-      b.actionTimer = b.enraged ? 1.8 : 2.4;
+    if (d < b.radius + p.radius - 4) {
+      damagePlayer(p, b.contactDmg, b.x, b.y);
     }
-  }
 
-  function executeBossPattern(b, pat) {
-    const h = world.hero;
-    const aim = Utils.angle(b.x, b.y, h.x, h.y);
-    const { CX, CY, RADIUS } = Config.ARENA;
-
-    if (pat === "meteors") {
-      const count = b.enraged ? 5 : 4;
-      for (let i = 0; i < count; i++) {
-        let tx, ty;
-        if (i === 0) {
-          tx = h.x + Utils.rand(-18, 18);
-          ty = h.y + Utils.rand(-18, 18);
-        } else {
-          const a = Utils.rand(0, Math.PI * 2);
-          const r = Utils.rand(50, RADIUS - 55);
-          tx = CX + Math.cos(a) * r;
-          ty = CY + Math.sin(a) * r;
-        }
+    // 1단계 기본 공격 (세부 보스 패턴은 다음 단계에서 확장)
+    b.attackTimer -= dt;
+    if (b.attackTimer <= 0) {
+      b.attackTimer = b.attackCd;
+      if (b.archetype === "minotaur") {
         world.telegraphs.push({
-          type: "circle", x: tx, y: ty, radius: 44, elapsed: 0,
-          duration: b.enraged ? 0.98 : 1.18, damage: b.atk * 1.25
+          type: "cone", x: b.x, y: b.y, angle: aim, spread: 0.9, radius: 175,
+          elapsed: 0, duration: 0.95, damage: b.atk * 1.2
+        });
+        [-0.25, 0, 0.25].forEach((off) => {
+          spawnEnemyBullet(b.x, b.y, aim + off, 195, b.atk * 0.85, b.bulletColor, 8);
+        });
+      } else {
+        // 리치 기본 공격: 영혼탄 5갈래
+        [-0.36, -0.18, 0, 0.18, 0.36].forEach((off) => {
+          spawnEnemyBullet(b.x, b.y, aim + off, 180, b.atk * 0.9, b.bulletColor, 8);
         });
       }
-    } else if (pat === "laser_sweep") {
-      Systems.Audio.playLaser();
-      world.lasers.push({
-        ox: b.x, oy: b.y + 10, angle: aim - 0.55, sweepSpeed: b.enraged ? 0.8 : 0.62,
-        length: 440, width: 18, elapsed: 0, chargeTime: 0.82, activeTime: 1.35, damage: b.atk * 0.9, tickTimer: 0
-      });
-    } else if (pat === "cone_cleave") {
-      world.telegraphs.push({
-        type: "cone", x: b.x, y: b.y + 12, angle: aim, spread: 0.85, radius: 215,
-        elapsed: 0, duration: b.enraged ? 0.88 : 1.08, damage: b.atk * 1.35
-      });
-    } else if (pat === "spiral_hell") {
-      const waves = b.enraged ? 16 : 12;
-      for (let i = 0; i < waves; i++) {
-        const a = aim + (Math.PI * 2 * i) / waves;
-        spawnEnemyBullet(b.x, b.y, a, 175, b.atk * 0.85, "#ff3b6b", 8);
-      }
-    } else if (pat === "radial_curtain") {
-      const count = b.enraged ? 14 : 10;
-      for (let i = 0; i < count; i++) {
-        const a = (Math.PI * 2 * i) / count + b.animTime;
-        spawnEnemyBullet(b.x, b.y, a, 160, b.atk * 0.85, "#ff7b3b", 8);
-      }
     }
   }
 
-  function updateTelegraphs(dt) {
+  // ==================== 장판 / 투사체 / 피격 처리 ====================
+  function updateTelegraphs(room, p, dt) {
     const alive = [];
     for (const t of world.telegraphs) {
       t.elapsed += dt;
-      if (t.elapsed >= t.duration) triggerTelegraphExplosion(t);
-      else alive.push(t);
+      if (t.elapsed >= t.duration) {
+        Systems.Audio.playMeteor();
+        addShake(0.12, 4);
+        if (t.type === "circle") {
+          spawnParticles(t.x, t.y, "#ff6842", 12, 140, 4);
+          if (Utils.dist(p.x, p.y, t.x, t.y) <= t.radius + p.radius * 0.5) {
+            damagePlayer(p, t.damage, t.x, t.y);
+          }
+        } else if (t.type === "cone") {
+          spawnParticles(t.x + Math.cos(t.angle) * 60, t.y + Math.sin(t.angle) * 60, "#ff4a5e", 12, 145, 4);
+          const d = Utils.dist(t.x, t.y, p.x, p.y);
+          if (d <= t.radius + p.radius * 0.5) {
+            const a = Utils.angle(t.x, t.y, p.x, p.y);
+            let diff = Math.abs(a - t.angle);
+            if (diff > Math.PI) diff = Math.PI * 2 - diff;
+            if (diff <= t.spread / 2) damagePlayer(p, t.damage, t.x, t.y);
+          }
+        }
+      } else {
+        alive.push(t);
+      }
     }
     world.telegraphs = alive;
   }
 
-  function triggerTelegraphExplosion(t) {
-    Systems.Audio.playMeteor();
-    addShake(0.16, 6);
-    const h = world.hero;
-
-    if (t.type === "circle") {
-      spawnParticles(t.x, t.y, "#ff6824", 16, 170, 5);
-      world.shockwaves.push({ x: t.x, y: t.y, r: 10, maxR: t.radius * 1.15, color: "#ff5524", life: 0.3, maxLife: 0.3 });
-      for (let i = 0; i < 4; i++) {
-        spawnEnemyBullet(t.x, t.y, (Math.PI / 2) * i + 0.4, 140, t.damage * 0.55, "#ff8b38", 6);
-      }
-      if (Utils.dist(h.x, h.y, t.x, t.y) <= t.radius + h.radius * 0.5) damageHero(t.damage);
-    } else if (t.type === "cone") {
-      spawnParticles(t.x + Math.cos(t.angle) * 90, t.y + Math.sin(t.angle) * 90, "#ff2a4b", 18, 175, 5);
-      const d = Utils.dist(t.x, t.y, h.x, h.y);
-      if (d <= t.radius + h.radius * 0.5) {
-        const a = Utils.angle(t.x, t.y, h.x, h.y);
-        let diff = Math.abs(a - t.angle);
-        if (diff > Math.PI) diff = Math.PI * 2 - diff;
-        if (diff <= t.spread / 2) damageHero(t.damage);
-      }
-    }
-  }
-
-  function updateLasers(dt) {
-    const h = world.hero;
-    const alive = [];
-    for (const l of world.lasers) {
-      l.elapsed += dt;
-      if (world.boss) { l.ox = world.boss.x; l.oy = world.boss.y + 10; }
-      if (l.elapsed >= l.chargeTime + l.activeTime) continue;
-
-      if (l.elapsed >= l.chargeTime) {
-        l.angle += l.sweepSpeed * dt;
-        l.tickTimer -= dt;
-        if (l.tickTimer <= 0) {
-          l.tickTimer = 0.22;
-          const ex = l.ox + Math.cos(l.angle) * l.length;
-          const ey = l.oy + Math.sin(l.angle) * l.length;
-          if (pointToSegmentDist(h.x, h.y, l.ox, l.oy, ex, ey) < l.width * 0.65 + h.radius * 0.6) {
-            damageHero(l.damage);
-          }
-        }
-      }
-      alive.push(l);
-    }
-    world.lasers = alive;
-  }
-
-  function pointToSegmentDist(px, py, x1, y1, x2, y2) {
-    const dx = x2 - x1, dy = y2 - y1;
-    const lenSq = dx * dx + dy * dy || 1;
-    const t = Utils.clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
-    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-  }
-
-  // ==================== 투사체 & 충돌 ====================
   function spawnPlayerBullet(x, y, angle, speed, damage, color, style = "slash", pierce = false, radius = 8, homing = false) {
     world.playerBullets.push({
       x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
@@ -715,21 +602,21 @@ window.Abyss.Systems.Combat = (function () {
 
   function spawnEnemyBullet(x, y, angle, speed, damage, color, radius = 7) {
     world.enemyBullets.push({
-      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, damage, color, radius, life: 4.5
+      x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      damage, color, radius, life: 4.2
     });
   }
 
-  function updateBullets(dt) {
+  function updateBullets(room, p, dt) {
     const { CX, CY, RADIUS } = Config.ARENA;
-    const targets = getAllTargets();
-    const h = world.hero;
+    const targets = getRoomTargets(room);
 
     world.playerBullets = world.playerBullets.filter((b) => {
       b.life -= dt;
       if (b.life <= 0) return false;
 
       if (b.homing && targets.length > 0) {
-        const nearest = findNearestEnemy(b.x, b.y);
+        const nearest = findNearestTarget(room, b.x, b.y);
         if (nearest) {
           const desired = Utils.angle(b.x, b.y, nearest.x, nearest.y);
           const cur = Math.atan2(b.vy, b.vx);
@@ -751,7 +638,7 @@ window.Abyss.Systems.Combat = (function () {
         if (e.hp <= 0 || b.hitIds.has(e.id)) continue;
         if (Utils.dist(b.x, b.y, e.x, e.y) <= b.radius + e.radius) {
           b.hitIds.add(e.id);
-          damageEnemy(e, b.damage, h.critRate, h.critMult, "#ffffff");
+          damageEnemy(room, e, b.damage, p.critRate, p.critMult, "#ffffff");
           spawnParticles(b.x, b.y, b.color, 4, 90, 3);
           if (!b.pierce) return false;
         }
@@ -766,8 +653,8 @@ window.Abyss.Systems.Combat = (function () {
       b.y += b.vy * dt;
       if (Utils.dist(b.x, b.y, CX, CY) > RADIUS + 20) return false;
 
-      if (Utils.dist(b.x, b.y, h.x, h.y) <= b.radius + h.radius * 0.65) {
-        damageHero(b.damage);
+      if (Utils.dist(b.x, b.y, p.x, p.y) <= b.radius + p.radius * 0.65) {
+        damagePlayer(p, b.damage, b.x, b.y);
         spawnParticles(b.x, b.y, b.color, 5, 80, 3);
         return false;
       }
@@ -775,7 +662,7 @@ window.Abyss.Systems.Combat = (function () {
     });
   }
 
-  function damageEnemy(enemy, rawDmg, critRate, critMult, baseColor) {
+  function damageEnemy(room, enemy, rawDmg, critRate, critMult, baseColor) {
     const isCrit = Math.random() < critRate;
     const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? critMult : 1) * Utils.rand(0.92, 1.08)));
     enemy.hp -= dmg;
@@ -783,147 +670,138 @@ window.Abyss.Systems.Combat = (function () {
 
     if (isCrit) {
       Systems.Audio.playCrit();
-      addFloatText(enemy.x, enemy.y - enemy.radius * 0.7, dmg, "#ffd84d", 20, true);
+      addFloatText(enemy.x, enemy.y - enemy.radius * 0.7, dmg, "#ffd84d", 19, true);
     } else {
       Systems.Audio.playHit();
       addFloatText(enemy.x, enemy.y - enemy.radius * 0.6, dmg, baseColor, 14, false);
     }
 
-    if (enemy.hp <= 0) onEnemyKilled(enemy);
+    if (enemy.hp <= 0) onEnemyKilled(room, enemy);
   }
 
-  function onEnemyKilled(enemy) {
+  function onEnemyKilled(room, enemy) {
     world.kills += 1;
-    spawnParticles(enemy.x, enemy.y, enemy.bulletColor || "#ff4d6a", 18, 170, 5);
+    spawnParticles(enemy.x, enemy.y, enemy.bulletColor || "#ff4d6a", 16, 165, 5);
     addShake(0.12, 4);
 
-    if (world.boss && enemy.id === world.boss.id) {
-      world.boss = null;
+    if (room.boss && enemy.id === room.boss.id) {
+      room.boss = null;
       world.enemyBullets = [];
       world.telegraphs = [];
-      world.lasers = [];
-      addShake(0.5, 12);
+      addShake(0.45, 10);
       return;
     }
 
-    world.enemies = world.enemies.filter((e) => e.id !== enemy.id);
-    spawnDrop(enemy.x, enemy.y, "gold", enemy.gold || 20);
+    room.enemies = room.enemies.filter((e) => e.id !== enemy.id);
+    spawnRoomDrop(room, enemy.x, enemy.y, "gold", enemy.gold || 20);
 
-    const roll = Math.random();
-    if (roll < 0.14) {
-      // 스킬북 드롭!
-      const skId = Utils.pick(Object.keys(Data.Skills));
-      spawnDrop(enemy.x + Utils.rand(-18, 18), enemy.y + Utils.rand(-18, 18), "skill_tome", skId);
-    } else if (roll < 0.36) {
+    // 엘리트라도 좋은 템 확정 드랍 없음 (일반 몬스터와 동일한 표준 드롭 확률 사용)
+    if (Math.random() < 0.22) {
       const item = Data.Items.generateItem(world.stage.index, false);
-      spawnDrop(enemy.x + Utils.rand(-18, 18), enemy.y + Utils.rand(-18, 18), "item", item);
+      spawnRoomDrop(room, enemy.x + Utils.rand(-16, 16), enemy.y + Utils.rand(-16, 16), "item", item);
     }
-    Systems.Storage.addExp(20 + world.stage.index * 8);
+
+    Systems.CharacterAdapter.grantExp(20 + world.stage.index * 8);
   }
 
-  function damageHero(rawDmg, srcX = null, srcY = null) {
-    const h = world.hero;
-    if (h.invulnTimer > 0 || h.hp <= 0) return;
+  function damagePlayer(p, rawDmg, srcX = null, srcY = null) {
+    if (p.invulnTimer > 0 || p.hp <= 0) return;
 
-    let dmg = Math.max(8, Math.round(rawDmg - h.def * 0.65));
-    h.invulnTimer = 0.62;
+    // 피격 시 포탈 채널링 즉시 취소!
+    Systems.Portal.cancelChanneling(p, "피격", () => {
+      addFloatText(p.x, p.y - 36, "포탈 취소! (피격)", "#ff5268", 13, true);
+    });
 
-    if (h.shield > 0) {
-      const absorbed = Math.min(h.shield, dmg);
-      h.shield -= absorbed;
+    let dmg = Math.max(8, Math.round(rawDmg - p.def * 0.65));
+    p.invulnTimer = 0.58;
+
+    if (p.shield > 0) {
+      const absorbed = Math.min(p.shield, dmg);
+      p.shield -= absorbed;
       dmg -= absorbed;
-      if (absorbed > 0) addFloatText(h.x, h.y - 26, `방어 -${absorbed}`, "#6be6ff", 13, true);
+      if (absorbed > 0) addFloatText(p.x, p.y - 26, `방어 -${absorbed}`, "#6be6ff", 13, true);
     }
 
     if (dmg > 0) {
-      h.hp = Math.max(0, h.hp - dmg);
+      p.hp = Math.max(0, p.hp - dmg);
       Systems.Audio.playHurt();
-      addFloatText(h.x, h.y - 20, `-${dmg}`, "#ff5268", 15, true);
-      addShake(0.16, 6);
+      addFloatText(p.x, p.y - 20, `-${dmg}`, "#ff5268", 15, true);
+      addShake(0.15, 5);
     }
 
-    // 접촉 피격 시 살짝 밀려나 연속 충돌 방지
     if (srcX !== null && srcY !== null) {
-      const ka = Utils.angle(srcX, srcY, h.x, h.y);
-      h.x += Math.cos(ka) * 20;
-      h.y += Math.sin(ka) * 20;
-      clampToArena(h);
+      const ka = Utils.angle(srcX, srcY, p.x, p.y);
+      p.x += Math.cos(ka) * 16;
+      p.y += Math.sin(ka) * 16;
+      clampToArena(p);
     }
   }
 
-  // ==================== 드롭 / 보물상자 / 스킬북 습득 ====================
-  function spawnDrop(x, y, kind, payload) {
-    world.drops.push({ x, y, kind, payload, bob: Utils.rand(0, Math.PI * 2) });
+  // ==================== 방 상자(잠금/해제) & 드롭 ====================
+  function spawnRoomDrop(room, x, y, kind, payload) {
+    room.drops.push({ x, y, kind, payload, bob: Utils.rand(0, Math.PI * 2) });
   }
 
-  function updateDropsAndChest(dt, room) {
-    const h = world.hero;
-    let skillEvent = null;
-
-    if (world.chest) {
-      world.chest.pulse += dt * 3;
-      if (Utils.dist(h.x, h.y, world.chest.x, world.chest.y) < world.chest.radius + h.radius + 14) {
-        room.chestOpened = true;
-        Systems.Audio.playLoot();
-        spawnParticles(world.chest.x, world.chest.y, "#ffd95e", 26, 190, 5);
-
-        const goldAmt = 95 + world.stage.index * 55;
-        spawnDrop(world.chest.x - 28, world.chest.y + 14, "gold", goldAmt);
-        const item = Data.Items.generateItem(world.stage.index, true);
-        spawnDrop(world.chest.x + 28, world.chest.y + 14, "item", item);
-        if (world.potions < Config.POTION_CHARGES) {
-          spawnDrop(world.chest.x, world.chest.y + 30, "potion", 1);
+  function updateRoomChestsAndDrops(room, p, dt) {
+    room.chests.forEach((ch) => {
+      if (ch.opened) return;
+      ch.pulse += dt * 3;
+      const dist = Utils.dist(p.x, p.y, ch.x, ch.y);
+      if (dist < ch.radius + p.radius + 10) {
+        if (ch.locked) {
+          // 잠긴 상자는 열리지 않음
+          return;
         }
-        world.chest = null;
+        ch.opened = true;
+        Systems.Audio.playLoot();
+        spawnParticles(ch.x, ch.y, "#ffd95e", 24, 185, 5);
 
-        // 보물상자 개봉 시 3택 스킬 카드 선택 이벤트 발동!
-        const choices = Utils.shuffle(Object.keys(Data.Skills)).slice(0, 3);
-        world.pendingSkillEvent = { mode: "choice3", choices };
-        skillEvent = "SKILL_PICK";
+        const isBossChest = ch.tier === "boss";
+        const goldAmt = (isBossChest ? 160 : 75) + world.stage.index * 45;
+        spawnRoomDrop(room, ch.x - 22, ch.y + 12, "gold", goldAmt);
+        const item = Data.Items.generateItem(world.stage.index, isBossChest);
+        spawnRoomDrop(room, ch.x + 22, ch.y + 12, "item", item);
+        if (p.potions < Config.POTION_CHARGES && Math.random() < 0.55) {
+          spawnRoomDrop(room, ch.x, ch.y + 24, "potion", 1);
+        }
       }
-    }
+    });
 
-    world.drops = world.drops.filter((d) => {
+    room.drops = room.drops.filter((d) => {
       d.bob += dt * 4;
-      const dist = Utils.dist(h.x, h.y, d.x, d.y);
-      if (dist < 115 || room.cleared) {
-        const ang = Utils.angle(d.x, d.y, h.x, h.y);
-        d.x += Math.cos(ang) * 320 * dt;
-        d.y += Math.sin(ang) * 320 * dt;
+      const dist = Utils.dist(p.x, p.y, d.x, d.y);
+      if (dist < 105) {
+        const ang = Utils.angle(d.x, d.y, p.x, p.y);
+        d.x += Math.cos(ang) * 310 * dt;
+        d.y += Math.sin(ang) * 310 * dt;
       }
       if (dist < 26) {
         if (d.kind === "gold") {
-          Systems.Storage.addGold(d.payload);
+          Systems.CharacterAdapter.grantGold(d.payload);
           world.stageGoldEarned += d.payload;
-          addFloatText(h.x, h.y - 24, `+${d.payload}G`, "#ffd866", 13, true);
+          addFloatText(p.x, p.y - 24, `+${d.payload}G`, "#ffd866", 13, true);
         } else if (d.kind === "item") {
           Systems.Audio.playLoot();
-          Systems.Storage.addItem(d.payload);
+          Systems.CharacterAdapter.grantLoot(d.payload);
           world.stageLoot.push(d.payload);
           const rc = Config.RARITIES[d.payload.rarity];
-          addFloatText(h.x, h.y - 28, `[${rc.name}] ${d.payload.name}`, rc.color, 13, true);
+          addFloatText(p.x, p.y - 28, `[${rc.name}] ${d.payload.name}`, rc.color, 13, true);
           Systems.UI.showBagNotif(true);
         } else if (d.kind === "potion") {
-          world.potions = Math.min(Config.POTION_CHARGES, world.potions + 1);
-          addFloatText(h.x, h.y - 24, "포션 +1", "#ff7287", 14, true);
-        } else if (d.kind === "skill_tome") {
-          Systems.Audio.playLoot();
-          world.pendingSkillEvent = { mode: "drop", skillId: d.payload };
-          skillEvent = "SKILL_PICK";
+          p.potions = Math.min(Config.POTION_CHARGES, p.potions + 1);
+          addFloatText(p.x, p.y - 24, "포션 +1", "#ff7287", 14, true);
         }
         return false;
       }
       return true;
     });
-
-    return skillEvent;
   }
 
   function updateEffects(dt) {
-    world.particles.forEach((p) => {
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt;
+    world.particles.forEach((pt) => {
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= 0.94; pt.vy *= 0.94; pt.life -= dt;
     });
-    world.particles = world.particles.filter((p) => p.life > 0);
+    world.particles = world.particles.filter((pt) => pt.life > 0);
 
     world.floatTexts.forEach((f) => { f.y += f.vy * dt; f.life -= dt; });
     world.floatTexts = world.floatTexts.filter((f) => f.life > 0);
@@ -938,15 +816,16 @@ window.Abyss.Systems.Combat = (function () {
     world.lightningArcs = world.lightningArcs.filter((a) => a.life > 0);
   }
 
-  function getAllTargets() {
-    const arr = [...world.enemies];
-    if (world.boss) arr.push(world.boss);
+  function getRoomTargets(room) {
+    if (!room) return [];
+    const arr = [...room.enemies];
+    if (room.boss) arr.push(room.boss);
     return arr;
   }
 
-  function findNearestEnemy(x, y) {
+  function findNearestTarget(room, x, y) {
     let best = null, bestD = Infinity;
-    for (const e of getAllTargets()) {
+    for (const e of getRoomTargets(room)) {
       if (e.hp <= 0) continue;
       const d = Utils.dist(x, y, e.x, e.y);
       if (d < bestD) { bestD = d; best = e; }
@@ -956,25 +835,20 @@ window.Abyss.Systems.Combat = (function () {
 
   function recenterWorld(dx, dy) {
     if (!world || (dx === 0 && dy === 0)) return;
-    world.hero.x += dx;
-    world.hero.y += dy;
-    clampToArena(world.hero);
-    world.hero.afterimages.forEach((a) => { a.x += dx; a.y += dy; });
-    world.enemies.forEach((e) => { e.x += dx; e.y += dy; clampToArena(e); });
-    if (world.boss) { world.boss.x += dx; world.boss.y += dy; }
-    [world.playerBullets, world.enemyBullets, world.telegraphs, world.drops, world.particles, world.floatTexts, world.shockwaves]
+    Systems.Dungeon.offsetAllRooms(dx, dy);
+    Systems.PlayerManager.offsetAllPlayers(dx, dy);
+    [world.playerBullets, world.enemyBullets, world.telegraphs, world.particles, world.floatTexts, world.shockwaves]
       .forEach((arr) => arr.forEach((o) => { o.x += dx; o.y += dy; }));
-    world.lasers.forEach((l) => { l.ox += dx; l.oy += dy; });
     world.lightningArcs.forEach((a) => { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; });
-    if (world.chest) { world.chest.x += dx; world.chest.y += dy; }
   }
 
   return {
     createWorld,
     getWorld,
+    getActiveRoom,
     syncHeroStatsFromStorage,
     recenterWorld,
-    setupRoom,
+    onEnterRoom,
     update,
     useSkillSlot,
     useDash,

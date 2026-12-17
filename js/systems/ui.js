@@ -241,34 +241,35 @@ window.Abyss.Systems.UI = (function () {
 
   function updateHUD() {
     const world = Systems.Combat.getWorld();
-    const save = Systems.Storage.get();
-    if (!world) return;
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = Systems.Combat.getActiveRoom();
+    const profile = Systems.CharacterAdapter.getCharacterProfile();
+    if (!world || !p || !room) return;
 
-    const h = world.hero;
-    const cls = world.classData;
+    const cls = p.classData;
 
     el["hud-hero-portrait"].src = cls.spritePath;
     el["hud-portrait-ring"].style.borderColor = cls.ringColor;
-    el["hud-lv"].textContent = `Lv.${save.level}`;
+    el["hud-lv"].textContent = `Lv.${profile.level}`;
     el["hud-hero-name"].textContent = cls.name;
-    el["hud-class-tag"].textContent = cls.shortName;
+    el["hud-class-tag"].textContent = `${cls.shortName} · 포탈${p.portalSpeed.toFixed(1)}x`;
 
-    el["hud-hp-bar"].style.width = `${Math.max(0, (h.hp / h.maxHp) * 100)}%`;
-    el["hud-shield-bar"].style.width = `${Math.min(100, (h.shield / h.maxHp) * 100)}%`;
-    el["hud-hp-text"].textContent = `${Utils.formatNumber(h.hp)} / ${Utils.formatNumber(h.maxHp)}`;
+    el["hud-hp-bar"].style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    el["hud-shield-bar"].style.width = `${Math.min(100, (p.shield / p.maxHp) * 100)}%`;
+    el["hud-hp-text"].textContent = `${Utils.formatNumber(p.hp)} / ${Utils.formatNumber(p.maxHp)}`;
 
-    el["hud-gold"].textContent = `💰 ${Utils.formatNumber(save.gold)}`;
+    el["hud-gold"].textContent = `💰 ${Utils.formatNumber(profile.gold || 0)}`;
     el["hud-timer"].textContent = Utils.formatTime(world.elapsed);
-    el["hud-stage-label"].textContent = world.stage.name;
+    el["hud-stage-label"].textContent = `${world.stage.id} · 방 (${room.x + 1},${room.y + 1})`;
 
     const prog = Systems.Dungeon.getProgressCounts();
-    el["room-counter"].textContent = `${prog.cleared}/${prog.total} 방`;
-    el["potion-count"].textContent = `x${world.potions}`;
+    el["room-counter"].textContent = `${prog.cleared}/${prog.total}`;
+    el["potion-count"].textContent = `x${p.potions}`;
 
-    if (world.boss) {
+    if (room.boss) {
       el["boss-hud"].classList.remove("hidden");
-      el["boss-name"].textContent = world.boss.name;
-      const pct = Math.max(0, (world.boss.hp / world.boss.maxHp) * 100);
+      el["boss-name"].textContent = room.boss.name;
+      const pct = Math.max(0, (room.boss.hp / room.boss.maxHp) * 100);
       el["boss-hp-bar"].style.width = `${pct}%`;
       el["boss-hp-text"].textContent = `${Math.ceil(pct)}%`;
     } else {
@@ -277,14 +278,14 @@ window.Abyss.Systems.UI = (function () {
 
     syncSkillButtonVisuals();
 
-    const skQ = Data.Skills[save.equippedSkills.slotQ];
-    const skE = Data.Skills[save.equippedSkills.slotE];
-    const skR = Data.Skills[save.equippedSkills.slotR];
-    updateSkillCooldownUI("slotQ", world.cooldowns.slotQ, skQ ? skQ.cooldown : 5);
-    updateSkillCooldownUI("slotE", world.cooldowns.slotE, skE ? skE.cooldown : 7);
-    updateSkillCooldownUI("slotR", world.cooldowns.slotR, skR ? skR.cooldown : 15);
-    updateSkillCooldownUI("dash", world.cooldowns.dash, Config.DASH.cooldown);
-    updateSkillCooldownUI("potion", world.cooldowns.potion, Config.POTION_COOLDOWN, false);
+    const skQ = Data.Skills[p.equippedSkills.slotQ];
+    const skE = Data.Skills[p.equippedSkills.slotE];
+    const skR = Data.Skills[p.equippedSkills.slotR];
+    updateSkillCooldownUI("slotQ", p.cooldowns.slotQ, skQ ? skQ.cooldown : 5);
+    updateSkillCooldownUI("slotE", p.cooldowns.slotE, skE ? skE.cooldown : 7);
+    updateSkillCooldownUI("slotR", p.cooldowns.slotR, skR ? skR.cooldown : 15);
+    updateSkillCooldownUI("dash", p.cooldowns.dash, Config.DASH.cooldown);
+    updateSkillCooldownUI("potion", p.cooldowns.potion, Config.POTION_COOLDOWN, false);
 
     drawMinimap();
   }
@@ -304,37 +305,50 @@ window.Abyss.Systems.UI = (function () {
     const W = canvas.width, H = canvas.height;
     g.clearRect(0, 0, W, H);
 
-    const rooms = Array.from(dungeon.rooms.values());
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    rooms.forEach((r) => {
-      minX = Math.min(minX, r.x); maxX = Math.max(maxX, r.x);
-      minY = Math.min(minY, r.y); maxY = Math.max(maxY, r.y);
-    });
-    const spanX = Math.max(1, maxX - minX + 1), spanY = Math.max(1, maxY - minY + 1);
-    const cell = Math.min(18, Math.floor((W - 16) / spanX), Math.floor((H - 12) / spanY));
-    const offX = Math.floor((W - spanX * cell) / 2), offY = Math.floor((H - spanY * cell) / 2);
-    const toPx = (r) => ({ x: offX + (r.x - minX) * cell + cell / 2, y: offY + (r.y - minY) * cell + cell / 2 });
+    const cols = dungeon.width || 6;
+    const rows = dungeon.height || 6;
+    const pad = 4;
+    const cell = Math.floor(Math.min((W - pad * 2) / cols, (H - pad * 2) / rows));
+    const offX = Math.floor((W - cols * cell) / 2);
+    const offY = Math.floor((H - rows * cell) / 2);
+    const gap = 2;
 
-    g.strokeStyle = "rgba(180, 165, 220, 0.45)"; g.lineWidth = 2;
-    rooms.forEach((r) => {
-      const p1 = toPx(r);
-      Object.values(r.doors).forEach((nk) => {
-        const p2 = toPx(dungeon.rooms.get(nk));
-        g.beginPath(); g.moveTo(p1.x, p1.y); g.lineTo(p2.x, p2.y); g.stroke();
-      });
-    });
+    const localPlayer = Systems.PlayerManager.getLocalPlayer();
+    const dummies = Systems.PlayerManager.getDummyPlayers();
+    const dummyRoomIds = new Set(dummies.map((d) => d.roomId));
 
-    rooms.forEach((r) => {
-      const p = toPx(r);
-      const sz = Math.max(9, cell - 5);
-      let fill = r.cleared ? "#3d6b52" : r.visited ? "#4d3c73" : "#251e38";
-      if (r.type === "boss") fill = "#d62442";
-      else if (r.type === "treasure") fill = "#e0ab2d";
+    dungeon.rooms.forEach((r) => {
+      const rx = offX + r.x * cell + gap / 2;
+      const ry = offY + r.y * cell + gap / 2;
+      const sz = cell - gap;
+
+      let fill = "#1e182e"; // 미방문
+      if (r.type === "boss") fill = r.cleared ? "#6e2234" : "#d62442";
+      else if (r.cleared) fill = "#2e6b4a";
+      else if (r.visited) fill = r.hasElite ? "#7a4424" : "#4b3975";
+
       g.fillStyle = fill;
-      g.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
-      if (r.key === dungeon.currentKey) {
-        g.strokeStyle = "#fff"; g.lineWidth = 2;
-        g.strokeRect(p.x - sz / 2 - 1, p.y - sz / 2 - 1, sz + 2, sz + 2);
+      g.fillRect(rx, ry, sz, sz);
+
+      // 보스방 중앙 표시
+      if (r.type === "boss" && !r.cleared) {
+        g.fillStyle = "#ffd866";
+        g.fillRect(rx + sz / 2 - 1.5, ry + sz / 2 - 1.5, 3, 3);
+      }
+
+      // 더미 플레이어가 있는 방 표시 (주황 점)
+      if (dummyRoomIds.has(r.id)) {
+        g.fillStyle = "#ffae42";
+        g.beginPath();
+        g.arc(rx + sz / 2, ry + sz / 2, Math.max(2.5, sz * 0.24), 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // 로컬 플레이어 현재 방 테두리
+      if (localPlayer && r.id === localPlayer.roomId) {
+        g.strokeStyle = "#ffffff";
+        g.lineWidth = 2;
+        g.strokeRect(rx + 0.5, ry + 0.5, sz - 1, sz - 1);
       }
     });
   }
@@ -452,7 +466,7 @@ window.Abyss.Systems.UI = (function () {
             const active = s.equippedSkills[sl.key] === sk.id;
             return `<button class="slot-assign-btn ${active ? "active" : ""}" data-assign-slot="${sl.key}" data-assign-skill="${sk.id}">${active ? sl.label + " 장착중" : sl.label + " 배치"}</button>`;
           }).join("")
-        : `<span style="font-size:10px;color:#8e82ab">🔒 던전 스킬북 드롭 / 보물방에서 해금</span>`;
+        : `<span style="font-size:10px;color:#8e82ab">🔒 스킬 트리에서 포인트로 해금 예정</span>`;
 
       return `
         <div class="codex-skill-row ${unlocked ? `rarity-${sk.rarity}` : "locked"}">

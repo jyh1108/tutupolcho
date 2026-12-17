@@ -1,5 +1,6 @@
 /**
- * LocalStorage 세이브/로드 시스템 (직업, 장비, 해금 스킬, 스킬 슬롯, 스테이지)
+ * LocalStorage 기본 저장소 (CharacterAdapter의 기본 공급자로 동작)
+ * - 추후 공통 데이터 규격 확정 시 CharacterAdapter.registerProvider()로 교체 가능
  */
 window.Abyss.Systems.Storage = (function () {
   const { Config, Data } = window.Abyss;
@@ -17,6 +18,7 @@ window.Abyss.Systems.Storage = (function () {
       level: 1,
       exp: 0,
       gold: 150,
+      skillPoints: 2, // 추후 스킬 트리에서 찍어서 해금할 포인트 구조
       selectedClass: "swordsman",
       selectedStageIndex: 0,
       unlockedStageIndex: 0,
@@ -40,6 +42,7 @@ window.Abyss.Systems.Storage = (function () {
         if (!state.equipped) state.equipped = Data.Items.createStarterGear();
         if (!Array.isArray(state.bag)) state.bag = [];
         if (!Array.isArray(state.clearedStages)) state.clearedStages = [];
+        if (typeof state.skillPoints !== "number") state.skillPoints = 2;
         if (!state.unlockedSkills) state.unlockedSkills = createDefaultSave().unlockedSkills;
         if (!state.equippedSkills) state.equippedSkills = { ...Data.Classes[state.selectedClass].starterSkills };
       } else {
@@ -70,7 +73,6 @@ window.Abyss.Systems.Storage = (function () {
     if (!cls) return;
     const s = get();
     s.selectedClass = classId;
-    // 직업 전환 시 해당 직업 기본 스킬 자동 해금 + 기본 슬롯 세팅
     Object.values(cls.starterSkills).forEach((skId) => {
       if (!s.unlockedSkills[skId]) s.unlockedSkills[skId] = 1;
     });
@@ -100,25 +102,31 @@ window.Abyss.Systems.Storage = (function () {
     while (s.exp >= getExpNeeded(s.level)) {
       s.exp -= getExpNeeded(s.level);
       s.level += 1;
+      s.skillPoints = (s.skillPoints || 0) + 1;
       leveledUp = true;
     }
     save();
     return leveledUp;
   }
 
-  function unlockOrUpgradeSkill(skillId) {
+  // 스킬 트리 연동용 포인트 해금 메서드 (파밍 드롭 방식 대체)
+  function unlockSkillByPoint(skillId) {
     const s = get();
+    const sk = Data.Skills[skillId];
+    if (!sk) return { ok: false, reason: "존재하지 않는 스킬" };
+    const cost = sk.unlockCost || 1;
+    if ((s.skillPoints || 0) < cost) return { ok: false, reason: "스킬 포인트 부족" };
     const prev = s.unlockedSkills[skillId] || 0;
-    const isNew = prev === 0;
-    s.unlockedSkills[skillId] = Math.min(10, prev + 1);
+    if (prev >= 10) return { ok: false, reason: "최대 레벨" };
+    s.skillPoints -= cost;
+    s.unlockedSkills[skillId] = prev + 1;
     save();
-    return { isNew, level: s.unlockedSkills[skillId] };
+    return { ok: true, isNew: prev === 0, level: s.unlockedSkills[skillId] };
   }
 
   function equipSkillToSlot(slotKey, skillId) {
     const s = get();
     if (!s.unlockedSkills[skillId]) return false;
-    // 이미 다른 슬롯에 같은 스킬이 있으면 맞바꾸기
     const slots = ["slotQ", "slotE", "slotR"];
     const existingSlot = slots.find((k) => s.equippedSkills[k] === skillId);
     if (existingSlot && existingSlot !== slotKey) {
@@ -212,6 +220,7 @@ window.Abyss.Systems.Storage = (function () {
     let bonusHp = lvBonus * 85;
     let bonusDef = lvBonus * 2;
     let bonusCrit = 0;
+    let bonusPortalSpeed = 0;
 
     Object.values(s.equipped).forEach((item) => {
       if (!item) return;
@@ -220,6 +229,7 @@ window.Abyss.Systems.Storage = (function () {
       bonusHp += st.hp;
       bonusDef += st.def;
       bonusCrit += st.crit;
+      if (st.portalSpeed) bonusPortalSpeed += st.portalSpeed;
     });
 
     return {
@@ -227,6 +237,7 @@ window.Abyss.Systems.Storage = (function () {
       atk: base.atk + bonusAtk,
       def: base.def + bonusDef,
       speed: base.speed,
+      portalSpeed: Number(((base.portalSpeed || 1.0) + bonusPortalSpeed).toFixed(2)),
       critRate: Math.min(0.75, base.critRate + bonusCrit),
       critMult: base.critMult,
       fireInterval: base.fireInterval,
@@ -255,7 +266,7 @@ window.Abyss.Systems.Storage = (function () {
     getExpNeeded,
     addGold,
     addExp,
-    unlockOrUpgradeSkill,
+    unlockSkillByPoint,
     equipSkillToSlot,
     addItem,
     equipItem,

@@ -1242,7 +1242,7 @@ html, body {
 .minimap-header { font-size: 8.5px; }
 #minimap-canvas {
   width: 76px;
-  height: 50px;
+  height: 76px;
 }
 
 .icon-circle-btn {

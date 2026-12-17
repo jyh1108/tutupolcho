@@ -12,10 +12,8 @@ window.Abyss.Engine = (function () {
     const vh = Math.max(1, Math.min(window.innerHeight || 99999, vv ? vv.height : window.innerHeight));
     const isLandscape = vw > vh * 1.08;
 
-    // 모바일에 보기 편한 1:1에 가까운 논리 UI 크기 (세로 390x694, 가로 740x416)
     const uiW = isLandscape ? 740 : 390;
     const uiH = isLandscape ? 416 : 694;
-    // 캔버스 내부 해상도는 고화질 유지 (동일 16:9 / 9:16 비율)
     const canvasW = isLandscape ? 960 : 540;
     const canvasH = isLandscape ? 540 : 960;
 
@@ -43,7 +41,7 @@ window.Abyss.Engine = (function () {
     const newCX = isLandscape ? 480 : 270;
     const newCY = isLandscape ? 290 : 492;
     const newRadius = isLandscape ? 204 : 234;
-    const newPortalDist = isLandscape ? 176 : 204;
+    const newPortalDist = isLandscape ? 174 : 202;
 
     if (Config.CANVAS_WIDTH !== canvasW || Config.CANVAS_HEIGHT !== canvasH) {
       Config.CANVAS_WIDTH = canvasW;
@@ -70,6 +68,7 @@ window.Abyss.Engine = (function () {
       window.visualViewport.addEventListener("resize", updateViewportLayout);
       window.visualViewport.addEventListener("scroll", updateViewportLayout);
     }
+
     Systems.Storage.load();
     Systems.Renderer.init();
     Systems.Assets.loadAll(() => {
@@ -125,9 +124,10 @@ window.Abyss.Engine = (function () {
     currentStageIndex = Math.max(0, Math.min(Data.Stages.STAGES.length - 1, stageIndex));
     const stageData = Data.Stages.STAGES[currentStageIndex];
 
+    // 6x6 독립 방 던전 생성 + 플레이어 배열(로컬 + 다른 방 더미) 초기화
     Systems.Dungeon.generate(stageData);
     Systems.Combat.createWorld(stageData);
-    Systems.Combat.setupRoom(Systems.Dungeon.getCurrentRoom(), null);
+    Systems.Combat.onEnterRoom(Systems.Combat.getActiveRoom());
 
     Systems.UI.hideAllModals();
     Systems.UI.showLobbyScreen(false);
@@ -157,7 +157,6 @@ window.Abyss.Engine = (function () {
   }
 
   function openInventory() {
-    if (gameState === "SKILL_PICK") return;
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
@@ -171,7 +170,6 @@ window.Abyss.Engine = (function () {
   }
 
   function openSkills() {
-    if (gameState === "SKILL_PICK") return;
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
@@ -185,7 +183,6 @@ window.Abyss.Engine = (function () {
   }
 
   function openStages() {
-    if (gameState === "SKILL_PICK") return;
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
@@ -198,7 +195,6 @@ window.Abyss.Engine = (function () {
   }
 
   function openPatchNotes() {
-    if (gameState === "SKILL_PICK") return;
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
@@ -218,19 +214,7 @@ window.Abyss.Engine = (function () {
       const event = Systems.Combat.update(dt);
       Systems.UI.updateHUD();
 
-      if (event === "SKILL_PICK") {
-        gameState = "SKILL_PICK";
-        Systems.Input.resetJoy();
-        const evData = Systems.Combat.getWorld().pendingSkillEvent;
-        Systems.UI.openSkillPickModal(evData, () => {
-          Systems.Combat.getWorld().pendingSkillEvent = null;
-          resumeGame();
-        });
-      } else if (event === "STAGE_CLEAR") {
-        gameState = "STAGE_CLEAR";
-        Systems.Input.resetJoy();
-        Systems.UI.showVictoryModal();
-      } else if (event === "GAME_OVER") {
+      if (event === "GAME_OVER") {
         gameState = "GAME_OVER";
         Systems.Input.resetJoy();
         Systems.UI.openModal("modal-gameover");

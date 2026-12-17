@@ -6,8 +6,23 @@ window.Abyss.Config = {
     CX: 270,
     CY: 492,
     RADIUS: 234,
-    PORTAL_DIST: 204,
-    PORTAL_RADIUS: 28
+    PORTAL_DIST: 202,
+    PORTAL_RADIUS: 30
+  },
+
+  DUNGEON: {
+    GRID_WIDTH: 6,
+    GRID_HEIGHT: 6,
+    ELITE_ROOM_CHANCE: 0.24,
+    CHEST_ROOM_CHANCE: 0.72,
+    DOUBLE_CHEST_CHANCE: 0.14
+  },
+
+  PORTAL: {
+    BASE_CHANNEL_TIME: 2.4, // portalSpeed = 1.0 기준 채널링 시간(초)
+    MIN_CHANNEL_TIME: 0.45,
+    MAX_CHANNEL_TIME: 6.0,
+    REENTRY_LOCK: 0.65
   },
 
   DASH: {

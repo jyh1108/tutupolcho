@@ -31,6 +31,8 @@ html, body {
   background: radial-gradient(circle at center, #1b122f 0%, #07050f 75%);
   color: var(--text-main);
   font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   overflow: hidden;
   touch-action: none;
 }
@@ -41,18 +43,17 @@ html, body {
   left: 0;
   width: 100%;
   height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
 }
 
 #game-viewport {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
   width: 540px;
   height: 960px;
-  flex-shrink: 0;
   transform-origin: center center;
+  transform: translate(-50%, -50%) scale(1);
   background: #0d0a18;
   box-shadow: 0 0 60px rgba(125, 42, 232, 0.28), 0 0 0 2px rgba(197, 155, 72, 0.35);
   overflow: hidden;
@@ -928,6 +929,9 @@ html, body {
 #lobby-screen {
   padding: 12px 16px 14px;
   gap: 8px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .lobby-body {
@@ -935,7 +939,7 @@ html, body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: space-evenly;
   gap: 8px;
 }
 
@@ -946,27 +950,33 @@ html, body {
   gap: 8px;
 }
 
-/* Portrait (540x960) refined sizing */
+/* Portrait (540x960): generous vertical margin so nothing ever clips */
+.hero-pedestal-glow {
+  width: 164px;
+  height: 164px;
+  top: 4px;
+}
+
 #lobby-hero-img {
-  width: 192px;
-  height: 192px;
+  width: 162px;
+  height: 162px;
 }
 
 .class-card-btn {
-  padding: 8px 6px;
+  padding: 7px 6px;
 }
 .class-card-btn img {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
 }
 .class-card-btn strong { font-size: 12px; }
 .class-card-btn small { font-size: 10px; }
 
 .lobby-nav-btn {
-  padding: 9px 4px;
+  padding: 8px 4px;
 }
 
-/* Landscape (960x540) 2-Column Lobby + Wide Arena HUD */
+/* Landscape (960x540): 2-Column Lobby + Wide Arena HUD */
 #game-viewport.landscape {
   width: 960px;
   height: 540px;
@@ -974,7 +984,7 @@ html, body {
 
 #game-viewport.landscape #lobby-screen {
   padding: 10px 18px 12px;
-  gap: 8px;
+  gap: 6px;
 }
 
 #game-viewport.landscape .lobby-body {
@@ -992,23 +1002,23 @@ html, body {
 
 #game-viewport.landscape .lobby-col-right {
   height: 100%;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: space-evenly;
+  gap: 7px;
 }
 
 #game-viewport.landscape .lobby-title {
-  font-size: 24px;
+  font-size: 23px;
 }
 
 #game-viewport.landscape .hero-pedestal-glow {
-  width: 176px;
-  height: 176px;
+  width: 158px;
+  height: 158px;
   top: 2px;
 }
 
 #game-viewport.landscape #lobby-hero-img {
-  width: 172px;
-  height: 172px;
+  width: 156px;
+  height: 156px;
 }
 
 #game-viewport.landscape .lobby-hero-caption h2 {
@@ -1020,11 +1030,11 @@ html, body {
 }
 
 #game-viewport.landscape .class-card-btn {
-  padding: 7px 6px;
+  padding: 6px 6px;
 }
 #game-viewport.landscape .class-card-btn img {
-  width: 46px;
-  height: 46px;
+  width: 42px;
+  height: 42px;
 }
 
 #game-viewport.landscape .lobby-start-btn {
@@ -1035,13 +1045,13 @@ html, body {
 #game-viewport.landscape .lobby-nav-btn {
   flex-direction: row;
   gap: 6px;
-  padding: 8px 6px;
+  padding: 7px 6px;
 }
 #game-viewport.landscape .lobby-nav-btn small {
   font-size: 11px;
 }
 
-/* Landscape In-Game HUD (Arena in center, Controls on left/right sides) */
+/* Landscape In-Game HUD */
 #game-viewport.landscape #hud-top {
   padding: 8px 14px 0;
 }
@@ -1077,7 +1087,7 @@ html, body {
 }
 
 #game-viewport.landscape .boss-reward-banner {
-  bottom: 8px;
+  bottom: 6px;
 }
 
 #game-viewport.landscape .modal-card {

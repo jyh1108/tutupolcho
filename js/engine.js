@@ -8,8 +8,8 @@ window.Abyss.Engine = (function () {
 
   function updateViewportLayout() {
     const vv = window.visualViewport;
-    const vw = Math.max(1, vv ? vv.width : window.innerWidth);
-    const vh = Math.max(1, vv ? vv.height : window.innerHeight);
+    const vw = Math.max(1, Math.min(window.innerWidth || 99999, vv ? vv.width : window.innerWidth));
+    const vh = Math.max(1, Math.min(window.innerHeight || 99999, vv ? vv.height : window.innerHeight));
     const isLandscape = vw > vh * 1.08;
 
     const logicalW = isLandscape ? 960 : 540;
@@ -23,18 +23,16 @@ window.Abyss.Engine = (function () {
     if (shell) {
       shell.style.width = vw + "px";
       shell.style.height = vh + "px";
-      if (vv) {
-        shell.style.top = vv.offsetTop + "px";
-        shell.style.left = vv.offsetLeft + "px";
-      }
+      shell.style.top = (vv ? vv.offsetTop : 0) + "px";
+      shell.style.left = (vv ? vv.offsetLeft : 0) + "px";
     }
 
     vp.classList.toggle("landscape", isLandscape);
     vp.style.width = logicalW + "px";
     vp.style.height = logicalH + "px";
 
-    const scale = Math.min(vw / logicalW, vh / logicalH);
-    vp.style.transform = `scale(${scale})`;
+    const scale = Math.min(vw / logicalW, vh / logicalH) * 0.992;
+    vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
     const prevCX = Config.ARENA.CX;
     const prevCY = Config.ARENA.CY;
@@ -60,6 +58,8 @@ window.Abyss.Engine = (function () {
 
   function init() {
     updateViewportLayout();
+    setTimeout(updateViewportLayout, 120);
+    setTimeout(updateViewportLayout, 400);
     window.addEventListener("resize", updateViewportLayout);
     window.addEventListener("orientationchange", () => setTimeout(updateViewportLayout, 80));
     if (window.visualViewport) {

@@ -1,14 +1,9 @@
-# GitHub Pages 미리보기 배포 (브랜치별)
-# push된 브랜치 내용을 https://jyh1108.github.io/tutupolcho/preview/<브랜치>/ 로 배포한다.
-# (main 배포는 기존 gh-pages 정적 배포가 담당하므로 이 워크플로는 main에서 실행되지 않음)
-name: Pages Preview
+name: Deploy branch previews to GitHub Pages
 
 on:
   push:
-    branches:
-      - polcho
-      - sub
-      - tuturu
+    branches: [main, sub, polcho, tuturu]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,8 +11,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages-preview
-  cancel-in-progress: false
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   deploy:
@@ -26,17 +21,39 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - name: 정적 파일 준비 (브랜치 하위 경로로 복사)
-        run: |
-          mkdir -p _site/preview/${{ github.ref_name }}
-          # 저장소 루트의 정적 파일만 복사 (숨김 폴더 .github, _site 제외)
-          rsync -a --exclude='.github' --exclude='_site' --exclude='.git' ./ _site/preview/${{ github.ref_name }}/
-          echo "배포 경로: preview/${{ github.ref_name }}/"
-          ls -la _site/preview/${{ github.ref_name }}/
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout main
+        uses: actions/checkout@v4
         with:
-          path: _site
-      - id: deployment
+          ref: main
+          path: site/main
+      - name: Checkout sub
+        uses: actions/checkout@v4
+        with:
+          ref: sub
+          path: site/sub
+      - name: Checkout polcho
+        uses: actions/checkout@v4
+        with:
+          ref: polcho
+          path: site/polcho
+      - name: Checkout tuturu
+        uses: actions/checkout@v4
+        with:
+          ref: tuturu
+          path: site/tuturu
+      - name: Prepare site root and placeholders
+        run: |
+          rm -rf site/main/.git site/sub/.git site/polcho/.git site/tuturu/.git
+          for b in main sub polcho tuturu; do
+            if [ ! -f "site/$b/index.html" ]; then
+              printf '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>%s</title></head><body style="font-family:sans-serif;background:#14101f;color:#fff;text-align:center;padding-top:20vh"><h1>%s 브랜치</h1><p>아직 게임이 올라오지 않았어요.</p></body></html>' "$b" "$b" > "site/$b/index.html"
+            fi
+          done
+          printf '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta http-equiv="refresh" content="0; url=./polcho/"><title>tutupolcho</title></head><body><a href="./polcho/">polcho</a></body></html>' > site/index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4

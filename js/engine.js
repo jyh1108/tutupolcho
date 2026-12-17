@@ -12,8 +12,12 @@ window.Abyss.Engine = (function () {
     const vh = Math.max(1, Math.min(window.innerHeight || 99999, vv ? vv.height : window.innerHeight));
     const isLandscape = vw > vh * 1.08;
 
-    const logicalW = isLandscape ? 960 : 540;
-    const logicalH = isLandscape ? 540 : 960;
+    // 모바일에 보기 편한 1:1에 가까운 논리 UI 크기 (세로 390x694, 가로 740x416)
+    const uiW = isLandscape ? 740 : 390;
+    const uiH = isLandscape ? 416 : 694;
+    // 캔버스 내부 해상도는 고화질 유지 (동일 16:9 / 9:16 비율)
+    const canvasW = isLandscape ? 960 : 540;
+    const canvasH = isLandscape ? 540 : 960;
 
     const shell = document.getElementById("app-shell");
     const vp = document.getElementById("game-viewport");
@@ -28,10 +32,10 @@ window.Abyss.Engine = (function () {
     }
 
     vp.classList.toggle("landscape", isLandscape);
-    vp.style.width = logicalW + "px";
-    vp.style.height = logicalH + "px";
+    vp.style.width = uiW + "px";
+    vp.style.height = uiH + "px";
 
-    const scale = Math.min(vw / logicalW, vh / logicalH) * 0.992;
+    const scale = Math.min(vw / uiW, vh / uiH) * 0.992;
     vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
     const prevCX = Config.ARENA.CX;
@@ -41,15 +45,15 @@ window.Abyss.Engine = (function () {
     const newRadius = isLandscape ? 204 : 234;
     const newPortalDist = isLandscape ? 176 : 204;
 
-    if (Config.CANVAS_WIDTH !== logicalW || Config.CANVAS_HEIGHT !== logicalH) {
-      Config.CANVAS_WIDTH = logicalW;
-      Config.CANVAS_HEIGHT = logicalH;
+    if (Config.CANVAS_WIDTH !== canvasW || Config.CANVAS_HEIGHT !== canvasH) {
+      Config.CANVAS_WIDTH = canvasW;
+      Config.CANVAS_HEIGHT = canvasH;
       Config.ARENA.CX = newCX;
       Config.ARENA.CY = newCY;
       Config.ARENA.RADIUS = newRadius;
       Config.ARENA.PORTAL_DIST = newPortalDist;
-      canvas.width = logicalW;
-      canvas.height = logicalH;
+      canvas.width = canvasW;
+      canvas.height = canvasH;
       if (Systems.Combat && Systems.Combat.recenterWorld) {
         Systems.Combat.recenterWorld(newCX - prevCX, newCY - prevCY);
       }
@@ -94,6 +98,7 @@ window.Abyss.Engine = (function () {
       onOpenInventory: () => openInventory(),
       onOpenSkills: () => openSkills(),
       onOpenStages: () => openStages(),
+      onOpenPatchNotes: () => openPatchNotes(),
       onModalClosed: () => {
         if (gameState === "PAUSED" && prevPlayState === "PLAYING") resumeGame();
         else if (prevPlayState === "LOBBY") {
@@ -190,6 +195,19 @@ window.Abyss.Engine = (function () {
     }
     Systems.UI.hideAllModals();
     Systems.UI.openStagesModal((idx) => startStage(idx));
+  }
+
+  function openPatchNotes() {
+    if (gameState === "SKILL_PICK") return;
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+    } else if (gameState === "LOBBY") {
+      prevPlayState = "LOBBY";
+    }
+    Systems.UI.hideAllModals();
+    Systems.UI.openPatchNotesModal();
   }
 
   function loop(now) {

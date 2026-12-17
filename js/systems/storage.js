@@ -22,6 +22,7 @@ window.Abyss.Systems.Storage = (function () {
       unlockedStageIndex: 0,
       clearedStages: [],
       soundEnabled: true,
+      lastSeenPatch: "",
       equipped: Data.Items.createStarterGear(),
       bag: [],
       unlockedSkills,

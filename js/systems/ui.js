@@ -12,7 +12,7 @@ window.Abyss.Systems.UI = (function () {
     cb = callbacks || {};
     const ids = [
       "lobby-screen", "game-hud",
-      "lobby-lv", "lobby-exp-bar", "lobby-gold", "btn-lobby-sound",
+      "lobby-lv", "lobby-exp-bar", "lobby-gold", "btn-lobby-sound", "btn-patch-notes", "patch-ver-tag", "patch-notif-dot", "patch-notes-list",
       "lobby-hero-glow", "lobby-hero-img", "lobby-class-role", "lobby-hero-name", "lobby-hero-desc",
       "lobby-stats-strip", "lobby-class-selector", "lobby-skill-slots",
       "lobby-stage-name", "lobby-stage-sub", "btn-stage-prev", "btn-stage-next",
@@ -39,6 +39,7 @@ window.Abyss.Systems.UI = (function () {
     document.getElementById("btn-lobby-skills").addEventListener("click", () => cb.onOpenSkills());
     document.getElementById("btn-lobby-skills-inline").addEventListener("click", () => cb.onOpenSkills());
     document.getElementById("btn-lobby-stages").addEventListener("click", () => cb.onOpenStages());
+    el["btn-patch-notes"].addEventListener("click", () => cb.onOpenPatchNotes());
     document.getElementById("btn-lobby-stage-modal").addEventListener("click", () => cb.onOpenStages());
 
     el["btn-stage-prev"].addEventListener("click", () => changeSelectedStage(-1));
@@ -130,7 +131,12 @@ window.Abyss.Systems.UI = (function () {
 
     el["lobby-lv"].textContent = `Lv.${s.level}`;
     el["lobby-exp-bar"].style.width = `${Math.min(100, (s.exp / needExp) * 100)}%`;
-    el["lobby-gold"].textContent = `💰 ${Utils.formatNumber(s.gold)} G`;
+    el["lobby-gold"].textContent = `💰 ${Utils.formatNumber(s.gold)}G`;
+    const pn = Data.PatchNotes;
+    if (pn) {
+      el["patch-ver-tag"].textContent = pn.CURRENT_VERSION;
+      el["patch-notif-dot"].classList.toggle("hidden", s.lastSeenPatch === pn.CURRENT_VERSION);
+    }
 
     el["lobby-hero-img"].src = cls.spritePath;
     el["lobby-hero-glow"].style.background = `radial-gradient(circle, ${cls.glowColor} 0%, rgba(160,70,255,0.12) 55%, transparent 72%)`;
@@ -335,7 +341,7 @@ window.Abyss.Systems.UI = (function () {
 
   // ==================== 모달 제어 ====================
   function hideAllModals() {
-    ["modal-pause", "modal-inventory", "modal-skills", "modal-skill-pick", "modal-stages", "modal-rewards", "modal-victory", "modal-gameover"]
+    ["modal-patchnotes", "modal-pause", "modal-inventory", "modal-skills", "modal-skill-pick", "modal-stages", "modal-rewards", "modal-victory", "modal-gameover"]
       .forEach((id) => document.getElementById(id).classList.add("hidden"));
   }
 
@@ -589,6 +595,27 @@ window.Abyss.Systems.UI = (function () {
     openModal("modal-stages");
   }
 
+  function openPatchNotesModal() {
+    const pn = Data.PatchNotes;
+    const s = Systems.Storage.get();
+    if (pn) {
+      s.lastSeenPatch = pn.CURRENT_VERSION;
+      Systems.Storage.save();
+      el["patch-notif-dot"].classList.add("hidden");
+      el["patch-notes-list"].innerHTML = pn.NOTES.map((note, idx) => `
+        <div class="patch-entry ${idx === 0 ? "latest" : ""}">
+          <div class="patch-entry-head">
+            <span class="patch-entry-ver">${note.version}</span>
+            <span class="patch-entry-tag">${note.tag}</span>
+          </div>
+          <div class="patch-entry-title">${note.title}</div>
+          <ul>${note.items.map((it) => `<li>${it}</li>`).join("")}</ul>
+        </div>
+      `).join("");
+    }
+    openModal("modal-patchnotes");
+  }
+
   function openRewardPreviewModal() {
     const world = Systems.Combat.getWorld();
     const st = world ? world.stage : Data.Stages.STAGES[0];
@@ -639,6 +666,7 @@ window.Abyss.Systems.UI = (function () {
     renderSkillsModal,
     openSkillPickModal,
     openStagesModal,
+    openPatchNotesModal,
     showVictoryModal
   };
 })();

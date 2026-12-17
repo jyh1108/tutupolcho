@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <title>심연의 던전: 솔로 탄막 RPG</title>
-  <link rel="stylesheet" href="./css/style.css?v=22" />
+  <link rel="stylesheet" href="./css/style.css?v=23" />
 </head>
 <body>
   <div id="app-shell">
@@ -26,7 +26,12 @@
             </div>
           </div>
           <div class="lobby-top-right">
-            <div class="lobby-gold-pill" id="lobby-gold">💰 150 G</div>
+            <button class="lobby-patch-btn" id="btn-patch-notes" title="패치노트 보기">
+              <span>📋 패치노트</span>
+              <span class="patch-ver-tag" id="patch-ver-tag">v2.3</span>
+              <span class="patch-dot hidden" id="patch-notif-dot"></span>
+            </button>
+            <div class="lobby-gold-pill" id="lobby-gold">💰 150G</div>
             <button class="icon-circle-btn sm" id="btn-lobby-sound" title="효과음">🔊</button>
           </div>
         </div>
@@ -249,6 +254,18 @@
 
       <!-- ==================== 공용 모달들 ==================== -->
 
+      <!-- 패치노트 모달 -->
+      <div id="modal-patchnotes" class="overlay-modal hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header-row">
+            <h2 class="modal-title">📋 패치노트</h2>
+            <button class="close-x-btn" data-close-modal="modal-patchnotes">✕</button>
+          </div>
+          <div class="patch-list" id="patch-notes-list"></div>
+          <button class="primary-gold-btn" style="margin-top:10px" data-close-modal="modal-patchnotes">확인</button>
+        </div>
+      </div>
+
       <!-- 일시정지 모달 -->
       <div id="modal-pause" class="overlay-modal hidden">
         <div class="modal-card compact-card">
@@ -367,21 +384,22 @@
   </div>
 
   <!-- 모듈화 스크립트 (GitHub Pages / 로컬 무빌드 실행) -->
-  <script src="./js/namespace.js?v=22"></script>
-  <script src="./js/config.js?v=22"></script>
-  <script src="./js/data/classes.js?v=22"></script>
-  <script src="./js/data/skills.js?v=22"></script>
-  <script src="./js/data/items.js?v=22"></script>
-  <script src="./js/data/stages.js?v=22"></script>
-  <script src="./js/systems/assets.js?v=22"></script>
-  <script src="./js/systems/storage.js?v=22"></script>
-  <script src="./js/systems/audio.js?v=22"></script>
-  <script src="./js/systems/dungeon.js?v=22"></script>
-  <script src="./js/systems/input.js?v=22"></script>
-  <script src="./js/systems/combat.js?v=22"></script>
-  <script src="./js/systems/renderer.js?v=22"></script>
-  <script src="./js/systems/ui.js?v=22"></script>
-  <script src="./js/engine.js?v=22"></script>
-  <script src="./js/main.js?v=22"></script>
+  <script src="./js/namespace.js?v=23"></script>
+  <script src="./js/config.js?v=23"></script>
+  <script src="./js/data/classes.js?v=23"></script>
+  <script src="./js/data/skills.js?v=23"></script>
+  <script src="./js/data/items.js?v=23"></script>
+  <script src="./js/data/stages.js?v=23"></script>
+  <script src="./js/data/patchnotes.js?v=23"></script>
+  <script src="./js/systems/assets.js?v=23"></script>
+  <script src="./js/systems/storage.js?v=23"></script>
+  <script src="./js/systems/audio.js?v=23"></script>
+  <script src="./js/systems/dungeon.js?v=23"></script>
+  <script src="./js/systems/input.js?v=23"></script>
+  <script src="./js/systems/combat.js?v=23"></script>
+  <script src="./js/systems/renderer.js?v=23"></script>
+  <script src="./js/systems/ui.js?v=23"></script>
+  <script src="./js/engine.js?v=23"></script>
+  <script src="./js/main.js?v=23"></script>
 </body>
 </html>

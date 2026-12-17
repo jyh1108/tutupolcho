@@ -6,7 +6,7 @@ window.Abyss.Systems.Input = (function () {
   let knobEl = null;
   let baseEl = null;
   let zoneEl = null;
-  const MAX_JOY_RADIUS = 38;
+  const MAX_JOY_RADIUS = 32;
 
   function init(callbacks) {
     Object.assign(actionHandlers, callbacks || {});

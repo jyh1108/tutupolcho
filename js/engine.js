@@ -36,25 +36,11 @@ window.Abyss.Engine = (function () {
     const scale = Math.min(vw / uiW, vh / uiH) * 0.992;
     vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
-    const prevCX = Config.ARENA.CX;
-    const prevCY = Config.ARENA.CY;
-    const newCX = isLandscape ? 480 : 270;
-    const newCY = isLandscape ? 290 : 492;
-    const newRadius = isLandscape ? 204 : 234;
-    const newPortalDist = isLandscape ? 174 : 202;
-
     if (Config.CANVAS_WIDTH !== canvasW || Config.CANVAS_HEIGHT !== canvasH) {
       Config.CANVAS_WIDTH = canvasW;
       Config.CANVAS_HEIGHT = canvasH;
-      Config.ARENA.CX = newCX;
-      Config.ARENA.CY = newCY;
-      Config.ARENA.RADIUS = newRadius;
-      Config.ARENA.PORTAL_DIST = newPortalDist;
       canvas.width = canvasW;
       canvas.height = canvasH;
-      if (Systems.Combat && Systems.Combat.recenterWorld) {
-        Systems.Combat.recenterWorld(newCX - prevCX, newCY - prevCY);
-      }
     }
   }
 

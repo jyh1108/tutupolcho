@@ -1,8 +1,7 @@
 /**
  * 독립 방(Room) 상태 관리 모듈
- * - 각 방은 자체 몬스터 배열, 보스, 상자 상태(잠김/해제/열림), 드롭, 클리어 여부를 보유
- * - 한 번 클리어한 방은 다시 입장해도 몬스터가 절대 되살아나지 않음
- * - 상자는 그 방의 몬스터(및 보스)를 전부 잡아야만 잠금이 풀림
+ * - 각 방은 (0, 0) 중심의 넓은 원형 던전 챔버(RADIUS 520) 좌표계 사용
+ * - 방마다 몬스터·보스·상자(잠김/해제/열림)·드롭이 독립 저장되며 클리어 방은 리스폰되지 않음
  */
 window.Abyss.Systems.Room = (function () {
   const { Utils, Config, Data } = window.Abyss;
@@ -14,28 +13,27 @@ window.Abyss.Systems.Room = (function () {
   function createRoom(x, y, options = {}) {
     return {
       id: makeRoomId(x, y),
-      key: makeRoomId(x, y), // 하위 호환
+      key: makeRoomId(x, y),
       x,
       y,
       type: options.type || "normal", // spawn | normal | elite | boss
-      doors: {}, // { N: "x,y", S: ..., W: ..., E: ... }
+      doors: {},
       visited: !!options.visited,
       cleared: false,
       populated: false,
       hasElite: false,
       enemies: [],
       boss: null,
-      chests: [], // [{ id, x, y, radius, locked, opened, tier, pulse }]
-      drops: []   // 방 바닥에 남아있는 드롭 아이템/골드
+      chests: [],
+      drops: []
     };
   }
 
-  // 방 최초 초기화 (던전 생성 시 한 번만 배치되어 방마다 독립 유지)
   function populateRoom(room, stageData) {
     if (room.populated) return room;
     room.populated = true;
 
-    const { CX, CY } = Config.ARENA;
+    const { CX, CY, RADIUS } = Config.ARENA;
     const scale = stageData.enemyScale || 1.0;
 
     if (room.type === "boss") {
@@ -46,7 +44,7 @@ window.Abyss.Systems.Room = (function () {
         archetype: b.archetype,
         name: b.name,
         x: CX,
-        y: CY - 55,
+        y: CY - 110,
         hp: Math.round(b.hp * scale),
         maxHp: Math.round(b.hp * scale),
         atk: Math.round(b.atk * scale),
@@ -61,41 +59,42 @@ window.Abyss.Systems.Room = (function () {
         hitFlash: 0,
         animTime: 0
       };
-      // 보스방 상자 1개 (보스 처치 전까지 잠금)
-      room.chests.push(createChest(CX, CY - 135, "boss"));
+      room.chests.push(createChest(CX, CY - 260, "boss"));
       room.cleared = false;
       updateChestLocks(room);
       return room;
     }
 
-    // 스폰 방은 가벼운 경비 2~3마리, 일반/엘리트 방은 3~5마리 혼합 배치
-    const count = room.type === "spawn" ? Utils.randInt(2, 3) : Utils.randInt(3, 5);
+    // 넓은 방 규모에 맞춰 몬스터 분산 배치 (스폰방은 3마리, 일반/엘리트 방은 4~6마리)
+    const count = room.type === "spawn" ? 3 : Utils.randInt(4, 6);
     const pool = Data.Monsters.BASIC_POOL;
 
     for (let i = 0; i < count; i++) {
       const typeKey = Utils.pick(pool);
       const ang = (Math.PI * 2 * i) / count + Utils.rand(-0.35, 0.35);
-      const dist = room.type === "spawn" ? Utils.rand(95, 148) : Utils.rand(55, 145);
+      const minD = room.type === "spawn" ? 210 : 120;
+      const maxD = RADIUS - 125;
+      const dist = Utils.rand(minD, maxD);
       const ex = CX + Math.cos(ang) * dist;
       const ey = CY + Math.sin(ang) * dist;
       room.enemies.push(createMonsterInstance(typeKey, ex, ey, scale, false));
     }
 
-    // 가끔 엘리트 몬스터 1마리 추가 (비네임드, 좋은 템 확정 드랍 없음, 체력과 패턴만 강화)
+    // 엘리트 몬스터 1마리 추가 (비네임드, 좋은 템 확정 드랍 없음, 체력과 패턴만 강화)
     if (room.type === "elite") {
       room.hasElite = true;
       const eliteKey = Utils.pick(Data.Monsters.ELITE_CANDIDATES);
-      const ex = CX + Utils.rand(-45, 45);
-      const ey = CY - Utils.rand(25, 75);
+      const ex = CX + Utils.rand(-95, 95);
+      const ey = CY - Utils.rand(60, 160);
       room.enemies.push(createMonsterInstance(eliteKey, ex, ey, scale, true));
     }
 
     // 방별 상자 배치 (몬스터 전부 처치해야 잠금 해제)
     const chestRoll = Math.random();
     if (room.type === "elite" || chestRoll < Config.DUNGEON.CHEST_ROOM_CHANCE) {
-      room.chests.push(createChest(CX + Utils.rand(-55, 55), CY + Utils.rand(-55, 40), "normal"));
+      room.chests.push(createChest(CX + Utils.rand(-140, 140), CY + Utils.rand(-140, 100), "normal"));
       if (room.type === "elite" && Math.random() < Config.DUNGEON.DOUBLE_CHEST_CHANCE) {
-        room.chests.push(createChest(CX + Utils.rand(-75, 75), CY + Utils.rand(-75, 55), "normal"));
+        room.chests.push(createChest(CX + Utils.rand(-190, 190), CY + Utils.rand(-180, 140), "normal"));
       }
     }
 
@@ -131,7 +130,7 @@ window.Abyss.Systems.Room = (function () {
       radius: Math.round(base.radius * radMult),
       preferredDist: base.preferredDist,
       fireCd: base.fireCd * cdMult,
-      fireTimer: Utils.rand(0.9, base.fireCd * cdMult + 0.8),
+      fireTimer: Utils.rand(0.75, base.fireCd * cdMult + 0.6),
       bulletColor: base.bulletColor,
       bulletSpeed: base.bulletSpeed,
       primaryColor: base.primaryColor,
@@ -148,7 +147,7 @@ window.Abyss.Systems.Room = (function () {
       id: "chest_" + Utils.uid(),
       x,
       y,
-      radius: 26,
+      radius: 28,
       tier: tier || "normal",
       locked: true,
       opened: false,
@@ -161,7 +160,6 @@ window.Abyss.Systems.Room = (function () {
     return room.enemies.length > 0 || !!room.boss;
   }
 
-  // 몬스터 상태에 맞춰 방 상자의 잠금 상태 동기화
   function updateChestLocks(room) {
     if (!room) return false;
     const alive = hasLivingMonsters(room);
@@ -176,7 +174,6 @@ window.Abyss.Systems.Room = (function () {
     return newlyCleared;
   }
 
-  // 아레나 중앙 좌표 변경(세로/가로 회전) 시 방 내부 오브젝트 좌표 보정
   function offsetRoomContents(room, dx, dy) {
     if (!room || (dx === 0 && dy === 0)) return;
     room.enemies.forEach((e) => { e.x += dx; e.y += dy; });

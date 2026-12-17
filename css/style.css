@@ -1411,3 +1411,75 @@ html, body {
 #game-viewport.landscape .patch-list {
   max-height: 185px;
 }
+
+
+/* ==================== v3.1 MANUAL ATTACK BUTTON & 6-BUTTON SKILL CLUSTER ==================== */
+#skill-cluster {
+  right: 10px;
+  bottom: 24px;
+  width: 210px;
+  height: 156px;
+}
+
+.attack-btn {
+  right: 0;
+  bottom: 0;
+  width: 72px;
+  height: 72px;
+  border-color: #ffbd4a;
+  background: radial-gradient(circle at 35% 30%, #7d2828, #240a0e 78%);
+  box-shadow: 0 4px 16px rgba(255, 118, 48, 0.45), inset 0 0 12px rgba(255, 224, 130, 0.25);
+}
+.attack-btn .skill-icon {
+  font-size: 27px;
+  margin-bottom: 7px;
+}
+.attack-btn.holding {
+  transform: scale(0.92);
+  border-color: #fff2a8;
+  box-shadow: 0 0 22px rgba(255, 178, 66, 0.8);
+}
+.attack-tag { color: #ffe39e; }
+
+.dash-btn {
+  right: 78px;
+  bottom: 2px;
+  width: 52px;
+  height: 52px;
+}
+.dash-btn .skill-icon { font-size: 21px; margin-bottom: 7px; }
+
+.q-btn {
+  right: 136px;
+  bottom: 18px;
+  width: 46px;
+  height: 46px;
+}
+
+.e-btn {
+  right: 112px;
+  bottom: 72px;
+  width: 48px;
+  height: 48px;
+}
+
+.ult-btn {
+  right: 54px;
+  bottom: 84px;
+  width: 54px;
+  height: 54px;
+}
+.ult-btn .skill-icon { font-size: 22px; margin-bottom: 6px; }
+
+.potion-btn {
+  right: 2px;
+  bottom: 86px;
+  width: 42px;
+  height: 42px;
+}
+.potion-btn .skill-icon { font-size: 17px; }
+
+#game-viewport.landscape #skill-cluster {
+  right: 14px;
+  bottom: 16px;
+}

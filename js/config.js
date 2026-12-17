@@ -2,18 +2,19 @@ window.Abyss.Config = {
   CANVAS_WIDTH: 540,
   CANVAS_HEIGHT: 960,
 
+  // 방 기준 로컬 월드 좌표 (항상 (0, 0) 중심, 카메라가 플레이어를 추적)
   ARENA: {
-    CX: 270,
-    CY: 492,
-    RADIUS: 234,
-    PORTAL_DIST: 202,
-    PORTAL_RADIUS: 30
+    CX: 0,
+    CY: 0,
+    RADIUS: 520,
+    PORTAL_DIST: 466,
+    PORTAL_RADIUS: 38
   },
 
   DUNGEON: {
     GRID_WIDTH: 6,
     GRID_HEIGHT: 6,
-    ELITE_ROOM_CHANCE: 0.24,
+    ELITE_ROOM_CHANCE: 0.25,
     CHEST_ROOM_CHANCE: 0.72,
     DOUBLE_CHEST_CHANCE: 0.14
   },
@@ -22,7 +23,10 @@ window.Abyss.Config = {
     BASE_CHANNEL_TIME: 2.4, // portalSpeed = 1.0 기준 채널링 시간(초)
     MIN_CHANNEL_TIME: 0.45,
     MAX_CHANNEL_TIME: 6.0,
-    REENTRY_LOCK: 0.65
+    REENTRY_LOCK: 1.0,
+    CANCEL_ON_MOVE: false,  // 이동해도 포탈 채널링 끊기지 않음
+    CANCEL_ON_HIT: false,   // 피격되어도 포탈 채널링 끊기지 않음
+    CANCEL_ON_LEAVE: false  // 포탈 발동 후 회피 기동해도 끊기지 않음
   },
 
   DASH: {

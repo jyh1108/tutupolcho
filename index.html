@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <title>심연의 던전: 솔로 탄막 RPG</title>
-  <link rel="stylesheet" href="./css/style.css?v=30" />
+  <link rel="stylesheet" href="./css/style.css?v=31" />
 </head>
 <body>
   <div id="app-shell">
@@ -248,6 +248,12 @@
               <div class="cd-overlay" id="cd-dash"></div>
               <span class="cd-text" id="cd-text-dash"></span>
             </button>
+
+            <button class="skill-btn attack-btn" id="btn-attack" title="수동 공격 (홀드 / 좌클릭 / J)">
+              <span class="skill-icon">⚔</span>
+              <span class="skill-tag attack-tag">공격</span>
+              <span class="key-hint">J</span>
+            </button>
           </div>
         </div>
       </div>
@@ -270,7 +276,7 @@
       <div id="modal-pause" class="overlay-modal hidden">
         <div class="modal-card compact-card">
           <h2 class="modal-title">일시정지</h2>
-          <p class="modal-desc">PC 조작: WASD 이동 · Q/E/R 스킬 · Space 대시 · 1 포션 · I 장비 · K 스킬</p>
+          <p class="modal-desc">PC 조작: WASD 이동 · 좌클릭/J 수동공격 · Q/E/R 스킬 · Space 대시 · 1 포션</p>
           <div class="modal-btn-stack">
             <button class="primary-gold-btn" id="btn-resume">계속하기</button>
             <button class="secondary-btn" id="btn-pause-inv">장비 / 강화</button>
@@ -384,27 +390,27 @@
   </div>
 
   <!-- 모듈화 스크립트 (GitHub Pages / 로컬 무빌드 실행) -->
-  <script src="./js/namespace.js?v=30"></script>
-  <script src="./js/config.js?v=30"></script>
-  <script src="./js/data/classes.js?v=30"></script>
-  <script src="./js/data/skills.js?v=30"></script>
-  <script src="./js/data/items.js?v=30"></script>
-  <script src="./js/data/monsters.js?v=30"></script>
-  <script src="./js/data/stages.js?v=30"></script>
-  <script src="./js/data/patchnotes.js?v=30"></script>
-  <script src="./js/systems/assets.js?v=30"></script>
-  <script src="./js/systems/storage.js?v=30"></script>
-  <script src="./js/systems/audio.js?v=30"></script>
-  <script src="./js/systems/characterAdapter.js?v=30"></script>
-  <script src="./js/systems/room.js?v=30"></script>
-  <script src="./js/systems/dungeon.js?v=30"></script>
-  <script src="./js/systems/portal.js?v=30"></script>
-  <script src="./js/systems/playerManager.js?v=30"></script>
-  <script src="./js/systems/input.js?v=30"></script>
-  <script src="./js/systems/combat.js?v=30"></script>
-  <script src="./js/systems/renderer.js?v=30"></script>
-  <script src="./js/systems/ui.js?v=30"></script>
-  <script src="./js/engine.js?v=30"></script>
-  <script src="./js/main.js?v=30"></script>
+  <script src="./js/namespace.js?v=31"></script>
+  <script src="./js/config.js?v=31"></script>
+  <script src="./js/data/classes.js?v=31"></script>
+  <script src="./js/data/skills.js?v=31"></script>
+  <script src="./js/data/items.js?v=31"></script>
+  <script src="./js/data/monsters.js?v=31"></script>
+  <script src="./js/data/stages.js?v=31"></script>
+  <script src="./js/data/patchnotes.js?v=31"></script>
+  <script src="./js/systems/assets.js?v=31"></script>
+  <script src="./js/systems/storage.js?v=31"></script>
+  <script src="./js/systems/audio.js?v=31"></script>
+  <script src="./js/systems/characterAdapter.js?v=31"></script>
+  <script src="./js/systems/room.js?v=31"></script>
+  <script src="./js/systems/dungeon.js?v=31"></script>
+  <script src="./js/systems/portal.js?v=31"></script>
+  <script src="./js/systems/playerManager.js?v=31"></script>
+  <script src="./js/systems/input.js?v=31"></script>
+  <script src="./js/systems/combat.js?v=31"></script>
+  <script src="./js/systems/renderer.js?v=31"></script>
+  <script src="./js/systems/ui.js?v=31"></script>
+  <script src="./js/engine.js?v=31"></script>
+  <script src="./js/main.js?v=31"></script>
 </body>
 </html>

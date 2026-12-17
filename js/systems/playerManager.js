@@ -22,7 +22,7 @@ window.Abyss.Systems.PlayerManager = (function () {
       classData: cls,
       roomId: config.roomId,
       x: config.x !== undefined ? config.x : CX,
-      y: config.y !== undefined ? config.y : CY + 95,
+      y: config.y !== undefined ? config.y : CY + 135,
       facing: -Math.PI / 2,
       facingFlip: false,
       hp: stats.maxHp,
@@ -44,11 +44,9 @@ window.Abyss.Systems.PlayerManager = (function () {
       afterimages: [],
       potions: Config.POTION_CHARGES,
       cooldowns: { slotQ: 0, slotE: 0, slotR: 0, dash: 0, potion: 0 },
-      // 스킬 트리 대비: 캐릭터 데이터에 해금된 스킬 목록 보유
       unlockedSkills: config.unlockedSkills || {},
       equippedSkills: config.equippedSkills || { ...cls.starterSkills },
       channeling: Systems.Portal.createChannelState(),
-      // 더미 플레이어 전용 배회 타이머
       dummyAi: config.isDummy ? { moveTimer: 1.5, dirX: 0, dirY: 0 } : null
     };
   }
@@ -56,7 +54,6 @@ window.Abyss.Systems.PlayerManager = (function () {
   function initForDungeon(dungeon) {
     players = [];
 
-    // 1. 로컬 플레이어 (CharacterAdapter에서 스탯/스킬/직업 로드)
     const profile = Systems.CharacterAdapter.getCharacterProfile();
     const localStats = Systems.CharacterAdapter.getCharacterStats();
     const localSpawnId = dungeon.spawnRoomIds[0];
@@ -68,13 +65,14 @@ window.Abyss.Systems.PlayerManager = (function () {
       isDummy: false,
       classId: profile.classId,
       roomId: localSpawnId,
+      x: Config.ARENA.CX,
+      y: Config.ARENA.CY + 80,
       stats: localStats,
       unlockedSkills: Systems.CharacterAdapter.getUnlockedSkills(),
       equippedSkills: Systems.CharacterAdapter.getEquippedSkills()
     });
     players.push(localPlayer);
 
-    // 2. 테스트용 더미 플레이어 1명 (서로 다른 방에서 시작)
     const otherClasses = Object.keys(Data.Classes).filter((id) => id !== profile.classId);
     const dummyClassId = Utils.pick(otherClasses);
     const dummyCls = Data.Classes[dummyClassId];
@@ -90,7 +88,7 @@ window.Abyss.Systems.PlayerManager = (function () {
       isDummy: true,
       classId: dummyClassId,
       roomId: dummySpawnId,
-      x: Config.ARENA.CX + 26,
+      x: Config.ARENA.CX + 65,
       y: Config.ARENA.CY + 45,
       stats: dummyStats,
       unlockedSkills: dummyUnlocked,
@@ -101,21 +99,10 @@ window.Abyss.Systems.PlayerManager = (function () {
     return players;
   }
 
-  function getPlayers() {
-    return players;
-  }
-
-  function getLocalPlayer() {
-    return players.find((p) => p.isLocal) || players[0] || null;
-  }
-
-  function getDummyPlayers() {
-    return players.filter((p) => p.isDummy);
-  }
-
-  function getPlayersInRoom(roomId) {
-    return players.filter((p) => p.roomId === roomId);
-  }
+  function getPlayers() { return players; }
+  function getLocalPlayer() { return players.find((p) => p.isLocal) || players[0] || null; }
+  function getDummyPlayers() { return players.filter((p) => p.isDummy); }
+  function getPlayersInRoom(roomId) { return players.filter((p) => p.roomId === roomId); }
 
   function syncLocalPlayerFromAdapter() {
     const p = getLocalPlayer();
@@ -135,7 +122,6 @@ window.Abyss.Systems.PlayerManager = (function () {
     p.equippedSkills = Systems.CharacterAdapter.getEquippedSkills();
   }
 
-  // 더미 플레이어 기본 상태 유지 (같은 방에 들어왔을 때 살아있는 다른 모험가처럼 가볍게 움직임)
   function updateDummies(dt, clampFn) {
     const { CX, CY } = Config.ARENA;
     players.forEach((p) => {
@@ -145,11 +131,11 @@ window.Abyss.Systems.PlayerManager = (function () {
       ai.moveTimer -= dt;
       if (ai.moveTimer <= 0) {
         ai.moveTimer = Utils.rand(1.4, 2.8);
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.4) {
           ai.dirX = 0;
           ai.dirY = 0;
         } else {
-          const ang = Utils.dist(p.x, p.y, CX, CY) > 105
+          const ang = Utils.dist(p.x, p.y, CX, CY) > 220
             ? Utils.angle(p.x, p.y, CX, CY) + Utils.rand(-0.5, 0.5)
             : Utils.rand(0, Math.PI * 2);
           ai.dirX = Math.cos(ang);
@@ -157,8 +143,8 @@ window.Abyss.Systems.PlayerManager = (function () {
         }
       }
       if (ai.dirX !== 0 || ai.dirY !== 0) {
-        p.x += ai.dirX * p.speed * 0.45 * dt;
-        p.y += ai.dirY * p.speed * 0.45 * dt;
+        p.x += ai.dirX * p.speed * 0.48 * dt;
+        p.y += ai.dirY * p.speed * 0.48 * dt;
         p.facing = Math.atan2(ai.dirY, ai.dirX);
         p.facingFlip = ai.dirX < -0.1;
         if (clampFn) clampFn(p);

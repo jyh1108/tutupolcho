@@ -1,0 +1,59 @@
+name: Deploy branch previews to GitHub Pages
+
+on:
+  push:
+    branches: [main, sub, polcho, tuturu]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site/main
+      - name: Checkout sub
+        uses: actions/checkout@v4
+        with:
+          ref: sub
+          path: site/sub
+      - name: Checkout polcho
+        uses: actions/checkout@v4
+        with:
+          ref: polcho
+          path: site/polcho
+      - name: Checkout tuturu
+        uses: actions/checkout@v4
+        with:
+          ref: tuturu
+          path: site/tuturu
+      - name: Prepare site root and placeholders
+        run: |
+          rm -rf site/main/.git site/sub/.git site/polcho/.git site/tuturu/.git
+          for b in main sub polcho tuturu; do
+            if [ ! -f "site/$b/index.html" ]; then
+              printf '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>%s</title></head><body style="font-family:sans-serif;background:#14101f;color:#fff;text-align:center;padding-top:20vh"><h1>%s 브랜치</h1><p>아직 게임이 올라오지 않았어요.</p></body></html>' "$b" "$b" > "site/$b/index.html"
+            fi
+          done
+          printf '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><meta http-equiv="refresh" content="0; url=./polcho/"><title>tutupolcho</title></head><body><a href="./polcho/">polcho</a></body></html>' > site/index.html
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

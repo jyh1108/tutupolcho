@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0914" />
+  <title>심연의 던전: 듀오 탄막 RPG</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="game-viewport">
+      <!-- 메인 2D 캔버스 -->
+      <canvas id="game-canvas" width="540" height="960"></canvas>
+
+      <!-- 상단 HUD -->
+      <div id="hud-top">
+        <!-- 좌상단 듀오 파티 상태 -->
+        <div class="party-panel">
+          <div class="hero-card" id="p1-card">
+            <div class="portrait-wrap p1-ring">
+              <canvas id="portrait-p1" width="64" height="64"></canvas>
+              <span class="role-badge p1-badge">P1</span>
+              <span class="lvl-badge" id="p1-lv">Lv.1</span>
+            </div>
+            <div class="hero-info">
+              <div class="hero-name">검술사 · 루온</div>
+              <div class="hp-bar-outer">
+                <div class="hp-bar-fill p1-hp" id="p1-hp-bar"></div>
+                <span class="hp-text" id="p1-hp-text">1,240 / 1,240</span>
+              </div>
+              <div class="buff-row">
+                <span class="buff-dot heart" title="체력">♥</span>
+                <span class="buff-dot shield" title="방어력">🛡</span>
+                <span class="gold-mini" id="hud-gold">💰 0</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-card" id="p2-card">
+            <div class="portrait-wrap p2-ring">
+              <canvas id="portrait-p2" width="64" height="64"></canvas>
+              <span class="role-badge p2-badge">P2</span>
+              <span class="lvl-badge" id="p2-lv">Lv.1</span>
+            </div>
+            <div class="hero-info">
+              <div class="hero-name">마법사 · 리아</div>
+              <div class="hp-bar-outer">
+                <div class="hp-bar-fill p2-hp" id="p2-hp-bar"></div>
+                <span class="hp-text" id="p2-hp-text">980 / 980</span>
+              </div>
+              <div class="buff-row">
+                <span class="buff-dot heart">♥</span>
+                <span class="buff-dot shield">✦</span>
+                <span class="ai-tag" id="p2-status">AI 지원중</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 상단 중앙 타이머 & 스테이지 -->
+        <div class="top-center">
+          <div class="timer-pill">
+            <span class="timer-icon">⏱</span>
+            <span id="hud-timer">00:00</span>
+          </div>
+          <div class="stage-pill" id="hud-stage-label">1-1 심연의 입구</div>
+        </div>
+
+        <!-- 우상단 미니맵 + 메뉴 버튼 -->
+        <div class="top-right">
+          <div class="minimap-box" id="minimap-box" title="던전 미니맵">
+            <div class="minimap-header">
+              <span id="room-counter">1/6 방</span>
+              <span class="rank-crown">👑</span>
+            </div>
+            <canvas id="minimap-canvas" width="104" height="72"></canvas>
+          </div>
+          <div class="sys-btn-row">
+            <button class="icon-circle-btn" id="btn-pause" title="일시정지 (P)">⏸</button>
+            <button class="icon-circle-btn" id="btn-menu" title="장비 및 스테이지 (I)">☰</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 보스 체력바 (보스방 진입 시 표시) -->
+      <div id="boss-hud" class="hidden">
+        <div class="boss-title-row">
+          <span class="boss-name" id="boss-name">심연의 타락기사, 바알자드</span>
+          <span class="boss-sub">BOSS</span>
+        </div>
+        <div class="boss-bar-wrap">
+          <div class="boss-skull-emblem">☠</div>
+          <div class="boss-bar-outer">
+            <div class="boss-bar-fill" id="boss-hp-bar"></div>
+            <div class="boss-phase-mark" title="광폭화 구간">💀</div>
+            <span class="boss-hp-text" id="boss-hp-text">100%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 좌측 사이드 퀵 버튼 & 자동전투 스위치 -->
+      <div id="hud-left-tools">
+        <button class="side-tool-btn" id="btn-stages" title="스테이지 선택">
+          <span>🗺</span>
+          <small>던전</small>
+        </button>
+        <button class="side-tool-btn" id="btn-inventory" title="장비 인벤토리 (I)">
+          <span>⚔</span>
+          <small>장비</small>
+          <span class="notif-dot hidden" id="bag-notif">!</span>
+        </button>
+        <button class="side-tool-btn" id="btn-sound" title="효과음 켜기/끄기">
+          <span id="sound-icon">🔊</span>
+          <small>소리</small>
+        </button>
+
+        <div class="auto-box" id="btn-auto-toggle" role="button" tabindex="0" title="자동전투 전환 (T)">
+          <div class="auto-label">자동전투</div>
+          <div class="auto-state" id="auto-state-text">OFF</div>
+          <div class="toggle-track" id="auto-toggle-track">
+            <div class="toggle-thumb"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 방 입장 / 안내 토스트 배너 -->
+      <div id="room-banner" class="hidden">
+        <div id="room-banner-title">전투 구역</div>
+        <div id="room-banner-sub">모든 적을 처치하면 포탈이 열립니다</div>
+      </div>
+
+      <!-- 하단 조작부 (가상 조이스틱 + 스킬 버튼) -->
+      <div id="hud-bottom">
+        <!-- 가상 조이스틱 -->
+        <div id="joystick-zone">
+          <div id="joystick-base">
+            <div id="joystick-ring"></div>
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
+
+        <!-- 보스 보상 미리보기 배너 -->
+        <button id="btn-boss-reward-preview" class="boss-reward-banner">
+          <span>🎁 보스 처치 시 보상</span>
+          <span class="arrow">›</span>
+        </button>
+
+        <!-- 우측 하단 스킬 클러스터 -->
+        <div id="skill-cluster">
+          <!-- 포션 (1) -->
+          <button class="skill-btn potion-btn" id="btn-potion" data-action="potion">
+            <span class="skill-icon">🧪</span>
+            <span class="potion-count" id="potion-count">x3</span>
+            <span class="key-hint">1</span>
+            <div class="cd-overlay" id="cd-potion"></div>
+          </button>
+
+          <!-- 궁극기 (R) -->
+          <button class="skill-btn ult-btn" id="btn-ult" data-action="ult">
+            <span class="skill-icon">✴</span>
+            <span class="skill-tag ult-tag">궁극기</span>
+            <span class="key-hint">R</span>
+            <div class="cd-overlay" id="cd-ult"></div>
+            <span class="cd-text" id="cd-text-ult"></span>
+          </button>
+
+          <!-- 스킬 Q (십자 검기) -->
+          <button class="skill-btn q-btn" id="btn-skill-q" data-action="skillQ">
+            <span class="skill-icon">⚔</span>
+            <span class="skill-lvl">Lv.2</span>
+            <span class="key-hint">Q</span>
+            <div class="cd-overlay" id="cd-skillQ"></div>
+            <span class="cd-text" id="cd-text-skillQ"></span>
+          </button>
+
+          <!-- 스킬 E (심연 파동 - 탄막 소거) -->
+          <button class="skill-btn e-btn" id="btn-skill-e" data-action="skillE">
+            <span class="skill-icon">🌀</span>
+            <span class="skill-lvl">Lv.3</span>
+            <span class="key-hint">E</span>
+            <div class="cd-overlay" id="cd-skillE"></div>
+            <span class="cd-text" id="cd-text-skillE"></span>
+          </button>
+
+          <!-- 대시 (Space) -->
+          <button class="skill-btn dash-btn" id="btn-dash" data-action="dash">
+            <span class="skill-icon">🪽</span>
+            <span class="skill-tag dash-tag">대시</span>
+            <span class="key-hint">SP</span>
+            <div class="cd-overlay" id="cd-dash"></div>
+            <span class="cd-text" id="cd-text-dash"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ==================== 모달 오버레이들 ==================== -->
+
+      <!-- 타이틀 / 시작 화면 -->
+      <div id="modal-title" class="overlay-modal">
+        <div class="modal-card title-card">
+          <div class="title-emblem">⚔️</div>
+          <div class="title-eyebrow">2D DUO BULLET-HELL DUNGEON</div>
+          <h1 class="game-title">심연의 던전</h1>
+          <p class="title-sub">검술사 루온 &amp; 마법사 리아의 탄막 던전 원정</p>
+          <div class="title-features">
+            <div>🌀 구역 클리어 → 포탈 이동 → 보물방 &amp; 보스방</div>
+            <div>⚔️ 전설 장비 파밍 &amp; 강화 · 1-1 ~ 1-5 스테이지</div>
+            <div>📱 모바일 터치 &amp; PC 키보드(WASD/Q/E/R/Space) 지원</div>
+          </div>
+          <button class="primary-gold-btn" id="btn-start-game">던전 입장하기</button>
+          <button class="secondary-btn" id="btn-title-stages">스테이지 선택</button>
+        </div>
+      </div>
+
+      <!-- 일시정지 모달 -->
+      <div id="modal-pause" class="overlay-modal hidden">
+        <div class="modal-card compact-card">
+          <h2 class="modal-title">일시정지</h2>
+          <p class="modal-desc">PC 조작: WASD 이동 · Q/E/R 스킬 · Space 대시 · 1 포션 · T 자동전투</p>
+          <div class="modal-btn-stack">
+            <button class="primary-gold-btn" id="btn-resume">계속하기</button>
+            <button class="secondary-btn" id="btn-pause-inv">장비 / 인벤토리</button>
+            <button class="secondary-btn" id="btn-pause-stages">스테이지 변경</button>
+            <button class="danger-btn" id="btn-restart-stage">현재 층 다시 시작</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 인벤토리 / 장비 모달 -->
+      <div id="modal-inventory" class="overlay-modal hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header-row">
+            <h2 class="modal-title">⚔ 듀오 장비 &amp; 강화</h2>
+            <button class="close-x-btn" data-close-modal="modal-inventory">✕</button>
+          </div>
+
+          <div class="stats-summary-bar" id="inv-stats-bar">
+            <!-- JS로 채움 -->
+          </div>
+
+          <div class="section-label">장착 중인 장비 <span class="gold-inline" id="inv-gold">💰 0 G</span></div>
+          <div class="equipped-grid" id="equipped-grid"></div>
+
+          <div class="bag-header-row">
+            <div class="section-label">보유 가방 (<span id="bag-count">0</span>)</div>
+            <div class="bag-actions">
+              <button class="mini-gold-btn" id="btn-auto-equip">자동 장착</button>
+              <button class="mini-dark-btn" id="btn-salvage-low">하급 분해</button>
+            </div>
+          </div>
+          <div class="bag-list" id="bag-list"></div>
+        </div>
+      </div>
+
+      <!-- 스테이지 선택 모달 -->
+      <div id="modal-stages" class="overlay-modal hidden">
+        <div class="modal-card wide-card">
+          <div class="modal-header-row">
+            <h2 class="modal-title">🗺 던전 층 선택</h2>
+            <button class="close-x-btn" data-close-modal="modal-stages">✕</button>
+          </div>
+          <p class="modal-desc">보스를 처치하면 다음 던전 구역이 해금됩니다.</p>
+          <div class="stage-list" id="stage-list"></div>
+        </div>
+      </div>
+
+      <!-- 보스 보상 미리보기 모달 -->
+      <div id="modal-rewards" class="overlay-modal hidden">
+        <div class="modal-card compact-card">
+          <div class="modal-header-row">
+            <h2 class="modal-title">🎁 보스 처치 보상</h2>
+            <button class="close-x-btn" data-close-modal="modal-rewards">✕</button>
+          </div>
+          <div id="reward-preview-body"></div>
+          <button class="primary-gold-btn" data-close-modal="modal-rewards">확인</button>
+        </div>
+      </div>
+
+      <!-- 스테이지 클리어 모달 -->
+      <div id="modal-victory" class="overlay-modal hidden">
+        <div class="modal-card compact-card victory-card">
+          <div class="result-badge">STAGE CLEAR!</div>
+          <h2 class="modal-title" id="victory-stage-name">1-1 심연의 입구 클리어</h2>
+          <div class="result-stats" id="victory-stats"></div>
+          <div class="loot-box" id="victory-loot"></div>
+          <div class="modal-btn-stack">
+            <button class="primary-gold-btn" id="btn-next-stage">다음 층 도전</button>
+            <button class="secondary-btn" id="btn-victory-inv">장비 정비하기</button>
+            <button class="secondary-btn" id="btn-victory-replay">현재 층 다시 파밍</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 게임 오버 모달 -->
+      <div id="modal-gameover" class="overlay-modal hidden">
+        <div class="modal-card compact-card defeat-card">
+          <div class="result-badge defeat">DEFEAT</div>
+          <h2 class="modal-title">원정 실패</h2>
+          <p class="modal-desc">획득한 골드와 장비는 그대로 보관됩니다. 장비를 강화한 뒤 다시 도전해보세요!</p>
+          <div class="modal-btn-stack">
+            <button class="primary-gold-btn" id="btn-retry-stage">다시 도전하기</button>
+            <button class="secondary-btn" id="btn-defeat-inv">장비 강화 / 교체</button>
+            <button class="secondary-btn" id="btn-defeat-stages">스테이지 선택</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모듈화된 스크립트 (의존성 순서 준수, GitHub Pages / 로컬 모두 호환) -->
+  <script src="./js/namespace.js"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/data/skills.js"></script>
+  <script src="./js/data/items.js"></script>
+  <script src="./js/data/stages.js"></script>
+  <script src="./js/systems/storage.js"></script>
+  <script src="./js/systems/audio.js"></script>
+  <script src="./js/systems/dungeon.js"></script>
+  <script src="./js/systems/input.js"></script>
+  <script src="./js/systems/combat.js"></script>
+  <script src="./js/systems/renderer.js"></script>
+  <script src="./js/systems/ui.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>

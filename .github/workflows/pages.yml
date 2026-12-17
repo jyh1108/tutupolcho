@@ -1,0 +1,42 @@
+# GitHub Pages 미리보기 배포 (브랜치별)
+# push된 브랜치 내용을 https://jyh1108.github.io/tutupolcho/preview/<브랜치>/ 로 배포한다.
+# (main 배포는 기존 gh-pages 정적 배포가 담당하므로 이 워크플로는 main에서 실행되지 않음)
+name: Pages Preview
+
+on:
+  push:
+    branches:
+      - polcho
+      - sub
+      - tuturu
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: 정적 파일 준비 (브랜치 하위 경로로 복사)
+        run: |
+          mkdir -p _site/preview/${{ github.ref_name }}
+          # 저장소 루트의 정적 파일만 복사 (숨김 폴더 .github, _site 제외)
+          rsync -a --exclude='.github' --exclude='_site' --exclude='.git' ./ _site/preview/${{ github.ref_name }}/
+          echo "배포 경로: preview/${{ github.ref_name }}/"
+          ls -la _site/preview/${{ github.ref_name }}/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

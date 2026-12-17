@@ -1,12 +1,71 @@
 window.Abyss.Engine = (function () {
-  const { Data, Systems } = window.Abyss;
+  const { Config, Data, Systems } = window.Abyss;
 
   let gameState = "LOBBY";
   let prevPlayState = "LOBBY";
   let currentStageIndex = 0;
   let lastFrame = 0;
 
+  function updateViewportLayout() {
+    const vv = window.visualViewport;
+    const vw = Math.max(1, vv ? vv.width : window.innerWidth);
+    const vh = Math.max(1, vv ? vv.height : window.innerHeight);
+    const isLandscape = vw > vh * 1.08;
+
+    const logicalW = isLandscape ? 960 : 540;
+    const logicalH = isLandscape ? 540 : 960;
+
+    const shell = document.getElementById("app-shell");
+    const vp = document.getElementById("game-viewport");
+    const canvas = document.getElementById("game-canvas");
+    if (!vp || !canvas) return;
+
+    if (shell) {
+      shell.style.width = vw + "px";
+      shell.style.height = vh + "px";
+      if (vv) {
+        shell.style.top = vv.offsetTop + "px";
+        shell.style.left = vv.offsetLeft + "px";
+      }
+    }
+
+    vp.classList.toggle("landscape", isLandscape);
+    vp.style.width = logicalW + "px";
+    vp.style.height = logicalH + "px";
+
+    const scale = Math.min(vw / logicalW, vh / logicalH);
+    vp.style.transform = `scale(${scale})`;
+
+    const prevCX = Config.ARENA.CX;
+    const prevCY = Config.ARENA.CY;
+    const newCX = isLandscape ? 480 : 270;
+    const newCY = isLandscape ? 290 : 492;
+    const newRadius = isLandscape ? 204 : 234;
+    const newPortalDist = isLandscape ? 176 : 204;
+
+    if (Config.CANVAS_WIDTH !== logicalW || Config.CANVAS_HEIGHT !== logicalH) {
+      Config.CANVAS_WIDTH = logicalW;
+      Config.CANVAS_HEIGHT = logicalH;
+      Config.ARENA.CX = newCX;
+      Config.ARENA.CY = newCY;
+      Config.ARENA.RADIUS = newRadius;
+      Config.ARENA.PORTAL_DIST = newPortalDist;
+      canvas.width = logicalW;
+      canvas.height = logicalH;
+      if (Systems.Combat && Systems.Combat.recenterWorld) {
+        Systems.Combat.recenterWorld(newCX - prevCX, newCY - prevCY);
+      }
+    }
+  }
+
   function init() {
+    updateViewportLayout();
+    window.addEventListener("resize", updateViewportLayout);
+    window.addEventListener("orientationchange", () => setTimeout(updateViewportLayout, 80));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", updateViewportLayout);
+      window.visualViewport.addEventListener("scroll", updateViewportLayout);
+    }
     Systems.Storage.load();
     Systems.Renderer.init();
     Systems.Assets.loadAll(() => {

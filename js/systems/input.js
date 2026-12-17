@@ -58,16 +58,19 @@ window.Abyss.Systems.Input = (function () {
       const rect = baseEl.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
+      const maxScreenRadius = Math.max(12, rect.width * 0.34);
       let vx = clientX - cx;
       let vy = clientY - cy;
       const dist = Math.hypot(vx, vy);
-      if (dist > MAX_JOY_RADIUS) {
-        vx = (vx / dist) * MAX_JOY_RADIUS;
-        vy = (vy / dist) * MAX_JOY_RADIUS;
+      if (dist > maxScreenRadius) {
+        vx = (vx / dist) * maxScreenRadius;
+        vy = (vy / dist) * maxScreenRadius;
       }
-      joy.dx = vx / MAX_JOY_RADIUS;
-      joy.dy = vy / MAX_JOY_RADIUS;
-      if (knobEl) knobEl.style.transform = `translate(${vx}px, ${vy}px)`;
+      joy.dx = vx / maxScreenRadius;
+      joy.dy = vy / maxScreenRadius;
+      if (knobEl) {
+        knobEl.style.transform = `translate(${joy.dx * MAX_JOY_RADIUS}px, ${joy.dy * MAX_JOY_RADIUS}px)`;
+      }
     };
 
     zoneEl.addEventListener("pointerdown", (e) => {

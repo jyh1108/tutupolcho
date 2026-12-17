@@ -29,65 +29,71 @@
           </div>
         </div>
 
-        <!-- 타이틀 헤더 -->
-        <div class="lobby-title-block">
-          <div class="lobby-eyebrow">DARK FANTASY BULLET-HELL DUNGEON</div>
-          <h1 class="lobby-title">심연의 던전</h1>
-        </div>
-
-        <!-- 선택된 직업 일러스트 쇼케이스 -->
-        <div class="lobby-hero-stage">
-          <div class="hero-pedestal-glow" id="lobby-hero-glow"></div>
-          <img id="lobby-hero-img" src="./assets/sprites/hero_swordsman.png" alt="선택 영웅" />
-          <div class="lobby-hero-caption">
-            <span class="class-tag" id="lobby-class-role">근접 · 검기</span>
-            <h2 id="lobby-hero-name">검술사 · 루온</h2>
-            <p id="lobby-hero-desc">황금 검기를 발사하는 균형 잡힌 성기사 검술사</p>
-          </div>
-        </div>
-
-        <!-- 영웅 능력치 요약 -->
-        <div class="lobby-stats-strip" id="lobby-stats-strip"></div>
-
-        <!-- 직업 선택 카드 3종 -->
-        <div class="lobby-class-selector" id="lobby-class-selector"></div>
-
-        <!-- 장착 스킬 미리보기 -->
-        <div class="lobby-skill-bar" id="lobby-skill-bar">
-          <div class="lobby-skill-bar-head">
-            <span>장착 스킬 (Q / E / R)</span>
-            <button class="mini-gold-btn" id="btn-lobby-skills-inline">스킬 변경</button>
-          </div>
-          <div class="lobby-skill-slots" id="lobby-skill-slots"></div>
-        </div>
-
-        <!-- 스테이지 선택 바 & 입장 버튼 -->
-        <div class="lobby-enter-panel">
-          <div class="lobby-stage-picker">
-            <button class="stage-arrow-btn" id="btn-stage-prev">◀</button>
-            <div class="lobby-stage-info" id="btn-lobby-stage-modal">
-              <strong id="lobby-stage-name">1-1 심연의 입구</strong>
-              <small id="lobby-stage-sub">슬라임 소굴 · 보스: 바알자드</small>
+        <div class="lobby-body">
+          <div class="lobby-col-left">
+            <!-- 타이틀 헤더 -->
+            <div class="lobby-title-block">
+              <div class="lobby-eyebrow">DARK FANTASY BULLET-HELL DUNGEON</div>
+              <h1 class="lobby-title">심연의 던전</h1>
             </div>
-            <button class="stage-arrow-btn" id="btn-stage-next">▶</button>
-          </div>
-          <button class="primary-gold-btn lobby-start-btn" id="btn-enter-dungeon">⚔ 던전 입장</button>
-        </div>
 
-        <!-- 로비 하단 메뉴 탭 -->
-        <div class="lobby-bottom-nav">
-          <button class="lobby-nav-btn" id="btn-lobby-inv">
-            <span>🛡</span>
-            <small>장비 · 강화</small>
-          </button>
-          <button class="lobby-nav-btn" id="btn-lobby-skills">
-            <span>✨</span>
-            <small>스킬 도감</small>
-          </button>
-          <button class="lobby-nav-btn" id="btn-lobby-stages">
-            <span>🗺</span>
-            <small>던전 목록</small>
-          </button>
+            <!-- 선택된 직업 일러스트 쇼케이스 -->
+            <div class="lobby-hero-stage">
+              <div class="hero-pedestal-glow" id="lobby-hero-glow"></div>
+              <img id="lobby-hero-img" src="./assets/sprites/hero_swordsman.png" alt="선택 영웅" />
+              <div class="lobby-hero-caption">
+                <span class="class-tag" id="lobby-class-role">근접 · 검기</span>
+                <h2 id="lobby-hero-name">검술사 · 루온</h2>
+                <p id="lobby-hero-desc">황금 검기를 발사하는 균형 잡힌 성기사 검술사</p>
+              </div>
+            </div>
+
+            <!-- 영웅 능력치 요약 -->
+            <div class="lobby-stats-strip" id="lobby-stats-strip"></div>
+          </div>
+
+          <div class="lobby-col-right">
+            <!-- 직업 선택 카드 3종 -->
+            <div class="lobby-class-selector" id="lobby-class-selector"></div>
+
+            <!-- 장착 스킬 미리보기 -->
+            <div class="lobby-skill-bar" id="lobby-skill-bar">
+              <div class="lobby-skill-bar-head">
+                <span>장착 스킬 (Q / E / R)</span>
+                <button class="mini-gold-btn" id="btn-lobby-skills-inline">스킬 변경</button>
+              </div>
+              <div class="lobby-skill-slots" id="lobby-skill-slots"></div>
+            </div>
+
+            <!-- 스테이지 선택 바 & 입장 버튼 -->
+            <div class="lobby-enter-panel">
+              <div class="lobby-stage-picker">
+                <button class="stage-arrow-btn" id="btn-stage-prev">◀</button>
+                <div class="lobby-stage-info" id="btn-lobby-stage-modal">
+                  <strong id="lobby-stage-name">1-1 심연의 입구</strong>
+                  <small id="lobby-stage-sub">슬라임 소굴 · 보스: 바알자드</small>
+                </div>
+                <button class="stage-arrow-btn" id="btn-stage-next">▶</button>
+              </div>
+              <button class="primary-gold-btn lobby-start-btn" id="btn-enter-dungeon">⚔ 던전 입장</button>
+            </div>
+
+            <!-- 로비 하단 메뉴 탭 -->
+            <div class="lobby-bottom-nav">
+              <button class="lobby-nav-btn" id="btn-lobby-inv">
+                <span>🛡</span>
+                <small>장비 · 강화</small>
+              </button>
+              <button class="lobby-nav-btn" id="btn-lobby-skills">
+                <span>✨</span>
+                <small>스킬 도감</small>
+              </button>
+              <button class="lobby-nav-btn" id="btn-lobby-stages">
+                <span>🗺</span>
+                <small>던전 목록</small>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

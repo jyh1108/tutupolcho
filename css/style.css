@@ -24,6 +24,8 @@
 }
 
 html, body {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   background: radial-gradient(circle at center, #1b122f 0%, #07050f 75%);
@@ -34,30 +36,26 @@ html, body {
 }
 
 #app-shell {
-  width: 100vw;
-  height: 100dvh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 #game-viewport {
   position: relative;
-  height: 100%;
-  aspect-ratio: 9 / 16;
-  max-width: 100vw;
-  max-height: 100dvh;
+  width: 540px;
+  height: 960px;
+  flex-shrink: 0;
+  transform-origin: center center;
   background: #0d0a18;
   box-shadow: 0 0 60px rgba(125, 42, 232, 0.28), 0 0 0 2px rgba(197, 155, 72, 0.35);
   overflow: hidden;
-}
-
-@media (max-aspect-ratio: 9/16) {
-  #game-viewport {
-    width: 100vw;
-    height: auto;
-    aspect-ratio: 9 / 16;
-  }
 }
 
 #game-canvas {
@@ -788,7 +786,7 @@ html, body {
 }
 
 .modal-card {
-  width: 100%; max-width: 450px; max-height: 88%; overflow-y: auto;
+  width: 100%; max-width: 450px; max-height: 88%; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
   background: linear-gradient(180deg, #1d1633 0%, #100c1e 100%);
   border: 2px solid var(--panel-border); border-radius: 16px; padding: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
@@ -848,7 +846,7 @@ html, body {
 .mini-gold-btn { background: #d8a43e; border: none; color: #170e02; }
 .mini-dark-btn { background: #2b2242; border: 1px solid #594b7d; color: #ddd; }
 
-.bag-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+.bag-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .bag-item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .bag-item-btn { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--gold); background: #2f234c; color: var(--gold); font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
@@ -866,7 +864,7 @@ html, body {
 .eq-skill-card small { font-size: 9px; color: #c7b8e6; }
 
 .skill-codex-list {
-  display: flex; flex-direction: column; gap: 7px; max-height: 270px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 7px; max-height: 270px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
 }
 .codex-skill-row {
   background: rgba(14, 10, 28, 0.92); border: 1.5px solid #443766;
@@ -924,3 +922,174 @@ html, body {
 .rarity-epic { border-color: #c25bff !important; }
 .rarity-legendary { border-color: #ffbd38 !important; }
 .rarity-mythic { border-color: #ff4769 !important; box-shadow: 0 0 10px rgba(255, 71, 105, 0.35); }
+
+
+/* ==================== PORTRAIT & LANDSCAPE DUAL LAYOUT ==================== */
+#lobby-screen {
+  padding: 12px 16px 14px;
+  gap: 8px;
+}
+
+.lobby-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lobby-col-left,
+.lobby-col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Portrait (540x960) refined sizing */
+#lobby-hero-img {
+  width: 192px;
+  height: 192px;
+}
+
+.class-card-btn {
+  padding: 8px 6px;
+}
+.class-card-btn img {
+  width: 52px;
+  height: 52px;
+}
+.class-card-btn strong { font-size: 12px; }
+.class-card-btn small { font-size: 10px; }
+
+.lobby-nav-btn {
+  padding: 9px 4px;
+}
+
+/* Landscape (960x540) 2-Column Lobby + Wide Arena HUD */
+#game-viewport.landscape {
+  width: 960px;
+  height: 540px;
+}
+
+#game-viewport.landscape #lobby-screen {
+  padding: 10px 18px 12px;
+  gap: 8px;
+}
+
+#game-viewport.landscape .lobby-body {
+  display: grid;
+  grid-template-columns: 43% 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+#game-viewport.landscape .lobby-col-left {
+  height: 100%;
+  justify-content: center;
+  gap: 6px;
+}
+
+#game-viewport.landscape .lobby-col-right {
+  height: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#game-viewport.landscape .lobby-title {
+  font-size: 24px;
+}
+
+#game-viewport.landscape .hero-pedestal-glow {
+  width: 176px;
+  height: 176px;
+  top: 2px;
+}
+
+#game-viewport.landscape #lobby-hero-img {
+  width: 172px;
+  height: 172px;
+}
+
+#game-viewport.landscape .lobby-hero-caption h2 {
+  font-size: 16px;
+}
+
+#game-viewport.landscape .lobby-hero-caption p {
+  font-size: 10.5px;
+}
+
+#game-viewport.landscape .class-card-btn {
+  padding: 7px 6px;
+}
+#game-viewport.landscape .class-card-btn img {
+  width: 46px;
+  height: 46px;
+}
+
+#game-viewport.landscape .lobby-start-btn {
+  padding: 11px !important;
+  font-size: 15px !important;
+}
+
+#game-viewport.landscape .lobby-nav-btn {
+  flex-direction: row;
+  gap: 6px;
+  padding: 8px 6px;
+}
+#game-viewport.landscape .lobby-nav-btn small {
+  font-size: 11px;
+}
+
+/* Landscape In-Game HUD (Arena in center, Controls on left/right sides) */
+#game-viewport.landscape #hud-top {
+  padding: 8px 14px 0;
+}
+
+#game-viewport.landscape .solo-panel {
+  width: 248px;
+}
+
+#game-viewport.landscape #hud-left-tools {
+  left: 14px;
+  top: 76px;
+  flex-direction: row;
+  gap: 8px;
+}
+
+#game-viewport.landscape #boss-hud {
+  top: 48px;
+  width: 310px;
+}
+
+#game-viewport.landscape #room-banner {
+  top: 19%;
+}
+
+#game-viewport.landscape #joystick-zone {
+  left: 24px;
+  bottom: 24px;
+}
+
+#game-viewport.landscape #skill-cluster {
+  right: 20px;
+  bottom: 24px;
+}
+
+#game-viewport.landscape .boss-reward-banner {
+  bottom: 8px;
+}
+
+#game-viewport.landscape .modal-card {
+  max-width: 560px;
+  max-height: 92%;
+}
+
+#game-viewport.landscape .modal-card.wide-card {
+  max-width: 680px;
+}
+
+#game-viewport.landscape .bag-list,
+#game-viewport.landscape .skill-codex-list {
+  max-height: 170px;
+}

@@ -954,10 +954,26 @@ window.Abyss.Systems.Combat = (function () {
     return best;
   }
 
+  function recenterWorld(dx, dy) {
+    if (!world || (dx === 0 && dy === 0)) return;
+    world.hero.x += dx;
+    world.hero.y += dy;
+    clampToArena(world.hero);
+    world.hero.afterimages.forEach((a) => { a.x += dx; a.y += dy; });
+    world.enemies.forEach((e) => { e.x += dx; e.y += dy; clampToArena(e); });
+    if (world.boss) { world.boss.x += dx; world.boss.y += dy; }
+    [world.playerBullets, world.enemyBullets, world.telegraphs, world.drops, world.particles, world.floatTexts, world.shockwaves]
+      .forEach((arr) => arr.forEach((o) => { o.x += dx; o.y += dy; }));
+    world.lasers.forEach((l) => { l.ox += dx; l.oy += dy; });
+    world.lightningArcs.forEach((a) => { a.x1 += dx; a.y1 += dy; a.x2 += dx; a.y2 += dy; });
+    if (world.chest) { world.chest.x += dx; world.chest.y += dy; }
+  }
+
   return {
     createWorld,
     getWorld,
     syncHeroStatsFromStorage,
+    recenterWorld,
     setupRoom,
     update,
     useSkillSlot,

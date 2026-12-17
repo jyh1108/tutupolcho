@@ -6,7 +6,3 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
-
-# Logs & Temp
-*.log
-tmp/

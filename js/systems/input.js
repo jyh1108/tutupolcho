@@ -1,9 +1,6 @@
-/**
- * 통합 입력 시스템 (모바일 가상 조이스틱 + 터치 버튼 + PC 키보드)
- */
 window.Abyss.Systems.Input = (function () {
   const keys = new Set();
-  const joy = { active: false, pointerId: null, dx: 0, dy: 0, originX: 0, originY: 0 };
+  const joy = { active: false, pointerId: null, dx: 0, dy: 0 };
   const actionHandlers = {};
 
   let knobEl = null;
@@ -33,30 +30,25 @@ window.Abyss.Systems.Input = (function () {
       const code = e.code;
       keys.add(code);
 
-      if (code === "KeyQ") trigger("skillQ");
-      else if (code === "KeyE") trigger("skillE");
-      else if (code === "KeyR") trigger("ult");
+      if (code === "KeyQ") trigger("slotQ");
+      else if (code === "KeyE") trigger("slotE");
+      else if (code === "KeyR") trigger("slotR");
       else if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
         e.preventDefault();
         trigger("dash");
       } else if (code === "Digit1") trigger("potion");
-      else if (code === "KeyT") trigger("toggleAuto");
       else if (code === "KeyI" || code === "Tab") {
         e.preventDefault();
         trigger("toggleInventory");
+      } else if (code === "KeyK") {
+        trigger("toggleSkills");
       } else if (code === "Escape" || code === "KeyP") {
         trigger("togglePause");
       }
     });
 
-    window.addEventListener("keyup", (e) => {
-      keys.delete(e.code);
-    });
-
-    window.addEventListener("blur", () => {
-      keys.clear();
-      resetJoy();
-    });
+    window.addEventListener("keyup", (e) => keys.delete(e.code));
+    window.addEventListener("blur", () => { keys.clear(); resetJoy(); });
   }
 
   function bindJoystick() {
@@ -75,9 +67,7 @@ window.Abyss.Systems.Input = (function () {
       }
       joy.dx = vx / MAX_JOY_RADIUS;
       joy.dy = vy / MAX_JOY_RADIUS;
-      if (knobEl) {
-        knobEl.style.transform = `translate(${vx}px, ${vy}px)`;
-      }
+      if (knobEl) knobEl.style.transform = `translate(${vx}px, ${vy}px)`;
     };
 
     zoneEl.addEventListener("pointerdown", (e) => {
@@ -121,8 +111,7 @@ window.Abyss.Systems.Input = (function () {
   }
 
   function getMoveVector() {
-    let kx = 0;
-    let ky = 0;
+    let kx = 0, ky = 0;
     if (keys.has("KeyW") || keys.has("ArrowUp")) ky -= 1;
     if (keys.has("KeyS") || keys.has("ArrowDown")) ky += 1;
     if (keys.has("KeyA") || keys.has("ArrowLeft")) kx -= 1;
@@ -138,9 +127,5 @@ window.Abyss.Systems.Input = (function () {
     return { x: 0, y: 0, active: false };
   }
 
-  return {
-    init,
-    getMoveVector,
-    resetJoy
-  };
+  return { init, getMoveVector, resetJoy };
 })();

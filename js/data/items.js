@@ -1,25 +1,18 @@
-/**
- * 장비 데이터베이스 및 랜덤 드롭 생성기
- */
 window.Abyss.Data.Items = (function () {
   const { Utils, Config } = window.Abyss;
 
   const BASE_ITEMS = [
-    // 무기
-    { code: "wp_iron",   slot: "weapon", icon: "🗡️", name: "성기사의 장검",       atk: 26, hp: 0,   def: 0,  crit: 0.02 },
-    { code: "wp_solar",  slot: "weapon", icon: "⚔️", name: "태양빛 쌍검",         atk: 34, hp: 40,  def: 0,  crit: 0.04 },
-    { code: "wp_abyss",  slot: "weapon", icon: "🔥", name: "바알자드의 타락대검", atk: 44, hp: 80,  def: 4,  crit: 0.06 },
-    { code: "wp_astral", slot: "weapon", icon: "✨", name: "성광 아스트랄 블레이드", atk: 52, hp: 100, def: 6, crit: 0.08 },
-    // 방어구
-    { code: "ar_plate",  slot: "armor",  icon: "🛡️", name: "수호자의 경갑",       atk: 0,  hp: 180, def: 12, crit: 0 },
-    { code: "ar_crystal",slot: "armor",  icon: "💎", name: "자색 수정 흉갑",      atk: 8,  hp: 250, def: 18, crit: 0.01 },
-    { code: "ar_void",   slot: "armor",  icon: "🧥", name: "심연 기사의 흑갑",    atk: 14, hp: 330, def: 24, crit: 0.02 },
-    // 반지
-    { code: "rg_ruby",   slot: "ring",   icon: "💍", name: "진홍의 마력 반지",    atk: 16, hp: 70,  def: 4,  crit: 0.05 },
-    { code: "rg_duo",    slot: "ring",   icon: "🔮", name: "듀오 결속의 인장",    atk: 24, hp: 120, def: 8,  crit: 0.07 },
-    // 성유물
-    { code: "rl_feather",slot: "relic",  icon: "🪽", name: "질풍의 깃털 성유물",  atk: 18, hp: 110, def: 6,  crit: 0.04 },
-    { code: "rl_heart",  slot: "relic",  icon: "❤️‍🔥", name: "심연 군주의 심장",   atk: 30, hp: 210, def: 12, crit: 0.06 }
+    { code: "wp_iron",   slot: "weapon", icon: "🗡️", name: "수련자의 무기",         atk: 26, hp: 0,   def: 0,  crit: 0.02 },
+    { code: "wp_solar",  slot: "weapon", icon: "⚔️", name: "태양빛 룬 병기",        atk: 35, hp: 45,  def: 0,  crit: 0.04 },
+    { code: "wp_abyss",  slot: "weapon", icon: "🔥", name: "바알자드의 타락 병기",  atk: 46, hp: 85,  def: 4,  crit: 0.06 },
+    { code: "wp_astral", slot: "weapon", icon: "✨", name: "아스트랄 성광 병기",    atk: 54, hp: 110, def: 6,  crit: 0.08 },
+    { code: "ar_plate",  slot: "armor",  icon: "🛡️", name: "수호자의 경갑",         atk: 0,  hp: 185, def: 12, crit: 0 },
+    { code: "ar_crystal",slot: "armor",  icon: "💎", name: "자색 수정 흉갑",        atk: 8,  hp: 255, def: 18, crit: 0.01 },
+    { code: "ar_void",   slot: "armor",  icon: "🧥", name: "심연 기사의 흑갑",      atk: 15, hp: 340, def: 24, crit: 0.02 },
+    { code: "rg_ruby",   slot: "ring",   icon: "💍", name: "진홍의 마력 반지",      atk: 17, hp: 75,  def: 4,  crit: 0.05 },
+    { code: "rg_slime",  slot: "ring",   icon: "🔮", name: "심연 핵 반지",          atk: 25, hp: 125, def: 8,  crit: 0.07 },
+    { code: "rl_feather",slot: "relic",  icon: "🪽", name: "질풍의 깃털 성유물",    atk: 18, hp: 110, def: 6,  crit: 0.04 },
+    { code: "rl_heart",  slot: "relic",  icon: "❤️‍🔥", name: "심연 군주의 심장",     atk: 32, hp: 220, def: 12, crit: 0.06 }
   ];
 
   function rollRarity(stageIndex, isBossOrChest) {
@@ -85,12 +78,5 @@ window.Abyss.Data.Items = (function () {
     };
   }
 
-  return {
-    BASE_ITEMS,
-    generateItem,
-    getItemStats,
-    getPowerScore,
-    getEnhanceCost,
-    createStarterGear
-  };
+  return { BASE_ITEMS, generateItem, getItemStats, getPowerScore, getEnhanceCost, createStarterGear };
 })();

@@ -1,6 +1,3 @@
-/**
- * Web Audio API 프로시저럴 사운드 엔진 (외부 mp3 없이 즉시 동작)
- */
 window.Abyss.Systems.Audio = (function () {
   let ctx = null;
   let enabled = true;
@@ -11,18 +8,11 @@ window.Abyss.Systems.Audio = (function () {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) ctx = new AC();
     }
-    if (ctx && ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
+    if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
   }
 
-  function setEnabled(v) {
-    enabled = !!v;
-  }
-
-  function isEnabled() {
-    return enabled;
-  }
+  function setEnabled(v) { enabled = !!v; }
+  function isEnabled() { return enabled; }
 
   function tone(freqStart, freqEnd, duration, type, volume, throttleKey = null, minGap = 45) {
     if (!enabled) return;
@@ -33,17 +23,14 @@ window.Abyss.Systems.Audio = (function () {
     }
     init();
     if (!ctx) return;
-
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type || "triangle";
     osc.frequency.setValueAtTime(freqStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
-
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
@@ -55,7 +42,8 @@ window.Abyss.Systems.Audio = (function () {
     setEnabled,
     isEnabled,
     playSlash: () => tone(520, 180, 0.08, "sawtooth", 0.04, "slash", 65),
-    playMagic: () => tone(780, 1140, 0.09, "sine", 0.035, "magic", 85),
+    playMagic: () => tone(760, 1120, 0.09, "sine", 0.035, "magic", 80),
+    playArrow: () => tone(640, 320, 0.06, "triangle", 0.04, "arrow", 60),
     playHit: () => tone(210, 80, 0.06, "square", 0.04, "hit", 50),
     playCrit: () => tone(680, 290, 0.12, "sawtooth", 0.07, "crit", 70),
     playDash: () => tone(320, 760, 0.14, "triangle", 0.07),
@@ -70,8 +58,8 @@ window.Abyss.Systems.Audio = (function () {
     playLaser: () => tone(180, 95, 0.35, "sawtooth", 0.09, "laser", 200),
     playMeteor: () => tone(150, 42, 0.26, "sawtooth", 0.1, "meteor", 100),
     playPortal: () => {
-      tone(440, 880, 0.25, "sine", 0.08);
-      setTimeout(() => tone(660, 1100, 0.25, "triangle", 0.07), 80);
+      tone(440, 880, 0.24, "sine", 0.08);
+      setTimeout(() => tone(660, 1100, 0.24, "triangle", 0.07), 80);
     },
     playLoot: () => {
       tone(740, 980, 0.12, "sine", 0.07);

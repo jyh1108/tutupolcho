@@ -50,8 +50,8 @@ html, body {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 390px;
-  height: 694px;
+  width: 740px;
+  height: 416px;
   transform-origin: center center;
   transform: translate(-50%, -50%) scale(1);
   background: #0d0a18;
@@ -787,7 +787,7 @@ html, body {
 }
 
 .modal-card {
-  width: 100%; max-width: 450px; max-height: 88%; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  width: 100%; max-width: 450px; max-height: 88%; overflow-y: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch;
   background: linear-gradient(180deg, #1d1633 0%, #100c1e 100%);
   border: 2px solid var(--panel-border); border-radius: 16px; padding: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85);
@@ -847,7 +847,7 @@ html, body {
 .mini-gold-btn { background: #d8a43e; border: none; color: #170e02; }
 .mini-dark-btn { background: #2b2242; border: 1px solid #594b7d; color: #ddd; }
 
-.bag-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.bag-list { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
 .bag-item-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .bag-item-btn { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--gold); background: #2f234c; color: var(--gold); font-size: 11px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 
@@ -865,7 +865,7 @@ html, body {
 .eq-skill-card small { font-size: 9px; color: #c7b8e6; }
 
 .skill-codex-list {
-  display: flex; flex-direction: column; gap: 7px; max-height: 270px; overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 7px; max-height: 270px; overflow-y: auto; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch;
 }
 .codex-skill-row {
   background: rgba(14, 10, 28, 0.92); border: 1.5px solid #443766;
@@ -973,7 +973,7 @@ html, body {
   gap: 9px;
   max-height: 360px;
   overflow-y: auto;
-  touch-action: pan-y;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -1037,7 +1037,7 @@ html, body {
   padding: 10px 12px 10px;
   gap: 6px;
   overflow-y: auto;
-  touch-action: pan-y;
+  touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
 }
 

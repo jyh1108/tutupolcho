@@ -82,9 +82,13 @@ window.Abyss.Systems.Input = (function () {
       const rect = baseEl.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const maxScreenRadius = Math.max(12, rect.width * 0.34);
-      let vx = clientX - cx;
-      let vy = clientY - cy;
+      const isRotated = !!(window.Abyss.Config.VIEWPORT && window.Abyss.Config.VIEWPORT.isRotated);
+      const maxScreenRadius = Math.max(12, Math.min(rect.width, rect.height) * 0.34);
+      const sx = clientX - cx;
+      const sy = clientY - cy;
+      // 뷰포트가 시계방향 90도 회전된 상태에서는 화면 좌표를 로컬 가로 좌표로 역변환
+      let vx = isRotated ? sy : sx;
+      let vy = isRotated ? -sx : sy;
       const dist = Math.hypot(vx, vy);
       if (dist > maxScreenRadius) {
         vx = (vx / dist) * maxScreenRadius;

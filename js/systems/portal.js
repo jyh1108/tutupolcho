@@ -1,8 +1,8 @@
 /**
- * 포탈 & 채널링 이동 시스템 (v3.1)
- * - 방 이동은 오직 포탈 채널링을 통해서만 가능
+ * 포탈 & 채널링 이동 시스템 (v3.2)
+ * - 방 이동은 오직 포탈 구역 내부에서 채널링을 완료해야 가능
  * - 채널링 시간 = BASE_CHANNEL_TIME / player.portalSpeed
- * - 이동하거나 피격되어도 포탈 채널링은 끊기지 않음 (Config.PORTAL 플래그로 제어 가능)
+ * - 포탈 구역 안에서 이동하거나 맞아도 끊기지 않지만, 포탈 구역 밖으로 나가면 즉시 취소됨
  */
 window.Abyss.Systems.Portal = (function () {
   const { Utils, Config, Systems } = window.Abyss;
@@ -64,25 +64,26 @@ window.Abyss.Systems.Portal = (function () {
     player.channeling.elapsed = 0;
     player.channeling.lastCancelReason = reason || "취소";
     player.channeling.cancelFeedbackTimer = 0.9;
-    player.channeling.cooldown = Math.max(player.channeling.cooldown, 0.35);
+    player.channeling.cooldown = Math.max(player.channeling.cooldown, 0.25);
     if (onCancelCallback) onCancelCallback(reason);
     return true;
   }
 
   function getEntrySpawnPoint(enteredFromDir) {
-    const { CX, CY, PORTAL_DIST } = Config.ARENA;
-    const inward = PORTAL_DIST - 96; // 도착 포탈 바깥쪽 안전 지점
+    const { CX, CY, PORTAL_DIST, PORTAL_RADIUS } = Config.ARENA;
+    // 도착 포탈 구역 바깥쪽 안전 지점에 스폰
+    const inward = PORTAL_DIST - (PORTAL_RADIUS + 56);
     if (enteredFromDir === "N") return { x: CX, y: CY - inward };
     if (enteredFromDir === "S") return { x: CX, y: CY + inward };
     if (enteredFromDir === "W") return { x: CX - inward, y: CY };
     if (enteredFromDir === "E") return { x: CX + inward, y: CY };
-    return { x: CX, y: CY + 130 };
+    return { x: CX, y: CY + 120 };
   }
 
   /**
    * 플레이어의 포탈 채널링 업데이트
-   * - 포탈에 닿으면 즉시 채널링 시작 (이동 중에도 시작 가능)
-   * - 채널링 중 이동하거나 맞아도 끊기지 않고 완료 시 옆 방으로 이동
+   * - 포탈 구역(원 반경 p.radius) 안에 들어가면 채널링 시작
+   * - 구역 안에서 이동하거나 맞아도 유지되지만, 구역 밖으로 벗어나면 즉시 취소되어 포탈을 탈 수 없음
    */
   function updatePlayerPortal(player, room, dt, isMoving, hooks = {}) {
     if (!player || !room) return null;
@@ -93,34 +94,32 @@ window.Abyss.Systems.Portal = (function () {
     if (ch.cancelFeedbackTimer > 0) ch.cancelFeedbackTimer = Math.max(0, ch.cancelFeedbackTimer - dt);
 
     const portals = getPortalsForRoom(room);
-    const touching = portals.find(
-      (p) => Utils.dist(player.x, player.y, p.x, p.y) <= p.radius + player.radius * 0.65
+    // 정확히 화면에 보이는 포탈 구역 원(p.radius) 내부에 있는지 판정
+    const insidePortal = portals.find(
+      (p) => Utils.dist(player.x, player.y, p.x, p.y) <= p.radius
     );
 
     if (ch.active) {
-      if (Config.PORTAL.CANCEL_ON_MOVE && (isMoving || player.dashTimer > 0)) {
-        cancelChanneling(player, "이동", hooks.onCancel, true);
-        return null;
-      }
-      if (Config.PORTAL.CANCEL_ON_LEAVE && (!touching || touching.dir !== ch.dir)) {
-        cancelChanneling(player, "이탈", hooks.onCancel, true);
+      // 1. 포탈 구역 밖으로 나가면 무조건 즉시 취소!
+      if (Config.PORTAL.CANCEL_ON_LEAVE && (!insidePortal || insidePortal.dir !== ch.dir)) {
+        cancelChanneling(player, "구역 이탈", hooks.onCancel, true);
         return null;
       }
 
-      // 다른 방향 포탈을 밟으면 목적지 전환
-      if (touching && touching.dir !== ch.dir && ch.cooldown <= 0) {
-        ch.dir = touching.dir;
-        ch.targetRoomId = touching.targetRoomId;
-        ch.portalX = touching.x;
-        ch.portalY = touching.y;
-        ch.elapsed = 0;
-        ch.duration = getChannelDuration(player);
-        if (hooks.onStart) hooks.onStart(touching, ch.duration);
+      // 2. 옵션 플래그가 켜진 경우에만 이동 취소
+      if (Config.PORTAL.CANCEL_ON_MOVE && (isMoving || player.dashTimer > 0)) {
+        cancelChanneling(player, "이동", hooks.onCancel, true);
         return null;
       }
 
       ch.elapsed += dt;
       if (ch.elapsed >= ch.duration) {
+        // 완료 직전 최종 확인: 여전히 포탈 구역 안에 있어야 이동 허용
+        if (Config.PORTAL.CANCEL_ON_LEAVE && (!insidePortal || insidePortal.dir !== ch.dir)) {
+          cancelChanneling(player, "구역 이탈", hooks.onCancel, true);
+          return null;
+        }
+
         const fromRoomId = player.roomId;
         const toRoomId = ch.targetRoomId;
         const dir = ch.dir;
@@ -145,16 +144,16 @@ window.Abyss.Systems.Portal = (function () {
       return null;
     }
 
-    // 채널링 시작: 포탈에 닿으면 바로 채널링 개시 (이동 중에도 끊기지 않음)
-    if (touching && ch.cooldown <= 0) {
+    // 포탈 구역 안으로 들어오면 채널링 시작
+    if (insidePortal && ch.cooldown <= 0) {
       ch.active = true;
-      ch.dir = touching.dir;
-      ch.targetRoomId = touching.targetRoomId;
-      ch.portalX = touching.x;
-      ch.portalY = touching.y;
+      ch.dir = insidePortal.dir;
+      ch.targetRoomId = insidePortal.targetRoomId;
+      ch.portalX = insidePortal.x;
+      ch.portalY = insidePortal.y;
       ch.elapsed = 0;
       ch.duration = getChannelDuration(player);
-      if (hooks.onStart) hooks.onStart(touching, ch.duration);
+      if (hooks.onStart) hooks.onStart(insidePortal, ch.duration);
     }
 
     return null;

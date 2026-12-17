@@ -37,8 +37,17 @@ window.Abyss.Systems.Renderer = (function () {
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const canvasX = ((clientX - rect.left) / rect.width) * canvas.width;
-    const canvasY = ((clientY - rect.top) / rect.height) * canvas.height;
+    const isRotated = !!(Config.VIEWPORT && Config.VIEWPORT.isRotated);
+    let normX, normY;
+    if (isRotated) {
+      normX = (clientY - rect.top) / rect.height;
+      normY = (rect.right - clientX) / rect.width;
+    } else {
+      normX = (clientX - rect.left) / rect.width;
+      normY = (clientY - rect.top) / rect.height;
+    }
+    const canvasX = normX * canvas.width;
+    const canvasY = normY * canvas.height;
     return {
       x: canvasX - canvas.width / 2 + camera.x,
       y: canvasY - canvas.height / 2 + camera.y
@@ -74,7 +83,6 @@ window.Abyss.Systems.Renderer = (function () {
 
     if (world && room && localPlayer) {
       drawPortals(room, localPlayer, t);
-      drawChannelingTether(localPlayer, t);
       drawTelegraphs(world.telegraphs);
       drawShockwaves(world.shockwaves);
       drawChests(room, t);
@@ -199,8 +207,8 @@ window.Abyss.Systems.Renderer = (function () {
     const halfW = W / 2;
     const halfH = H / 2;
     const padX = 28;
-    const padTop = 104;
-    const padBot = 165;
+    const padTop = 76;
+    const padBot = 96;
 
     const markers = [];
     if (room.boss) {
@@ -266,33 +274,42 @@ window.Abyss.Systems.Renderer = (function () {
         mainCol = "#52d988"; subCol = "#a8ffcb"; label = `${p.label} ✓`;
       }
 
-      ctx.shadowColor = mainCol;
-      ctx.shadowBlur = isChannelingThis ? 28 : 18;
-      ctx.rotate(time * (isChannelingThis ? 4.8 : 1.9));
-
-      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.45, subCol);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
+      // 포탈 구역 바닥 영역 (이 원 안에 머물러야 포탈 이동 가능)
+      ctx.fillStyle = isChannelingThis ? "rgba(96, 238, 255, 0.2)" : "rgba(69, 216, 255, 0.1)";
       ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
 
-      ctx.strokeStyle = mainCol;
-      ctx.lineWidth = isChannelingThis ? 4.5 : 2.8;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, p.radius - 3, 0, Math.PI * 2); ctx.stroke();
+      // 정확한 포탈 구역 경계선
+      ctx.strokeStyle = isChannelingThis ? "#ffe56b" : mainCol;
+      ctx.lineWidth = isChannelingThis ? 3 : 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.rotate(-time * (isChannelingThis ? 4.8 : 1.9));
-      ctx.shadowBlur = 0;
+      // 중앙 회전 소용돌이 코어
+      ctx.save();
+      ctx.shadowColor = mainCol;
+      ctx.shadowBlur = isChannelingThis ? 26 : 16;
+      ctx.rotate(time * (isChannelingThis ? 4.8 : 2.0));
+      const coreR = p.radius * 0.62;
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, coreR);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.5, subCol);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, coreR, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
 
+      // 채널링 진행 게이지 (포탈 구역 외곽선)
       if (isChannelingThis && ch.duration > 0) {
         const prog = Math.min(1, ch.elapsed / ch.duration);
         ctx.strokeStyle = "#ffe56b";
-        ctx.lineWidth = 5;
+        ctx.shadowColor = "#ffe56b";
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.arc(0, 0, p.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.arc(0, 0, p.radius + 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
         ctx.stroke();
+        ctx.shadowBlur = 0;
       }
 
       ctx.fillStyle = "#fff";
@@ -300,8 +317,8 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#000";
-      ctx.strokeText(label, 0, -p.radius - 8);
-      ctx.fillText(label, 0, -p.radius - 8);
+      ctx.strokeText(label, 0, -p.radius - 10);
+      ctx.fillText(label, 0, -p.radius - 10);
       ctx.restore();
     });
   }

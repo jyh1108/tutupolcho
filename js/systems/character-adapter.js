@@ -1,0 +1,183 @@
+/**
+ * 캐릭터 스탯 / 장비 / 인벤토리 / 해금 스킬 연동 인터페이스 (Adapter)
+ *
+ * [협업 가이드]
+ * 추후 공통 데이터 규격이 확정되면 `window.Abyss.Systems.CharacterAdapter.registerProvider(customProvider)`로
+ * 공급자만 교체하면 던전/방/포탈/전투 코드를 수정하지 않고 바로 연결할 수 있습니다.
+ *
+ * Provider 인터페이스 규격:
+ * - getCharacterProfile(): { id, name, classId, level, exp, skillPoints }
+ * - getCharacterStats(classId?): { maxHp, atk, def, speed, portalSpeed, critRate, critMult, fireInterval, radius }
+ * - getEquipment(): { weapon, armor, ring, relic }
+ * - getInventory(): Item[]
+ * - getUnlockedSkills(): { [skillId]: level } (또는 string[] 자동 변환 지원)
+ * - getEquippedSkills(): { slotQ, slotE, slotR }
+ * - unlockSkillByPoint(skillId): { ok, reason?, level? }
+ * - grantGold(amount): void
+ * - grantExp(amount): boolean
+ * - grantLoot(item): void
+ * - onDungeonBossDefeated(stageIndex): void
+ */
+window.Abyss.Systems.CharacterAdapter = (function () {
+  const { Data, Systems } = window.Abyss;
+
+  let externalProvider = null;
+
+  function normalizeUnlockedSkills(raw) {
+    if (!raw) return {};
+    if (Array.isArray(raw)) {
+      const map = {};
+      raw.forEach((id) => { map[id] = 1; });
+      return map;
+    }
+    return { ...raw };
+  }
+
+  // 기본 내장 공급자 (현재 로컬 Storage와 연결)
+  function createDefaultProvider() {
+    return {
+      getCharacterProfile() {
+        const s = Systems.Storage.get();
+        const cls = Systems.Storage.getClassData();
+        return {
+          id: "player_local",
+          name: cls.name,
+          classId: s.selectedClass,
+          level: s.level,
+          exp: s.exp,
+          gold: s.gold,
+          skillPoints: s.skillPoints || 0
+        };
+      },
+
+      getCharacterStats(classId) {
+        if (classId && Data.Classes[classId]) {
+          const base = Data.Classes[classId].baseStats;
+          return {
+            maxHp: base.hp,
+            atk: base.atk,
+            def: base.def,
+            speed: base.speed,
+            portalSpeed: base.portalSpeed || 1.0,
+            critRate: base.critRate,
+            critMult: base.critMult,
+            fireInterval: base.fireInterval,
+            radius: base.radius
+          };
+        }
+        return Systems.Storage.getComputedHeroStats();
+      },
+
+      getEquipment() {
+        return { ...Systems.Storage.get().equipped };
+      },
+
+      getInventory() {
+        return [...Systems.Storage.get().bag];
+      },
+
+      getUnlockedSkills() {
+        return normalizeUnlockedSkills(Systems.Storage.get().unlockedSkills);
+      },
+
+      getEquippedSkills() {
+        return { ...Systems.Storage.get().equippedSkills };
+      },
+
+      unlockSkillByPoint(skillId) {
+        return Systems.Storage.unlockSkillByPoint(skillId);
+      },
+
+      grantGold(amount) {
+        Systems.Storage.addGold(amount);
+      },
+
+      grantExp(amount) {
+        return Systems.Storage.addExp(amount);
+      },
+
+      grantLoot(item) {
+        Systems.Storage.addItem(item);
+      },
+
+      onDungeonBossDefeated(stageIndex) {
+        Systems.Storage.markStageCleared(stageIndex);
+      }
+    };
+  }
+
+  function getProvider() {
+    return externalProvider || createDefaultProvider();
+  }
+
+  function registerProvider(provider) {
+    externalProvider = provider;
+  }
+
+  function getCharacterProfile() {
+    return getProvider().getCharacterProfile();
+  }
+
+  function getCharacterStats(classId) {
+    const st = getProvider().getCharacterStats(classId);
+    // 공통 규격에서 portalSpeed가 누락돼도 안전 기본값 보장
+    return Object.assign({ portalSpeed: 1.0 }, st);
+  }
+
+  function getEquipment() {
+    return getProvider().getEquipment();
+  }
+
+  function getInventory() {
+    return getProvider().getInventory();
+  }
+
+  function getUnlockedSkills() {
+    return normalizeUnlockedSkills(getProvider().getUnlockedSkills());
+  }
+
+  function getUnlockedSkillList() {
+    const map = getUnlockedSkills();
+    return Object.keys(map).filter((id) => map[id] > 0);
+  }
+
+  function getEquippedSkills() {
+    return getProvider().getEquippedSkills();
+  }
+
+  function unlockSkillByPoint(skillId) {
+    return getProvider().unlockSkillByPoint(skillId);
+  }
+
+  function grantGold(amount) {
+    getProvider().grantGold(amount);
+  }
+
+  function grantExp(amount) {
+    return getProvider().grantExp(amount);
+  }
+
+  function grantLoot(item) {
+    getProvider().grantLoot(item);
+  }
+
+  function onDungeonBossDefeated(stageIndex) {
+    getProvider().onDungeonBossDefeated(stageIndex);
+  }
+
+  return {
+    registerProvider,
+    getCharacterProfile,
+    getCharacterStats,
+    getEquipment,
+    getInventory,
+    getUnlockedSkills,
+    getUnlockedSkillList,
+    getEquippedSkills,
+    unlockSkillByPoint,
+    grantGold,
+    grantExp,
+    grantLoot,
+    onDungeonBossDefeated
+  };
+})();

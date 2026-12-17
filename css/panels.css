@@ -1,0 +1,627 @@
+/* Sub-Tab Overlay Panels & Modals (Class, Stash, Shop, Ranking, Dungeon Select, Chat, Settings) */
+
+/* Sub-tab overlay container inside lobby */
+.subtab-layer {
+  position: absolute;
+  top: clamp(62px, 11vh, 84px);
+  bottom: clamp(58px, 11vh, 78px);
+  left: clamp(12px, 2vw, 24px);
+  right: clamp(12px, 2vw, 24px);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  background: rgba(18, 24, 34, 0.96);
+  border: 2px solid var(--border-main);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-arcade);
+  overflow: hidden;
+  animation: panelFadeIn 0.16s ease;
+}
+
+@keyframes panelFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.subtab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #141c26;
+  border-bottom: 2px solid #2e3b4e;
+  flex-shrink: 0;
+}
+
+.subtab-head h3 {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.subtab-head .sub-note {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.subtab-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+
+/* === CLASS TAB === */
+.class-tab-grid {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+}
+
+.class-summary-card {
+  background: #131a24;
+  border: 2px solid #303d4f;
+  border-radius: var(--radius-md);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.class-summary-card img {
+  height: clamp(110px, 26vh, 195px);
+  object-fit: contain;
+}
+
+.class-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.skill-item {
+  background: #151d29;
+  border: 1.5px solid #324156;
+  border-radius: var(--radius-md);
+  padding: 10px 13px;
+}
+
+.skill-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.skill-tag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(245, 184, 46, 0.16);
+  color: var(--accent-gold);
+}
+
+.skill-item-top strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.skill-item p {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+/* === STASH / INVENTORY TAB (Dark & Darker 3-Column Arcade Grid) === */
+.stash-columns {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr 1.15fr;
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+.stash-col {
+  background: #121822;
+  border: 1.5px solid #2e3b4e;
+  border-radius: var(--radius-md);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.stash-col-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1.5px solid #263244;
+  display: flex;
+  justify-content: space-between;
+}
+
+.equip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  overflow-y: auto;
+}
+
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.item-slot {
+  position: relative;
+  background: #1a2330;
+  border: 1.5px solid #334155;
+  border-radius: 5px;
+  padding: 7px 5px;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.item-slot:hover {
+  background: #243042;
+  border-color: var(--accent-gold);
+}
+
+.item-slot.empty {
+  background: #10151e;
+  border-style: dashed;
+  border-color: #253042;
+  cursor: default;
+}
+
+.item-slot.grade-uncommon { border-color: var(--grade-uncommon); }
+.item-slot.grade-rare { border-color: var(--grade-rare); }
+.item-slot.grade-epic { border-color: var(--grade-epic); }
+
+.item-glyph {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.07);
+}
+
+.item-name {
+  font-size: 10px;
+  font-weight: 700;
+  color: #e2e8f0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.item-qty {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--accent-gold);
+}
+
+.stash-detail-bar {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #101620;
+  border: 1.5px solid #303d4f;
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--text-sub);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* === SHOP TAB === */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+}
+
+.shop-card {
+  background: #141c26;
+  border: 1.5px solid #324156;
+  border-radius: var(--radius-md);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.shop-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-glyph-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: #0f151f;
+  border: 2px solid #3d4d63;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.shop-card h4 {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.shop-card p {
+  font-size: 11px;
+  color: var(--text-sub);
+  margin-top: 2px;
+}
+
+.shop-buy-btn {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+/* === RANKING TAB === */
+.rank-layout {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 14px;
+  height: 100%;
+}
+
+.rank-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rank-filter-btn {
+  padding: 9px 12px;
+  text-align: left;
+  background: #141c26;
+  border: 1.5px solid #303d4f;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.rank-filter-btn.active {
+  background: #233042;
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.rank-table {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: 52px 1fr 84px 96px;
+  align-items: center;
+  padding: 9px 14px;
+  background: #141c26;
+  border: 1.5px solid #2c384a;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rank-row.top1 {
+  border-color: var(--accent-gold);
+  background: rgba(245, 184, 46, 0.1);
+}
+
+.rank-row.me {
+  border-color: var(--accent-cyan);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.rank-num {
+  font-weight: 900;
+  color: var(--accent-gold);
+}
+
+.rank-val {
+  text-align: right;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+/* ===== MODALS (DUNGEON SELECT, SETTINGS, CHAT) ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(8, 12, 18, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+
+.modal-box {
+  width: min(740px, 95vw);
+  max-height: 88vh;
+  background: var(--panel-solid);
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-arcade);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-box.compact {
+  width: min(400px, 92vw);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #131a24;
+  border-bottom: 2px solid #2e3b4e;
+}
+
+.modal-header h3 {
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+  background: #1e293b;
+  border: 1.5px solid #475569;
+  color: #e2e8f0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.modal-close:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.modal-content {
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+
+/* Dungeon Select Grid */
+.dungeon-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.dungeon-card {
+  background: #131a24;
+  border: 2px solid #303d4f;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.dungeon-card:hover {
+  border-color: #64748b;
+  transform: translateY(-2px);
+}
+
+.dungeon-card.selected {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 1px rgba(245, 184, 46, 0.35);
+}
+
+.dungeon-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.dungeon-card-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+}
+
+.dungeon-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.dungeon-card-top strong {
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.diff-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid currentColor;
+}
+
+.dungeon-card-meta {
+  font-size: 11px;
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.dungeon-card-desc {
+  font-size: 11px;
+  color: var(--text-sub);
+  line-height: 1.4;
+}
+
+.dungeon-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px;
+  background: #131a24;
+  border-top: 2px solid #2e3b4e;
+}
+
+.dungeon-footer-summary {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+.dungeon-footer-summary strong {
+  color: #ffffff;
+}
+
+.dungeon-footer-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Mini Chat Drawer */
+.chat-drawer {
+  position: fixed;
+  left: 12px;
+  bottom: clamp(60px, 11.5vh, 80px);
+  width: min(330px, 86vw);
+  height: min(260px, 58vh);
+  z-index: 300;
+  background: rgba(17, 23, 33, 0.96);
+  border: 2px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-arcade);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.chat-line .nick {
+  font-weight: 800;
+  color: var(--accent-gold);
+  margin-right: 5px;
+}
+
+.chat-line.sys {
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 6px;
+  padding: 7px;
+  background: #111722;
+  border-top: 1.5px solid #2e3b4e;
+}
+
+.chat-input-row input {
+  flex: 1;
+  height: 32px;
+  background: #0c1017;
+  border: 1.5px solid #334155;
+  border-radius: 4px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.chat-input-row input:focus {
+  border-color: var(--accent-gold);
+}
+
+/* Settings list */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #131a24;
+  border: 1.5px solid #2e3b4e;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-height: 460px) {
+  .subtab-layer {
+    top: 52px;
+    bottom: 52px;
+  }
+  .subtab-head {
+    padding: 6px 12px;
+  }
+  .subtab-body {
+    padding: 9px 12px;
+  }
+  .dungeon-modal-grid {
+    gap: 8px;
+  }
+  .dungeon-card-desc {
+    display: none;
+  }
+  .class-tab-grid {
+    grid-template-columns: 170px 1fr;
+  }
+}

@@ -1,0 +1,272 @@
+window.Abyss.Engine = (function () {
+  const { Config, Data, Systems } = window.Abyss;
+
+  let gameState = "LOBBY";
+  let prevPlayState = "LOBBY";
+  let currentStageIndex = 0;
+  let bossVictoryShown = false;
+  let lastFrame = 0;
+
+  function updateViewportLayout() {
+    const vv = window.visualViewport;
+    const vw = Math.max(1, Math.min(window.innerWidth || 99999, vv ? vv.width : window.innerWidth));
+    const vh = Math.max(1, Math.min(window.innerHeight || 99999, vv ? vv.height : window.innerHeight));
+    const isLandscape = vw > vh * 1.08;
+
+    const uiW = isLandscape ? 740 : 390;
+    const uiH = isLandscape ? 416 : 694;
+    const canvasW = isLandscape ? 960 : 540;
+    const canvasH = isLandscape ? 540 : 960;
+
+    const shell = document.getElementById("app-shell");
+    const vp = document.getElementById("game-viewport");
+    const canvas = document.getElementById("game-canvas");
+    if (!vp || !canvas) return;
+
+    if (shell) {
+      shell.style.width = vw + "px";
+      shell.style.height = vh + "px";
+      shell.style.top = (vv ? vv.offsetTop : 0) + "px";
+      shell.style.left = (vv ? vv.offsetLeft : 0) + "px";
+    }
+
+    vp.classList.toggle("landscape", isLandscape);
+    vp.style.width = uiW + "px";
+    vp.style.height = uiH + "px";
+
+    const scale = Math.min(vw / uiW, vh / uiH) * 0.992;
+    vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
+
+    if (Config.CANVAS_WIDTH !== canvasW || Config.CANVAS_HEIGHT !== canvasH) {
+      Config.CANVAS_WIDTH = canvasW;
+      Config.CANVAS_HEIGHT = canvasH;
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+    }
+  }
+
+  function init() {
+    updateViewportLayout();
+    setTimeout(updateViewportLayout, 120);
+    setTimeout(updateViewportLayout, 400);
+    window.addEventListener("resize", updateViewportLayout);
+    window.addEventListener("orientationchange", () => setTimeout(updateViewportLayout, 80));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", updateViewportLayout);
+      window.visualViewport.addEventListener("scroll", updateViewportLayout);
+    }
+
+    Systems.Storage.load();
+    Systems.Renderer.init();
+    Systems.Assets.loadAll(() => {
+      Systems.UI.renderLobby();
+    });
+
+    Systems.Input.init({
+      slotQ: () => gameState === "PLAYING" && Systems.Combat.useSkillSlot("slotQ"),
+      slotE: () => gameState === "PLAYING" && Systems.Combat.useSkillSlot("slotE"),
+      slotR: () => gameState === "PLAYING" && Systems.Combat.useSkillSlot("slotR"),
+      dash:  () => gameState === "PLAYING" && Systems.Combat.useDash(),
+      potion:() => gameState === "PLAYING" && Systems.Combat.usePotion(),
+      toggleInventory: () => {
+        if (gameState === "PLAYING" || gameState === "PAUSED") openInventory();
+      },
+      toggleSkills: () => {
+        if (gameState === "PLAYING" || gameState === "PAUSED") openSkills();
+      },
+      togglePause: () => {
+        if (gameState === "PLAYING" || gameState === "PAUSED") togglePause();
+      }
+    });
+
+    Systems.UI.init({
+      onStartSelectedStage: () => startStage(Systems.Storage.get().selectedStageIndex),
+      onSelectStage: (idx) => startStage(idx),
+      onTogglePause: () => togglePause(),
+      onResume: () => resumeGame(),
+      onRestartStage: () => startStage(currentStageIndex),
+      onNextStage: () => startStage(Math.min(Data.Stages.STAGES.length - 1, currentStageIndex + 1)),
+      onReturnLobby: (reason) => enterLobby(reason || "escape"),
+      onOpenEscape: () => openEscapeModal(),
+      onOpenInventory: () => openInventory(),
+      onOpenSkills: () => openSkills(),
+      onOpenStages: () => openStages(),
+      onOpenPatchNotes: () => openPatchNotes(),
+      onModalClosed: () => {
+        if (gameState === "PAUSED" && prevPlayState === "PLAYING") resumeGame();
+        else if (prevPlayState === "LOBBY") {
+          gameState = "LOBBY";
+          Systems.UI.renderLobby();
+        }
+      }
+    });
+
+    // 시작 시 새 로비 화면이 먼저 뜨도록 대기 상태 유지
+    gameState = "LOBBY";
+    prevPlayState = "LOBBY";
+    Systems.UI.hideAllModals();
+    Systems.UI.showLobbyScreen(true);
+
+    lastFrame = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function enterLobby(reason) {
+    const world = Systems.Combat.getWorld();
+    const summary = world ? {
+      reason: reason || "escape",
+      elapsed: world.elapsed || 0,
+      kills: world.kills || 0,
+      goldEarned: world.stageGoldEarned || 0,
+      loot: Array.isArray(world.stageLoot) ? [...world.stageLoot] : [],
+      stageName: world.stage ? world.stage.name : ""
+    } : { reason: reason || "escape", elapsed: 0, kills: 0, goldEarned: 0, loot: [] };
+
+    gameState = "LOBBY";
+    prevPlayState = "LOBBY";
+    bossVictoryShown = false;
+    Systems.Input.resetJoy();
+    Systems.UI.hideAllModals();
+    Systems.UI.showLobbyScreen(true);
+
+    if (window.Abyss.Lobby && window.Abyss.Lobby.App) {
+      window.Abyss.Lobby.App.returnFromDungeon(summary);
+    }
+  }
+
+  function startStage(stageIndex) {
+    currentStageIndex = Math.max(0, Math.min(Data.Stages.STAGES.length - 1, stageIndex));
+    bossVictoryShown = false;
+    const stageData = Data.Stages.STAGES[currentStageIndex];
+
+    // 6x6 독립 방 던전 생성 + 플레이어 배열(로컬 + 다른 방 더미) 초기화
+    Systems.Dungeon.generate(stageData);
+    Systems.Combat.createWorld(stageData);
+    Systems.Combat.onEnterRoom(Systems.Combat.getActiveRoom());
+
+    Systems.UI.hideAllModals();
+    Systems.UI.showLobbyScreen(false);
+    updateViewportLayout();
+    Systems.UI.updateHUD();
+    gameState = "PLAYING";
+    prevPlayState = "PLAYING";
+    lastFrame = performance.now();
+  }
+
+  function togglePause() {
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+      Systems.UI.openModal("modal-pause");
+    } else if (gameState === "PAUSED") {
+      resumeGame();
+    }
+  }
+
+  function openEscapeModal() {
+    if (gameState !== "PLAYING" && gameState !== "PAUSED") return;
+    prevPlayState = "PLAYING";
+    gameState = "PAUSED";
+    Systems.Input.resetJoy();
+    Systems.UI.hideAllModals();
+    Systems.UI.renderEscapeModal();
+    Systems.UI.openModal("modal-escape");
+  }
+
+  function resumeGame() {
+    Systems.UI.hideAllModals();
+    if (Systems.Combat.getWorld()) {
+      gameState = "PLAYING";
+      prevPlayState = "PLAYING";
+      lastFrame = performance.now();
+    }
+  }
+
+  function openInventory() {
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+    } else if (gameState === "LOBBY") {
+      prevPlayState = "LOBBY";
+    }
+    Systems.UI.hideAllModals();
+    Systems.UI.renderInventoryModal();
+    Systems.UI.openModal("modal-inventory");
+  }
+
+  function openSkills() {
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+    } else if (gameState === "LOBBY") {
+      prevPlayState = "LOBBY";
+    }
+    Systems.UI.hideAllModals();
+    Systems.UI.renderSkillsModal();
+    Systems.UI.openModal("modal-skills");
+  }
+
+  function openStages() {
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+    } else if (gameState === "LOBBY") {
+      prevPlayState = "LOBBY";
+    }
+    Systems.UI.hideAllModals();
+    Systems.UI.openStagesModal((idx) => startStage(idx));
+  }
+
+  function openPatchNotes() {
+    if (gameState === "PLAYING") {
+      prevPlayState = "PLAYING";
+      gameState = "PAUSED";
+      Systems.Input.resetJoy();
+    } else if (gameState === "LOBBY") {
+      prevPlayState = "LOBBY";
+    }
+    Systems.UI.hideAllModals();
+    Systems.UI.openPatchNotesModal();
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    if (gameState === "PLAYING") {
+      const event = Systems.Combat.update(dt);
+      Systems.UI.updateHUD();
+
+      if (event === "GAME_OVER") {
+        gameState = "GAME_OVER";
+        Systems.Input.resetJoy();
+        Systems.UI.openModal("modal-gameover");
+      } else {
+        // 보스 처치 후 보스 상자까지 열면 승리/탈출 모달 표시
+        const world = Systems.Combat.getWorld();
+        const room = Systems.Combat.getActiveRoom();
+        if (
+          world && world.bossDefeated && !bossVictoryShown &&
+          room && room.type === "boss" && room.chests.length > 0 &&
+          room.chests.every((c) => c.opened)
+        ) {
+          bossVictoryShown = true;
+          gameState = "VICTORY";
+          Systems.Input.resetJoy();
+          Systems.UI.showVictoryModal();
+        }
+      }
+    }
+
+    if (gameState !== "LOBBY") {
+      Systems.Renderer.render();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  return { init, startStage, enterLobby, updateViewportLayout, openEscapeModal };
+})();

@@ -1483,3 +1483,32 @@ html, body {
   right: 14px;
   bottom: 16px;
 }
+
+
+/* ==================== LOBBY <-> DUNGEON INTEGRATION ==================== */
+body.in-lobby #app-shell {
+  display: none !important;
+}
+
+body.in-dungeon #dnd-lobby-app {
+  display: none !important;
+}
+
+.side-tool-btn.escape-btn {
+  border-color: rgba(255, 108, 126, 0.85);
+  background: rgba(68, 16, 28, 0.9);
+}
+.side-tool-btn.escape-btn small {
+  color: #ffb3bd;
+}
+
+.escape-summary-box {
+  background: rgba(10, 7, 20, 0.78);
+  border: 1px solid rgba(197, 155, 72, 0.35);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 8px 0 4px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #ece6f8;
+}

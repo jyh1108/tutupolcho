@@ -41,6 +41,8 @@ window.Abyss.Systems.Input = (function () {
 
   function bindKeyboard() {
     window.addEventListener("keydown", (e) => {
+      const tag = e.target && e.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || document.body.classList.contains("in-lobby")) return;
       const code = e.code;
       keys.add(code);
       if (e.repeat) return;

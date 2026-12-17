@@ -1,5 +1,6 @@
 /**
- * 로비, 직업 선택, 스킬 장착/선택 카드, 장비 강화, 솔로 HUD UI 매니저
+ * 인게임 솔로 HUD, 장비 강화, 스킬 도감, 탈출/결과 모달 UI 매니저
+ * (로비 화면은 js/lobby/lobby-app.js 로 위임하고 기존 인게임 HUD/모달을 유지)
  */
 window.Abyss.Systems.UI = (function () {
   const { Utils, Config, Data, Systems } = window.Abyss;
@@ -8,14 +9,15 @@ window.Abyss.Systems.UI = (function () {
   const el = {};
   let cb = {};
 
+  function on(id, event, handler) {
+    const node = document.getElementById(id);
+    if (node) node.addEventListener(event, handler);
+  }
+
   function init(callbacks) {
     cb = callbacks || {};
     const ids = [
       "lobby-screen", "game-hud",
-      "lobby-lv", "lobby-exp-bar", "lobby-gold", "btn-lobby-sound", "btn-patch-notes", "patch-ver-tag", "patch-notif-dot", "patch-notes-list",
-      "lobby-hero-glow", "lobby-hero-img", "lobby-class-role", "lobby-hero-name", "lobby-hero-desc",
-      "lobby-stats-strip", "lobby-class-selector", "lobby-skill-slots",
-      "lobby-stage-name", "lobby-stage-sub", "btn-stage-prev", "btn-stage-next",
       "hud-portrait-ring", "hud-hero-portrait", "hud-lv", "hud-hero-name",
       "hud-hp-bar", "hud-shield-bar", "hud-hp-text", "hud-class-tag", "hud-gold",
       "hud-timer", "hud-stage-label", "room-counter", "minimap-canvas",
@@ -26,51 +28,44 @@ window.Abyss.Systems.UI = (function () {
       "inv-stats-bar", "inv-gold", "equipped-grid", "bag-list", "bag-count",
       "equipped-skill-grid", "skill-codex-list",
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
-      "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot"
+      "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
+      "patch-notes-list", "escape-stats"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
-
-    // 로비 버튼 바인딩
-    document.getElementById("btn-enter-dungeon").addEventListener("click", () => {
-      Systems.Audio.init();
-      cb.onStartSelectedStage();
-    });
-    document.getElementById("btn-lobby-inv").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-lobby-skills").addEventListener("click", () => cb.onOpenSkills());
-    document.getElementById("btn-lobby-skills-inline").addEventListener("click", () => cb.onOpenSkills());
-    document.getElementById("btn-lobby-stages").addEventListener("click", () => cb.onOpenStages());
-    el["btn-patch-notes"].addEventListener("click", () => cb.onOpenPatchNotes());
-    document.getElementById("btn-lobby-stage-modal").addEventListener("click", () => cb.onOpenStages());
-
-    el["btn-stage-prev"].addEventListener("click", () => changeSelectedStage(-1));
-    el["btn-stage-next"].addEventListener("click", () => changeSelectedStage(1));
 
     const toggleSound = () => {
       const s = Systems.Storage.get();
       s.soundEnabled = !s.soundEnabled;
       Systems.Audio.setEnabled(s.soundEnabled);
+      if (window.Abyss.Lobby && window.Abyss.Lobby.Sfx) {
+        window.Abyss.Lobby.Sfx.enabled = s.soundEnabled;
+      }
       Systems.Storage.save();
       syncSoundButtons();
     };
-    el["btn-lobby-sound"].addEventListener("click", toggleSound);
-    document.getElementById("btn-sound").addEventListener("click", toggleSound);
+    on("btn-sound", "click", toggleSound);
 
     // 인게임 HUD 버튼
-    document.getElementById("btn-pause").addEventListener("click", () => cb.onTogglePause());
-    document.getElementById("btn-menu").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-inventory").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-skills").addEventListener("click", () => cb.onOpenSkills());
-    document.getElementById("btn-boss-reward-preview").addEventListener("click", () => openRewardPreviewModal());
+    on("btn-pause", "click", () => cb.onTogglePause());
+    on("btn-menu", "click", () => cb.onOpenInventory());
+    on("btn-inventory", "click", () => cb.onOpenInventory());
+    on("btn-skills", "click", () => cb.onOpenSkills());
+    on("btn-escape", "click", () => cb.onOpenEscape && cb.onOpenEscape());
+    on("btn-boss-reward-preview", "click", () => openRewardPreviewModal());
 
     // 일시정지 모달
-    document.getElementById("btn-resume").addEventListener("click", () => cb.onResume());
-    document.getElementById("btn-pause-inv").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-pause-skills").addEventListener("click", () => cb.onOpenSkills());
-    document.getElementById("btn-restart-stage").addEventListener("click", () => cb.onRestartStage());
-    document.getElementById("btn-return-lobby").addEventListener("click", () => cb.onReturnLobby());
+    on("btn-resume", "click", () => cb.onResume());
+    on("btn-pause-inv", "click", () => cb.onOpenInventory());
+    on("btn-pause-skills", "click", () => cb.onOpenSkills());
+    on("btn-restart-stage", "click", () => cb.onRestartStage());
+    on("btn-return-lobby", "click", () => cb.onReturnLobby("pause"));
+
+    // 탈출 확인 모달
+    on("btn-confirm-escape", "click", () => cb.onReturnLobby("escape"));
+    on("btn-cancel-escape", "click", () => cb.onResume());
 
     // 인벤토리 액션
-    document.getElementById("btn-auto-equip").addEventListener("click", () => {
+    on("btn-auto-equip", "click", () => {
       if (Systems.Storage.autoEquipBest()) {
         Systems.Audio.playLoot();
         Systems.Combat.syncHeroStatsFromStorage();
@@ -78,7 +73,7 @@ window.Abyss.Systems.UI = (function () {
         renderLobby();
       }
     });
-    document.getElementById("btn-salvage-low").addEventListener("click", () => {
+    on("btn-salvage-low", "click", () => {
       const res = Systems.Storage.salvageLowRarity();
       if (res.count > 0) {
         Systems.Audio.playLoot();
@@ -88,130 +83,51 @@ window.Abyss.Systems.UI = (function () {
     });
 
     // 결과 모달
-    document.getElementById("btn-next-stage").addEventListener("click", () => cb.onNextStage());
-    document.getElementById("btn-victory-inv").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-victory-lobby").addEventListener("click", () => cb.onReturnLobby());
-    document.getElementById("btn-retry-stage").addEventListener("click", () => cb.onRestartStage());
-    document.getElementById("btn-defeat-inv").addEventListener("click", () => cb.onOpenInventory());
-    document.getElementById("btn-defeat-lobby").addEventListener("click", () => cb.onReturnLobby());
+    on("btn-next-stage", "click", () => cb.onNextStage());
+    on("btn-victory-inv", "click", () => cb.onOpenInventory());
+    on("btn-victory-lobby", "click", () => cb.onReturnLobby("victory"));
+    on("btn-retry-stage", "click", () => cb.onRestartStage());
+    on("btn-defeat-inv", "click", () => cb.onOpenInventory());
+    on("btn-defeat-lobby", "click", () => cb.onReturnLobby("defeat"));
 
     // 닫기 버튼
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.getElementById(btn.getAttribute("data-close-modal")).classList.add("hidden");
-        cb.onModalClosed();
+        const target = document.getElementById(btn.getAttribute("data-close-modal"));
+        if (target) target.classList.add("hidden");
+        if (cb.onModalClosed) cb.onModalClosed();
       });
     });
 
     syncSoundButtons();
-    renderLobby();
-  }
-
-  function changeSelectedStage(delta) {
-    const s = Systems.Storage.get();
-    const next = Utils.clamp(s.selectedStageIndex + delta, 0, s.unlockedStageIndex);
-    if (next !== s.selectedStageIndex) {
-      s.selectedStageIndex = next;
-      Systems.Storage.save();
-      renderLobby();
-    }
   }
 
   function showLobbyScreen(show) {
-    el["lobby-screen"].classList.toggle("hidden", !show);
-    el["game-hud"].classList.toggle("hidden", show);
-    if (show) renderLobby();
+    if (el["lobby-screen"]) el["lobby-screen"].classList.add("hidden");
+    if (el["game-hud"]) el["game-hud"].classList.toggle("hidden", show);
   }
 
   function renderLobby() {
-    const s = Systems.Storage.get();
-    const cls = Systems.Storage.getClassData();
-    const st = Systems.Storage.getComputedHeroStats();
-    const needExp = Systems.Storage.getExpNeeded(s.level);
-
-    el["lobby-lv"].textContent = `Lv.${s.level}`;
-    el["lobby-exp-bar"].style.width = `${Math.min(100, (s.exp / needExp) * 100)}%`;
-    el["lobby-gold"].textContent = `💰 ${Utils.formatNumber(s.gold)}G`;
-    const pn = Data.PatchNotes;
-    if (pn) {
-      el["patch-ver-tag"].textContent = pn.CURRENT_VERSION;
-      el["patch-notif-dot"].classList.toggle("hidden", s.lastSeenPatch === pn.CURRENT_VERSION);
+    if (window.Abyss.Lobby && window.Abyss.Lobby.App && window.Abyss.Lobby.App.syncFromPolcho) {
+      window.Abyss.Lobby.App.syncFromPolcho();
     }
-
-    el["lobby-hero-img"].src = cls.spritePath;
-    el["lobby-hero-glow"].style.background = `radial-gradient(circle, ${cls.glowColor} 0%, rgba(160,70,255,0.12) 55%, transparent 72%)`;
-    el["lobby-class-role"].textContent = cls.role;
-    el["lobby-hero-name"].textContent = cls.name;
-    el["lobby-hero-desc"].textContent = cls.desc;
-
-    el["lobby-stats-strip"].innerHTML = `
-      <div class="stat-cell"><small>체력</small><strong>${Utils.formatNumber(st.maxHp)}</strong></div>
-      <div class="stat-cell"><small>공격력</small><strong>${Utils.formatNumber(st.atk)}</strong></div>
-      <div class="stat-cell"><small>방어력</small><strong>${Utils.formatNumber(st.def)}</strong></div>
-      <div class="stat-cell"><small>치명타</small><strong>${Math.round(st.critRate * 100)}%</strong></div>
-    `;
-
-    // 직업 선택 버튼 3종
-    el["lobby-class-selector"].innerHTML = Object.values(Data.Classes).map((c) => `
-      <button class="class-card-btn ${c.id === s.selectedClass ? "selected" : ""}" data-pick-class="${c.id}">
-        <img src="${c.spritePath}" alt="${c.shortName}" />
-        <strong>${c.shortName}</strong>
-        <small>${c.role.split("·")[1]?.trim() || ""}</small>
-      </button>
-    `).join("");
-
-    el["lobby-class-selector"].querySelectorAll("[data-pick-class]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        Systems.Audio.init();
-        Systems.Audio.playLoot();
-        Systems.Storage.selectClass(btn.dataset.pickClass);
-        renderLobby();
-      });
-    });
-
-    // 장착 스킬 3칸 미리보기
-    const slotDefs = [
-      { key: "slotQ", k: "Q" },
-      { key: "slotE", k: "E" },
-      { key: "slotR", k: "R" }
-    ];
-    el["lobby-skill-slots"].innerHTML = slotDefs.map((sd) => {
-      const sk = Data.Skills[s.equippedSkills[sd.key]];
-      const lv = s.unlockedSkills[sd.key ? s.equippedSkills[sd.key] : ""] || 1;
-      return `
-        <div class="lobby-skill-chip" data-open-skill-codex="1">
-          <span class="sk-ico">${sk ? sk.icon : "❔"}</span>
-          <div class="sk-txt">
-            <strong>${sk ? sk.name : "비어있음"}</strong>
-            <small>[${sd.k}] Lv.${lv}</small>
-          </div>
-        </div>
-      `;
-    }).join("");
-    el["lobby-skill-slots"].querySelectorAll("[data-open-skill-codex]").forEach((n) => {
-      n.addEventListener("click", () => cb.onOpenSkills());
-    });
-
-    // 선택 스테이지 바
-    const stage = Data.Stages.STAGES[s.selectedStageIndex] || Data.Stages.STAGES[0];
-    el["lobby-stage-name"].textContent = stage.name;
-    el["lobby-stage-sub"].textContent = stage.subtitle;
-    el["btn-stage-prev"].disabled = s.selectedStageIndex <= 0;
-    el["btn-stage-next"].disabled = s.selectedStageIndex >= s.unlockedStageIndex;
   }
 
   function syncSoundButtons() {
-    const on = Systems.Storage.get().soundEnabled;
-    Systems.Audio.setEnabled(on);
-    const ico = on ? "🔊" : "🔇";
-    el["sound-icon"].textContent = ico;
-    el["btn-lobby-sound"].textContent = ico;
+    const onState = Systems.Storage.get().soundEnabled;
+    Systems.Audio.setEnabled(onState);
+    if (el["sound-icon"]) el["sound-icon"].textContent = onState ? "🔊" : "🔇";
   }
 
-  function showBagNotif(flag) { el["bag-notif"].classList.toggle("hidden", !flag); }
-  function showSkillNotif(flag) { el["skill-notif"].classList.toggle("hidden", !flag); }
+  function showBagNotif(flag) {
+    if (el["bag-notif"]) el["bag-notif"].classList.toggle("hidden", !flag);
+  }
+  function showSkillNotif(flag) {
+    if (el["skill-notif"]) el["skill-notif"].classList.toggle("hidden", !flag);
+  }
 
   function showRoomBanner(title, sub) {
+    if (!el["room-banner"]) return;
     el["room-banner-title"].textContent = title;
     el["room-banner-sub"].textContent = sub;
     el["room-banner"].classList.remove("hidden");
@@ -247,11 +163,18 @@ window.Abyss.Systems.UI = (function () {
     if (!world || !p || !room) return;
 
     const cls = p.classData;
+    const lobbyProf = window.Abyss.Lobby && window.Abyss.Lobby.App
+      ? window.Abyss.Lobby.App.getProfile()
+      : null;
 
-    el["hud-hero-portrait"].src = cls.spritePath;
+    if (el["hud-hero-portrait"].getAttribute("src") !== cls.spritePath) {
+      el["hud-hero-portrait"].src = cls.spritePath;
+    }
     el["hud-portrait-ring"].style.borderColor = cls.ringColor;
     el["hud-lv"].textContent = `Lv.${profile.level}`;
-    el["hud-hero-name"].textContent = cls.name;
+    el["hud-hero-name"].textContent = (lobbyProf && lobbyProf.nickname)
+      ? `${lobbyProf.nickname} · ${cls.shortName}`
+      : cls.name;
     el["hud-class-tag"].textContent = `${cls.shortName} · 포탈${p.portalSpeed.toFixed(1)}x`;
 
     el["hud-hp-bar"].style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
@@ -322,7 +245,7 @@ window.Abyss.Systems.UI = (function () {
       const ry = offY + r.y * cell + gap / 2;
       const sz = cell - gap;
 
-      let fill = "#1e182e"; // 미방문
+      let fill = "#1e182e";
       if (r.type === "boss") fill = r.cleared ? "#6e2234" : "#d62442";
       else if (r.cleared) fill = "#2e6b4a";
       else if (r.visited) fill = r.hasElite ? "#7a4424" : "#4b3975";
@@ -330,13 +253,11 @@ window.Abyss.Systems.UI = (function () {
       g.fillStyle = fill;
       g.fillRect(rx, ry, sz, sz);
 
-      // 보스방 중앙 표시
       if (r.type === "boss" && !r.cleared) {
         g.fillStyle = "#ffd866";
         g.fillRect(rx + sz / 2 - 1.5, ry + sz / 2 - 1.5, 3, 3);
       }
 
-      // 더미 플레이어가 있는 방 표시 (주황 점)
       if (dummyRoomIds.has(r.id)) {
         g.fillStyle = "#ffae42";
         g.beginPath();
@@ -344,7 +265,6 @@ window.Abyss.Systems.UI = (function () {
         g.fill();
       }
 
-      // 로컬 플레이어 현재 방 테두리
       if (localPlayer && r.id === localPlayer.roomId) {
         g.strokeStyle = "#ffffff";
         g.lineWidth = 2;
@@ -355,11 +275,32 @@ window.Abyss.Systems.UI = (function () {
 
   // ==================== 모달 제어 ====================
   function hideAllModals() {
-    ["modal-patchnotes", "modal-pause", "modal-inventory", "modal-skills", "modal-skill-pick", "modal-stages", "modal-rewards", "modal-victory", "modal-gameover"]
-      .forEach((id) => document.getElementById(id).classList.add("hidden"));
+    [
+      "modal-patchnotes", "modal-pause", "modal-escape",
+      "modal-inventory", "modal-skills", "modal-skill-pick",
+      "modal-stages", "modal-rewards", "modal-victory", "modal-gameover"
+    ].forEach((id) => {
+      const n = document.getElementById(id);
+      if (n) n.classList.add("hidden");
+    });
   }
 
-  function openModal(id) { document.getElementById(id).classList.remove("hidden"); }
+  function openModal(id) {
+    const n = document.getElementById(id);
+    if (n) n.classList.remove("hidden");
+  }
+
+  function renderEscapeModal() {
+    const world = Systems.Combat.getWorld();
+    if (!el["escape-stats"] || !world) return;
+    el["escape-stats"].innerHTML = `
+      <div>🗺 현재 던전: <strong>${world.stage.name}</strong></div>
+      <div>⏱ 탐험 시간: <strong>${Utils.formatTime(world.elapsed)}</strong></div>
+      <div>💀 처치한 적: <strong>${world.kills}마리</strong></div>
+      <div>💰 획득 골드: <strong style="color:#f4c96b">+${Utils.formatNumber(world.stageGoldEarned)} G</strong></div>
+      <div>📦 획득 전리품: <strong>${world.stageLoot.length}개</strong> (로비 보관함으로 이동)</div>
+    `;
+  }
 
   function renderInventoryModal() {
     showBagNotif(false);
@@ -434,7 +375,6 @@ window.Abyss.Systems.UI = (function () {
     }
   }
 
-  // ==================== 스킬 장착 & 도감 모달 ====================
   function renderSkillsModal() {
     showSkillNotif(false);
     const s = Systems.Storage.get();
@@ -491,14 +431,15 @@ window.Abyss.Systems.UI = (function () {
     });
   }
 
-  // ==================== 던전 내 스킬 선택 / 드롭 모달 ====================
   function openSkillPickModal(eventData, onDone) {
     const s = Systems.Storage.get();
     el["skill-equip-prompt"].classList.add("hidden");
     el["skill-equip-prompt"].innerHTML = "";
 
     const handleChosenSkill = (skillId) => {
-      const res = Systems.Storage.unlockOrUpgradeSkill(skillId);
+      const res = Systems.Storage.unlockSkillByPoint
+        ? Systems.Storage.unlockSkillByPoint(skillId)
+        : { isNew: false, level: 1 };
       const sk = Data.Skills[skillId];
       Systems.Audio.playLoot();
       showSkillNotif(true);
@@ -511,7 +452,6 @@ window.Abyss.Systems.UI = (function () {
         return;
       }
 
-      // 새로 얻었거나 미장착 스킬이면 바로 Q/E/R 장착할지 물어보기
       el["skill-pick-cards"].innerHTML = "";
       el["skill-equip-prompt"].classList.remove("hidden");
       el["skill-equip-prompt"].innerHTML = `
@@ -612,10 +552,9 @@ window.Abyss.Systems.UI = (function () {
   function openPatchNotesModal() {
     const pn = Data.PatchNotes;
     const s = Systems.Storage.get();
-    if (pn) {
+    if (pn && el["patch-notes-list"]) {
       s.lastSeenPatch = pn.CURRENT_VERSION;
       Systems.Storage.save();
-      el["patch-notif-dot"].classList.add("hidden");
       el["patch-notes-list"].innerHTML = pn.NOTES.map((note, idx) => `
         <div class="patch-entry ${idx === 0 ? "latest" : ""}">
           <div class="patch-entry-head">
@@ -669,6 +608,7 @@ window.Abyss.Systems.UI = (function () {
     init,
     showLobbyScreen,
     renderLobby,
+    renderEscapeModal,
     updateHUD,
     syncSoundButtons,
     showBagNotif,

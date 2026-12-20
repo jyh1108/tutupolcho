@@ -3,13 +3,21 @@ window.Abyss.Lobby = window.Abyss.Lobby || {};
 
 window.Abyss.Lobby.App = (function () {
   const STORAGE_KEY = 'dnd_arcade_lobby_v1';
-  const MATCH_TARGET_SECONDS = 2; // 2초 탐색(취소 가능) 후 polcho 던전 진입
+  const MATCH_TARGET_SECONDS = 2;
 
   let state = null;
   let storageGoldSnapshot = 0;
+  let currentScreenId = 'screen-login';
+  let allowBrowserExit = false;
+
+  // Ambient Canvas (window snow + subtle hearth embers + fairy light twinkle)
+  let ambientRaf = null;
+  let snowFlakes = [];
+  let embers = [];
 
   const TAB_TITLES = {
     lobby: '로비',
+    raid: '레이드',
     class: '클래스',
     stash: '보관함',
     shop: '상점',
@@ -29,6 +37,45 @@ window.Abyss.Lobby.App = (function () {
     return JSON.parse(JSON.stringify(obj));
   }
 
+  // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
+  function requestFullscreenAndLandscape() {
+    const docEl = document.documentElement;
+    const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen;
+    if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+      try {
+        const p = reqFs.call(docEl);
+        if (p && typeof p.then === 'function') {
+          p.then(() => tryLockLandscape()).catch(() => tryLockLandscape());
+        } else {
+          tryLockLandscape();
+        }
+      } catch (_) {
+        tryLockLandscape();
+      }
+    } else {
+      tryLockLandscape();
+    }
+  }
+
+  function tryLockLandscape() {
+    try {
+      if (window.screen && window.screen.orientation && typeof window.screen.orientation.lock === 'function') {
+        window.screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  function exitFullscreenSafe() {
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch (_) {}
+  }
+
+  // ===== INIT =====
   function init() {
     const { ASSETS, DATA } = getDeps();
 
@@ -44,7 +91,6 @@ window.Abyss.Lobby.App = (function () {
       activeTab: 'lobby',
       rankFilter: 'score',
       mailClaimed: false,
-      party: [false, false, false],
       equipment: cloneData(DATA.INITIAL_EQUIPMENT),
       inventory: cloneData(DATA.INITIAL_INVENTORY),
       stash: cloneData(DATA.INITIAL_STASH),
@@ -56,20 +102,17 @@ window.Abyss.Lobby.App = (function () {
       selectedCreateClass: 'fighter'
     };
 
-    // Sync initial level from polcho storage if present
     const polchoSave = window.Abyss.Systems.Storage.get();
     if (polchoSave) {
       state.level = polchoSave.level || 1;
     }
 
-    // Apply base64 backgrounds from assets-data.js
     const bgUri = `url("${ASSETS.bg.tavern}")`;
     document.getElementById('login-bg').style.backgroundImage = bgUri;
     document.getElementById('loading-bg').style.backgroundImage = bgUri;
     document.getElementById('create-bg').style.backgroundImage = bgUri;
     document.getElementById('tavern-bg-img').src = ASSETS.bg.tavern;
 
-    // Restore saved nickname convenience
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && saved.nickname) {
@@ -77,17 +120,30 @@ window.Abyss.Lobby.App = (function () {
       }
     } catch (_) {}
 
-    document.body.classList.add('in-lobby');
+    document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
     bindEntryEvents();
     bindLobbyEvents();
-    addChatLine('시스템', '선술집에 입장했습니다. 던전을 선택하고 매치 메이킹을 누르면 6×6 던전이 시작됩니다.', true);
+    bindBackButtonHandler();
+    initAmbientParticles();
+    addChatLine('시스템', '겨울 선술집에 오신 것을 환영합니다.', true);
   }
 
+  // ===== SCREEN TRANSITIONS =====
   function showScreen(id) {
+    currentScreenId = id;
     document.querySelectorAll('#dnd-lobby-app .screen').forEach(sc => sc.classList.remove('active'));
     document.getElementById(id).classList.add('active');
+
+    // Allow portrait freely ONLY on login screen so mobile typing is comfortable
+    document.body.classList.toggle('screen-is-login', id === 'screen-login');
+
+    if (id === 'screen-lobby' && document.body.classList.contains('in-lobby')) {
+      startAmbientLoop();
+    } else {
+      stopAmbientLoop();
+    }
   }
 
   function showToast(msg) {
@@ -97,6 +153,254 @@ window.Abyss.Lobby.App = (function () {
     el.textContent = msg;
     wrap.appendChild(el);
     setTimeout(() => el.remove(), 2400);
+  }
+
+  // ===== REAL-TIME AMBIENT CANVAS (Window Snow + Subtle Hearth Embers) =====
+  function initAmbientParticles() {
+    snowFlakes = Array.from({ length: 28 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.1 + Math.random() * 1.9,
+      vy: 0.045 + Math.random() * 0.065,
+      vx: -0.012 + Math.random() * 0.024,
+      a: 0.45 + Math.random() * 0.5
+    }));
+    embers = Array.from({ length: 16 }, () => ({
+      x: 0.72 + Math.random() * 0.14,
+      y: 0.52 + Math.random() * 0.22,
+      r: 1.0 + Math.random() * 1.8,
+      vy: 0.03 + Math.random() * 0.055,
+      sway: Math.random() * Math.PI * 2,
+      life: Math.random()
+    }));
+  }
+
+  function startAmbientLoop() {
+    if (ambientRaf) return;
+    const canvas = document.getElementById('lobby-ambient-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let lastT = performance.now();
+
+    function frame(now) {
+      ambientRaf = requestAnimationFrame(frame);
+      if (!document.body.classList.contains('in-lobby') || currentScreenId !== 'screen-lobby') return;
+
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      const cw = canvas.clientWidth || window.innerWidth;
+      const ch = canvas.clientHeight || window.innerHeight;
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+
+      ctx.clearRect(0, 0, cw, ch);
+
+      // Compute object-fit: cover mapping of the 1600x900 tavern SVG onto viewport
+      const imgW = 1600, imgH = 900;
+      const scale = Math.max(cw / imgW, ch / imgH);
+      const drawW = imgW * scale;
+      const drawH = imgH * scale;
+      const offX = (cw - drawW) * 0.5;
+      const offY = (ch - drawH) * 0.48;
+
+      const sx = (vx) => offX + vx * scale;
+      const sy = (vy) => offY + vy * scale;
+
+      // 1. Falling winter snow clipped strictly inside left arched window (x:88..216, y:224..434)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(sx(88), sy(434));
+      ctx.lineTo(sx(88), sy(304));
+      ctx.ellipse(sx(152), sy(304), 64 * scale, 80 * scale, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(216), sy(434));
+      ctx.closePath();
+      ctx.clip();
+
+      const winL = sx(88), winT = sy(224), winW = 128 * scale, winH = 210 * scale;
+      for (const fl of snowFlakes) {
+        fl.y += fl.vy * dt;
+        fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.015) * dt;
+        if (fl.y > 1.05) { fl.y = -0.05; fl.x = Math.random(); }
+        if (fl.x < -0.05) fl.x = 1.05;
+        if (fl.x > 1.05) fl.x = -0.05;
+
+        ctx.fillStyle = `rgba(226, 240, 255, ${fl.a})`;
+        ctx.beginPath();
+        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.9), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 2. Gentle twinkling on the understated warm fairy lights
+      const bulbs = [
+        [408, 229], [478, 240], [550, 244], [622, 240], [692, 229],
+        [1112, 427], [1174, 430], [1244, 431], [1314, 432], [1384, 427], [1446, 426]
+      ];
+      const tSec = now * 0.0018;
+      for (let i = 0; i < bulbs.length; i++) {
+        const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + i * 1.3));
+        const bx = sx(bulbs[i][0]);
+        const by = sy(bulbs[i][1]);
+        const rad = (9 + pulse * 8) * scale;
+        const g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
+        g.addColorStop(0, `rgba(255, 248, 210, ${0.55 * pulse})`);
+        g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx, by, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Soft warm fireplace embers drifting slowly upward
+      for (const em of embers) {
+        em.life += dt * 0.32;
+        em.y -= em.vy * dt;
+        em.x += Math.sin(tSec * 2 + em.sway) * 0.006 * dt;
+        if (em.life >= 1 || em.y < 0.42) {
+          em.life = 0;
+          em.x = 0.74 + Math.random() * 0.09;
+          em.y = 0.68 + Math.random() * 0.04;
+        }
+        const alpha = Math.sin(em.life * Math.PI) * 0.72;
+        ctx.fillStyle = `rgba(255, 186, 72, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx(em.x * imgW), sy(em.y * imgH), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ambientRaf = requestAnimationFrame(frame);
+  }
+
+  function stopAmbientLoop() {
+    if (ambientRaf) {
+      cancelAnimationFrame(ambientRaf);
+      ambientRaf = null;
+    }
+  }
+
+  // ===== MOBILE BACK BUTTON (popstate) + EXIT CONFIRM MODAL =====
+  function pushBackGuard() {
+    try {
+      window.history.pushState({ dndGuard: true, ts: Date.now() }, '');
+    } catch (_) {}
+  }
+
+  function openExitConfirmModal() {
+    const modal = document.getElementById('exit-confirm-modal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeExitConfirmModal() {
+    const modal = document.getElementById('exit-confirm-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function isExitConfirmOpen() {
+    const modal = document.getElementById('exit-confirm-modal');
+    return !!(modal && !modal.classList.contains('hidden'));
+  }
+
+  function bindBackButtonHandler() {
+    const { sfx, Panels } = getDeps();
+
+    // Seed one history guard entry so first phone Back is intercepted cleanly
+    pushBackGuard();
+
+    const btnNo = document.getElementById('btn-exit-no');
+    const btnYes = document.getElementById('btn-exit-yes');
+
+    btnNo.addEventListener('click', () => {
+      sfx.click();
+      closeExitConfirmModal();
+      // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen on Back!
+      if (currentScreenId !== 'screen-login') {
+        requestFullscreenAndLandscape();
+      }
+    });
+
+    btnYes.addEventListener('click', () => {
+      sfx.cancel();
+      closeExitConfirmModal();
+      allowBrowserExit = true;
+      exitFullscreenSafe();
+      // Navigate back out of our game to the previous browser page
+      if (window.history.length > 2) {
+        window.history.go(-2);
+      } else {
+        window.history.back();
+        setTimeout(() => {
+          // Fallback if opened directly in a fresh tab with no referrer page
+          window.close();
+        }, 180);
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      if (allowBrowserExit) return;
+
+      // Always re-arm the history guard so subsequent Back presses also stay controlled
+      pushBackGuard();
+
+      // 1. If exit confirm modal is already open -> close it
+      if (isExitConfirmOpen()) {
+        closeExitConfirmModal();
+        return;
+      }
+
+      // 2. If inside polcho dungeon -> step back inside dungeon (close modal / open escape menu / return lobby)
+      if (document.body.classList.contains('in-dungeon')) {
+        if (window.Abyss.Engine && typeof window.Abyss.Engine.handleBackButton === 'function') {
+          window.Abyss.Engine.handleBackButton();
+        }
+        return;
+      }
+
+      // 3. If a lobby modal (Dungeon Select / Settings / Mail) is open -> close it
+      if (Panels.isModalOpen()) {
+        sfx.click();
+        Panels.closeModal();
+        return;
+      }
+
+      // 4. If on Character Creation / Switch screen -> return to previous screen
+      if (currentScreenId === 'screen-create') {
+        sfx.click();
+        if (state.fromLobbySwitch && state.classId) {
+          showScreen('screen-lobby');
+        } else {
+          showScreen('screen-login');
+        }
+        return;
+      }
+
+      // 5. If on Lobby screen:
+      if (currentScreenId === 'screen-lobby') {
+        // 5a. Sub-tab open -> return to main '로비' tab
+        if (state.activeTab !== 'lobby') {
+          sfx.tab();
+          state.activeTab = 'lobby';
+          updateNavTabs();
+          Panels.renderSubTab('lobby', state, panelActions);
+          return;
+        }
+        // 5b. Actively searching dungeon -> cancel search first
+        if (state.isSearching) {
+          cancelSearch(false);
+          return;
+        }
+        // 5c. Main lobby idle -> ask to exit game
+        sfx.click();
+        openExitConfirmModal();
+        return;
+      }
+
+      // 6. On Login / Loading screen -> ask to exit game
+      openExitConfirmModal();
+    });
   }
 
   // ===== 1. VIRTUAL LOGIN =====
@@ -133,6 +437,11 @@ window.Abyss.Lobby.App = (function () {
       }
 
       errEl.textContent = '';
+      // Dismiss soft keyboard & immediately enter Fullscreen + Landscape on user submit tap
+      if (document.activeElement && document.activeElement.blur) {
+        document.activeElement.blur();
+      }
+      requestFullscreenAndLandscape();
       sfx.confirm();
 
       let savedClass = null;
@@ -181,14 +490,14 @@ window.Abyss.Lobby.App = (function () {
   }
 
   // ===== 2. ARCADE LOADING =====
-  function runArcadeLoading(onDone, customSteps) {
+  function runArcadeLoading(onDone) {
     showScreen('screen-loading');
     const bar = document.getElementById('loading-bar-fill');
     const pctEl = document.getElementById('loading-pct');
     const statusEl = document.getElementById('loading-status');
-    const steps = customSteps || [
+    const steps = [
       { pct: 22, text: '가상 계정 세션 연결 중...' },
-      { pct: 54, text: '던전 선술집 리소스 불러오는 중...' },
+      { pct: 54, text: '겨울 선술집 리소스 불러오는 중...' },
       { pct: 84, text: '캐릭터 및 UI 레이아웃 동기화 중...' },
       { pct: 100, text: '입장 준비 완료!' }
     ];
@@ -306,8 +615,7 @@ window.Abyss.Lobby.App = (function () {
     diffTag.style.color = dungeon.diffColor;
     diffTag.style.borderColor = dungeon.diffColor;
 
-    updateMatchmakingUI();
-    updatePartyUI();
+    updateMatchmakingUI(false);
   }
 
   function updateMatchmakingUI(matchFound = false) {
@@ -328,7 +636,7 @@ window.Abyss.Lobby.App = (function () {
       ribbon.textContent = matchFound ? '매칭 완료!' : '던전 탐색 중';
       statusText.textContent = matchFound
         ? `${dungeon.name} 입장 중...`
-        : `${dungeon.name} · 모험가 탐색 중...`;
+        : `${dungeon.name} · 탐색 중...`;
       timerBig.textContent = timeStr;
       actionBtn.classList.remove('btn-gold');
       actionBtn.classList.add('btn-danger');
@@ -353,7 +661,7 @@ window.Abyss.Lobby.App = (function () {
 
     const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
     showToast(`[${dungeon.name}] 던전 매칭을 시작합니다.`);
-    addChatLine('매칭', `${dungeon.name} 탐색을 시작했습니다.`, true);
+    addChatLine('매칭', `${dungeon.name} 탐색 시작`, true);
     updateMatchmakingUI(false);
 
     state.searchTimerId = setInterval(() => {
@@ -390,17 +698,16 @@ window.Abyss.Lobby.App = (function () {
     if (!silent) {
       sfx.cancel();
       showToast('던전 탐색이 취소되었습니다.');
-      addChatLine('매칭', '던전 탐색을 취소했습니다.', true);
+      addChatLine('매칭', '던전 탐색 취소', true);
     }
   }
 
   // ===== LAUNCH POLCHO DUNGEON =====
   function launchPolchoDungeon(dungeon) {
     cancelSearch(true);
-    document.getElementById('chat-drawer').classList.add('hidden');
+    stopAmbientLoop();
     getDeps().Panels.closeModal();
 
-    // Ensure class & audio settings are synced into polcho before entering
     syncClassToPolcho(state.classId || 'fighter');
     const polchoSave = window.Abyss.Systems.Storage.get();
     if (polchoSave) {
@@ -416,7 +723,6 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.remove('in-lobby');
     document.body.classList.add('in-dungeon');
 
-    // Recalculate polcho viewport dimensions now that #app-shell is visible
     window.Abyss.Engine.updateViewportLayout();
     window.Abyss.Engine.startStage(dungeon.stageIndex || 0);
   }
@@ -475,14 +781,14 @@ window.Abyss.Lobby.App = (function () {
     if (summary) {
       const reason = summary.reason;
       if (reason === 'victory') {
-        showToast(`던전 클리어 & 탈출 성공! (+${earnedGold.toLocaleString()}G, 전리품 ${lootList.length}개)`);
-        addChatLine('귀환', `보스를 처치하고 탈출했습니다! (+${earnedGold}G · 처치 ${summary.kills || 0})`, true);
+        showToast(`던전 클리어 & 탈출 성공! (+${earnedGold.toLocaleString()}G)`);
+        addChatLine('귀환', `보스 처치 & 탈출 (+${earnedGold}G)`, true);
       } else if (reason === 'escape') {
-        showToast(`던전 탈출 완료! (+${earnedGold.toLocaleString()}G, 전리품 ${lootList.length}개)`);
-        addChatLine('귀환', `던전에서 무사히 탈출했습니다. (+${earnedGold}G · 처치 ${summary.kills || 0})`, true);
+        showToast(`던전 탈출 완료! (+${earnedGold.toLocaleString()}G)`);
+        addChatLine('귀환', `던전 탈출 완료 (+${earnedGold}G)`, true);
       } else if (reason === 'defeat') {
-        showToast(`전투 불능으로 선술집에 복귀했습니다. (획득 골드 +${earnedGold.toLocaleString()}G)`);
-        addChatLine('귀환', `던전에서 쓰러져 선술집으로 복귀했습니다.`, true);
+        showToast(`전투 불능으로 선술집에 복귀했습니다.`);
+        addChatLine('귀환', `선술집으로 복귀했습니다.`, true);
       } else {
         showToast('선술집 로비로 돌아왔습니다.');
       }
@@ -495,52 +801,9 @@ window.Abyss.Lobby.App = (function () {
     if (polchoSave) {
       state.level = polchoSave.level || state.level;
     }
-    if (document.body.classList.contains('in-lobby')) {
+    if (document.body.classList.contains('in-lobby') && currentScreenId === 'screen-lobby') {
       updateLobbyUI();
     }
-  }
-
-  function updatePartyUI() {
-    const { DATA } = getDeps();
-    const joinedCount = state.party.filter(Boolean).length;
-    document.getElementById('party-count-text').textContent = `${1 + joinedCount} / 4`;
-
-    document.querySelectorAll('.party-slot-btn').forEach(btn => {
-      const idx = Number(btn.dataset.slot);
-      if (state.party[idx]) {
-        btn.classList.add('joined');
-        btn.innerHTML = `<span class="member-dot"></span><span>${DATA.PARTY_BOT_NAMES[idx]}</span>`;
-      } else {
-        btn.classList.remove('joined');
-        btn.textContent = '+';
-      }
-    });
-
-    const chair = document.getElementById('party-chair-slot');
-    const chairLabel = document.getElementById('chair-slot-label');
-    const plusPath = document.getElementById('chair-plus-icon');
-    if (state.party[0]) {
-      chair.classList.add('filled');
-      chairLabel.textContent = `${DATA.PARTY_BOT_NAMES[0]} 합류됨`;
-      plusPath.setAttribute('stroke', '#22c55e');
-    } else {
-      chair.classList.remove('filled');
-      chairLabel.textContent = '파티 초대 +';
-      plusPath.setAttribute('stroke', '#f5b82e');
-    }
-  }
-
-  function togglePartySlot(idx) {
-    const { DATA, sfx } = getDeps();
-    state.party[idx] = !state.party[idx];
-    if (state.party[idx]) {
-      sfx.confirm();
-      showToast(`가상 파티원 '${DATA.PARTY_BOT_NAMES[idx]}' 합류`);
-    } else {
-      sfx.click();
-      showToast(`파티원 '${DATA.PARTY_BOT_NAMES[idx]}' 해제`);
-    }
-    updatePartyUI();
   }
 
   function updateNavTabs() {
@@ -613,9 +876,14 @@ window.Abyss.Lobby.App = (function () {
       updateLobbyUI();
       showToast('우편 보상 +500 골드를 수령했습니다.');
     },
+    enterFullscreen() {
+      requestFullscreenAndLandscape();
+    },
+    notify(msg) {
+      showToast(msg);
+    },
     logout() {
       cancelSearch(true);
-      document.getElementById('chat-drawer').classList.add('hidden');
       showScreen('screen-login');
       showToast('가상 로그아웃되었습니다.');
     }
@@ -627,11 +895,6 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('btn-switch-char').addEventListener('click', () => {
       sfx.click();
       panelActions.openCharSwitch();
-    });
-
-    document.getElementById('btn-dungeon-enter').addEventListener('click', () => {
-      sfx.click();
-      Panels.openDungeonModal(state, panelActions);
     });
 
     document.getElementById('match-dungeon-preview').addEventListener('click', () => {
@@ -646,11 +909,6 @@ window.Abyss.Lobby.App = (function () {
         startSearch();
       }
     });
-
-    document.querySelectorAll('.party-slot-btn').forEach(btn => {
-      btn.addEventListener('click', () => togglePartySlot(Number(btn.dataset.slot)));
-    });
-    document.getElementById('party-chair-slot').addEventListener('click', () => togglePartySlot(0));
 
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -683,15 +941,7 @@ window.Abyss.Lobby.App = (function () {
       }
     });
 
-    const chatDrawer = document.getElementById('chat-drawer');
-    document.getElementById('btn-chat-toggle').addEventListener('click', () => {
-      sfx.click();
-      chatDrawer.classList.toggle('hidden');
-    });
-    document.getElementById('btn-chat-close').addEventListener('click', () => {
-      sfx.click();
-      chatDrawer.classList.add('hidden');
-    });
+    // Always-open compact left mini chat form
     document.getElementById('chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const input = document.getElementById('chat-input');
@@ -706,6 +956,7 @@ window.Abyss.Lobby.App = (function () {
   function addChatLine(sender, text, isSystem) {
     const { Panels } = getDeps();
     const box = document.getElementById('chat-messages');
+    if (!box) return;
     const div = document.createElement('div');
     div.className = `chat-line ${isSystem ? 'sys' : ''}`;
     div.innerHTML = isSystem
@@ -740,6 +991,7 @@ window.Abyss.Lobby.App = (function () {
     enterLobby,
     returnFromDungeon,
     syncFromPolcho,
-    getProfile
+    getProfile,
+    requestFullscreenAndLandscape
   };
 })();

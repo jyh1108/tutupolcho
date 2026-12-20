@@ -638,3 +638,146 @@
 
 .item-slot.grade-legendary { border-color: var(--grade-legendary); }
 .item-slot.grade-mythic { border-color: var(--grade-mythic); }
+
+
+/* === RAID TAB (Preview / Coming Soon) === */
+.raid-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.raid-card {
+  background: #131a24;
+  border: 2px solid #334155;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.raid-card.featured {
+  border-color: rgba(239, 68, 68, 0.72);
+}
+
+.raid-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 8.5;
+  overflow: hidden;
+}
+
+.raid-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.76) contrast(1.1);
+}
+
+.raid-status-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(15, 21, 30, 0.9);
+  border: 1.5px solid var(--accent-gold);
+  color: var(--accent-gold);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.raid-card-body {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.raid-card-body h4 {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.raid-card-body p {
+  font-size: 11.5px;
+  color: var(--text-sub);
+  line-height: 1.45;
+}
+
+.raid-reward-line {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* === EXIT CONFIRM MODAL (Phone Back Button) === */
+.exit-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  background: rgba(6, 10, 16, 0.84);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.exit-modal-box {
+  width: min(340px, 90vw);
+  background: #1b2430;
+  border: 2px solid #f5b82e;
+  border-radius: 10px;
+  padding: 20px 18px 16px;
+  box-shadow: 0 6px 0 #090d14, 0 14px 32px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  color: #f1f5f9;
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+
+.exit-modal-box h3 {
+  font-size: 17px;
+  font-weight: 900;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.exit-modal-box p {
+  font-size: 12px;
+  color: #94a3b8;
+  margin-bottom: 16px;
+  line-height: 1.45;
+}
+
+.exit-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.exit-btn-no,
+.exit-btn-yes {
+  height: 40px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.exit-btn-no {
+  background: #f5b82e;
+  border: 2px solid #fde047;
+  color: #11161f;
+  box-shadow: 0 3px 0 #b87a0d;
+}
+
+.exit-btn-yes {
+  background: #243040;
+  border: 2px solid #64768f;
+  color: #f1f5f9;
+  box-shadow: 0 3px 0 #0e131b;
+}

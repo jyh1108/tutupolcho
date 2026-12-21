@@ -19,6 +19,8 @@ window.Abyss.Systems.PlayerManager = (function () {
       isLocal: !!config.isLocal,
       isDummy: !!config.isDummy,
       classId: cls.id,
+      lobbyClassId: config.lobbyClassId || (cls.id === "swordsman" ? "fighter" : (cls.id === "mage" ? "wizard" : "ranger")),
+      isMoving: false,
       classData: cls,
       roomId: config.roomId,
       x: config.x !== undefined ? config.x : CX,
@@ -58,12 +60,19 @@ window.Abyss.Systems.PlayerManager = (function () {
     const localStats = Systems.CharacterAdapter.getCharacterStats();
     const localSpawnId = dungeon.spawnRoomIds[0];
 
+    const lobbyProf = window.Abyss.Lobby && window.Abyss.Lobby.App
+      ? window.Abyss.Lobby.App.getProfile()
+      : null;
+    const localLobbyClassId = (lobbyProf && lobbyProf.classId)
+      || (profile.classId === "swordsman" ? "fighter" : (profile.classId === "mage" ? "wizard" : "ranger"));
+
     const localPlayer = createPlayer({
       id: profile.id || "player_local",
       name: profile.name,
       isLocal: true,
       isDummy: false,
       classId: profile.classId,
+      lobbyClassId: localLobbyClassId,
       roomId: localSpawnId,
       x: Config.ARENA.CX,
       y: Config.ARENA.CY + 80,
@@ -87,6 +96,7 @@ window.Abyss.Systems.PlayerManager = (function () {
       isLocal: false,
       isDummy: true,
       classId: dummyClassId,
+      lobbyClassId: dummyClassId === "swordsman" ? "fighter" : (dummyClassId === "mage" ? "wizard" : (localLobbyClassId === "ranger" ? "rogue" : "ranger")),
       roomId: dummySpawnId,
       x: Config.ARENA.CX + 65,
       y: Config.ARENA.CY + 45,
@@ -142,7 +152,8 @@ window.Abyss.Systems.PlayerManager = (function () {
           ai.dirY = Math.sin(ang);
         }
       }
-      if (ai.dirX !== 0 || ai.dirY !== 0) {
+      p.isMoving = (ai.dirX !== 0 || ai.dirY !== 0);
+      if (p.isMoving) {
         p.x += ai.dirX * p.speed * 0.48 * dt;
         p.y += ai.dirY * p.speed * 0.48 * dt;
         p.facing = Math.atan2(ai.dirY, ai.dirX);

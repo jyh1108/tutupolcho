@@ -91,15 +91,12 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function clampToArena(ent) {
-    const { CX, CY, RADIUS } = Config.ARENA;
-    const dx = ent.x - CX;
-    const dy = ent.y - CY;
-    const d = Math.hypot(dx, dy);
-    const limit = RADIUS - (ent.radius || 16);
-    if (d > limit && d > 0) {
-      ent.x = CX + (dx / d) * limit;
-      ent.y = CY + (dy / d) * limit;
-    }
+    const { CX, CY, HALF_W, HALF_H, RADIUS } = Config.ARENA;
+    const r = ent.radius || 16;
+    const limX = (HALF_W || RADIUS) - r;
+    const limY = (HALF_H || RADIUS) - r;
+    ent.x = Utils.clamp(ent.x, CX - limX, CX + limX);
+    ent.y = Utils.clamp(ent.y, CY - limY, CY + limY);
   }
 
   function addShake(time, mag) {
@@ -141,6 +138,13 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function getManualAimAngle(p) {
+    const stickAim = Systems.Input.getAimStickAngle ? Systems.Input.getAimStickAngle() : null;
+    if (stickAim !== null) {
+      p.facing = stickAim;
+      if (Math.cos(stickAim) < -0.15) p.facingFlip = true;
+      else if (Math.cos(stickAim) > 0.15) p.facingFlip = false;
+      return stickAim;
+    }
     const mouseWorld = Systems.Input.getAimPointerWorld();
     if (mouseWorld) {
       const ang = Utils.angle(p.x, p.y, mouseWorld.x, mouseWorld.y);
@@ -384,8 +388,12 @@ window.Abyss.Systems.Combat = (function () {
   // ==================== 로컬 플레이어 이동 & 100% 수동 공격 ====================
   function updateLocalPlayer(p, dt, mv) {
     if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    p.isMoving = p.dashTimer > 0 || !!(mv && mv.active);
     p.afterimages.forEach((a) => (a.life -= dt));
     p.afterimages = p.afterimages.filter((a) => a.life > 0);
+
+    const stickAim = Systems.Input.getAimStickAngle ? Systems.Input.getAimStickAngle() : null;
+    const mouseWorld = Systems.Input.getAimPointerWorld();
 
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
@@ -395,17 +403,20 @@ window.Abyss.Systems.Combat = (function () {
     } else if (mv.active) {
       p.x += mv.x * p.speed * dt;
       p.y += mv.y * p.speed * dt;
-      // 마우스 조준 중이 아닐 때 이동 방향으로 조준선 회전
-      if (!Systems.Input.getAimPointerWorld()) {
+      // 공격 조이스틱이나 마우스로 조준 중이면 시선을 고정해 뒤로 가면서 공격(카이팅) 가능
+      if (stickAim === null && !mouseWorld) {
         p.facing = Math.atan2(mv.y, mv.x);
         if (Math.abs(mv.x) > 0.1) p.facingFlip = mv.x < 0;
       }
     }
     clampToArena(p);
 
-    // PC 마우스 조준 시 캐릭터 시선 업데이트
-    const mouseWorld = Systems.Input.getAimPointerWorld();
-    if (mouseWorld) {
+    // 트윈스틱 공격 조이스틱(최우선) 또는 PC 마우스 조준 시 캐릭터 시선 업데이트
+    if (stickAim !== null) {
+      p.facing = stickAim;
+      if (Math.cos(stickAim) < -0.15) p.facingFlip = true;
+      else if (Math.cos(stickAim) > 0.15) p.facingFlip = false;
+    } else if (mouseWorld) {
       const aim = Utils.angle(p.x, p.y, mouseWorld.x, mouseWorld.y);
       p.facing = aim;
       if (Math.cos(aim) < -0.15) p.facingFlip = true;
@@ -633,7 +644,9 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function updateBullets(room, p, dt) {
-    const { CX, CY, RADIUS } = Config.ARENA;
+    const { CX, CY, HALF_W, HALF_H, RADIUS } = Config.ARENA;
+    const bLimX = (HALF_W || RADIUS) + 42;
+    const bLimY = (HALF_H || RADIUS) + 42;
     const targets = getRoomTargets(room);
 
     world.playerBullets = world.playerBullets.filter((b) => {
@@ -657,7 +670,7 @@ window.Abyss.Systems.Combat = (function () {
 
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (Utils.dist(b.x, b.y, CX, CY) > RADIUS + 40) return false;
+      if (Math.abs(b.x - CX) > bLimX || Math.abs(b.y - CY) > bLimY) return false;
 
       for (const e of targets) {
         if (e.hp <= 0 || b.hitIds.has(e.id)) continue;
@@ -676,7 +689,7 @@ window.Abyss.Systems.Combat = (function () {
       if (b.life <= 0) return false;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (Utils.dist(b.x, b.y, CX, CY) > RADIUS + 35) return false;
+      if (Math.abs(b.x - CX) > bLimX || Math.abs(b.y - CY) > bLimY) return false;
 
       if (Utils.dist(b.x, b.y, p.x, p.y) <= b.radius + p.radius * 0.65) {
         damagePlayer(p, b.damage, b.x, b.y);

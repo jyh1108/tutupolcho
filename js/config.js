@@ -7,7 +7,11 @@ window.Abyss.Config = {
     CX: 0,
     CY: 0,
     RADIUS: 520,
+    HALF_W: 510,
+    HALF_H: 350,
     PORTAL_DIST: 466,
+    PORTAL_X: 466,
+    PORTAL_Y: 304,
     PORTAL_RADIUS: 38
   },
 
@@ -33,7 +37,7 @@ window.Abyss.Config = {
     cooldown: 2.0,
     duration: 0.21,
     invulnDuration: 0.44,
-    speedMult: 3.35
+    speedMult: 3.6
   },
 
   POTION_CHARGES: 3,

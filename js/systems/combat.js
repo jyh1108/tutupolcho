@@ -35,7 +35,22 @@ window.Abyss.Systems.Combat = (function () {
       floatTexts: [],
       shockwaves: [],
       lightningArcs: [],
-      slashArcs: []
+      slashArcs: [],
+
+      intro: {
+        active: true,
+        phase: "countdown", // "countdown" | "opening" | "done"
+        timer: 3.18,
+        lastCount: 4,
+        beatElapsed: 0,
+        gateOpenProgress: 0,
+        openBannerTimer: 0,
+        roomId: localPlayer ? localPlayer.roomId : null,
+        cageX: localPlayer ? localPlayer.x : Config.ARENA.CX,
+        cageY: localPlayer ? localPlayer.y : Config.ARENA.CY + 80,
+        cageHalfW: 56,
+        cageHalfH: 48
+      }
     };
 
     return world;
@@ -66,6 +81,10 @@ window.Abyss.Systems.Combat = (function () {
     const p = Systems.PlayerManager.getLocalPlayer();
     if (p && Systems.Renderer && Systems.Renderer.snapCamera) {
       Systems.Renderer.snapCamera(p.x, p.y);
+    }
+
+    if (world.intro && world.intro.active && world.intro.roomId === room.id) {
+      return;
     }
 
     const coordLabel = `(${room.x + 1}, ${room.y + 1})`;
@@ -251,7 +270,7 @@ window.Abyss.Systems.Combat = (function () {
   function useSkillSlot(slotKey) {
     const p = Systems.PlayerManager.getLocalPlayer();
     const room = getActiveRoom();
-    if (!world || !p || !room || p.cooldowns[slotKey] > 0) return;
+    if (!world || !p || !room || p.cooldowns[slotKey] > 0 || (world.intro && world.intro.active)) return;
 
     const skillId = p.equippedSkills[slotKey];
     const sk = Data.Skills[skillId];
@@ -355,7 +374,7 @@ window.Abyss.Systems.Combat = (function () {
 
   function useDash() {
     const p = Systems.PlayerManager.getLocalPlayer();
-    if (!world || !p || p.cooldowns.dash > 0) return;
+    if (!world || !p || p.cooldowns.dash > 0 || (world.intro && world.intro.active)) return;
 
     const dCfg = Config.DASH;
     p.cooldowns.dash = dCfg.cooldown;
@@ -374,7 +393,7 @@ window.Abyss.Systems.Combat = (function () {
 
   function usePotion() {
     const p = Systems.PlayerManager.getLocalPlayer();
-    if (!world || !p || p.potions <= 0 || p.cooldowns.potion > 0) return;
+    if (!world || !p || p.potions <= 0 || p.cooldowns.potion > 0 || (world.intro && world.intro.active)) return;
     if (p.hp >= p.maxHp) return;
     p.potions -= 1;
     p.cooldowns.potion = Config.POTION_COOLDOWN;
@@ -399,11 +418,70 @@ window.Abyss.Systems.Combat = (function () {
     world.elapsed += dt;
     if (world.shakeTime > 0) world.shakeTime -= dt;
 
+    const mv = Systems.Input.getMoveVector();
+
+    // === 던전 입장 철창 대기 & 3·2·1 르네상스 카운트다운 (몬스터 완전 정지) ===
+    if (world.intro && world.intro.phase === "countdown") {
+      const intro = world.intro;
+      intro.timer -= dt;
+      intro.beatElapsed += dt;
+
+      const curNum = Math.min(3, Math.max(1, Math.ceil(intro.timer)));
+      if (intro.timer > 0 && curNum < intro.lastCount) {
+        intro.lastCount = curNum;
+        intro.beatElapsed = 0;
+        if (Systems.Audio.playCountdownBell) Systems.Audio.playCountdownBell(curNum);
+        addShake(0.09, 2.5);
+      }
+
+      // 플레이어는 철창 내부에서 살짝 이동/시선 전환만 가능 (공격·스킬·대시·이탈 불가)
+      p.isMoving = !!(mv && mv.active);
+      if (mv && mv.active) {
+        p.x += mv.x * p.speed * 0.65 * dt;
+        p.y += mv.y * p.speed * 0.65 * dt;
+        p.facing = Math.atan2(mv.y, mv.x);
+        if (Math.abs(mv.x) > 0.1) p.facingFlip = mv.x < 0;
+      }
+      const padX = Math.max(12, intro.cageHalfW - p.radius - 10);
+      const padY = Math.max(10, intro.cageHalfH - p.radius - 12);
+      p.x = Utils.clamp(p.x, intro.cageX - padX, intro.cageX + padX);
+      p.y = Utils.clamp(p.y, intro.cageY - padY, intro.cageY + padY);
+      Systems.Input.consumeAttackTap();
+
+      if (intro.timer <= 0) {
+        intro.timer = 0;
+        intro.active = false;
+        intro.phase = "opening";
+        intro.gateOpenProgress = 0;
+        intro.openBannerTimer = 1.05;
+        if (Systems.Audio.playGateOpen) Systems.Audio.playGateOpen();
+        addShake(0.26, 6.0);
+        for (let i = 0; i < 4; i++) {
+          const sx = intro.cageX + (i % 2 === 0 ? -intro.cageHalfW : intro.cageHalfW);
+          const sy = intro.cageY + (i < 2 ? -intro.cageHalfH : intro.cageHalfH);
+          spawnParticles(sx, sy, "#e6ba6a", 6, 120, 3.2);
+          spawnParticles(sx, sy, "#8c8279", 5, 95, 4.2);
+        }
+      }
+
+      updateEffects(dt);
+      return null;
+    }
+
+    // 철창이 위로 열리며 사라지는 전환 애니메이션 (전투는 즉시 개시)
+    if (world.intro && world.intro.phase === "opening") {
+      const intro = world.intro;
+      intro.gateOpenProgress = Math.min(1, intro.gateOpenProgress + dt / 0.54);
+      intro.openBannerTimer = Math.max(0, intro.openBannerTimer - dt);
+      if (intro.gateOpenProgress >= 1 && intro.openBannerTimer <= 0) {
+        intro.phase = "done";
+      }
+    }
+
     Object.keys(p.cooldowns).forEach((k) => {
       if (p.cooldowns[k] > 0) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt);
     });
 
-    const mv = Systems.Input.getMoveVector();
     updateLocalPlayer(p, dt, mv);
     Systems.PlayerManager.updateDummies(dt, clampToArena);
 

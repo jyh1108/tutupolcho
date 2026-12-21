@@ -100,8 +100,13 @@ window.Abyss.Systems.Renderer = (function () {
       drawChests(room, t);
       drawDrops(room.drops);
 
+      const showCage = world.intro && world.intro.phase !== "done" && world.intro.roomId === room.id;
+      if (showCage) drawSpawnCageBack(world.intro, t);
+
       const roomPlayers = Systems.PlayerManager.getPlayersInRoom(room.id);
       roomPlayers.forEach((pl) => drawPlayer(pl, t));
+
+      if (showCage) drawSpawnCageFront(world.intro, t);
 
       room.enemies.forEach((e) => drawMonster(e, t));
       if (room.boss) drawBoss(room.boss, t);
@@ -120,6 +125,9 @@ window.Abyss.Systems.Renderer = (function () {
     drawDungeonVignette(W, H);
     if (world && room && localPlayer) {
       drawOffscreenMarkers(room, localPlayer, W, H);
+      if (world.intro && world.intro.phase !== "done") {
+        drawIntroCountdown(world.intro, W, H, t);
+      }
     }
   }
 
@@ -1079,7 +1087,9 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.fillStyle = "rgba(0,0,0,0.44)";
     ctx.beginPath(); ctx.ellipse(0, e.radius * 0.82, e.radius * 0.9, e.radius * 0.4, 0, 0, Math.PI * 2); ctx.fill();
 
-    const bob = Math.sin(e.animPhase) * (e.typeKey === "bat" ? 6 : 2.5);
+    const curWorld = Systems.Combat.getWorld();
+    const frozenIntro = !!(curWorld && curWorld.intro && curWorld.intro.phase === "countdown");
+    const bob = frozenIntro ? 0 : Math.sin(e.animPhase) * (e.typeKey === "bat" ? 6 : 2.5);
     ctx.save();
     ctx.translate(0, bob);
 
@@ -1525,6 +1535,492 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.fillText(f.text, f.x, f.y);
       ctx.restore();
     });
+  }
+
+
+  // ==================== 던전 입장 철창 (3/4 탑뷰 단조 철제 포르쿨리스 우리) ====================
+  function getCageLiftState(intro) {
+    const p = intro.phase === "opening" ? Utils.clamp(intro.gateOpenProgress || 0, 0, 1) : 0;
+    const ease = 1 - Math.pow(1 - p, 3);
+    return {
+      liftY: ease * 108,
+      alpha: Math.max(0, 1 - Math.pow(p, 1.35))
+    };
+  }
+
+  function drawSpawnCageBack(intro, time) {
+    const { liftY, alpha } = getCageLiftState(intro);
+    if (alpha <= 0.01) return;
+
+    const cx = intro.cageX;
+    const cy = intro.cageY;
+    const hw = intro.cageHalfW;
+    const hh = intro.cageHalfH;
+    const barH = 74;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 바닥에 깔린 철창 그림자 & 돌 바닥 쇠받침 틀 (철창이 올라가면 그림자도 옅어짐)
+    ctx.globalAlpha = alpha * 0.72;
+    ctx.fillStyle = "rgba(6, 5, 8, 0.55)";
+    ctx.fillRect(-hw - 6, -hh - 4, (hw + 6) * 2, (hh + 4) * 2);
+
+    ctx.strokeStyle = "#3a3438";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+
+    // 뒷면 철창살 & 상단 쇠빗장 (플레이어 뒤에 위치)
+    ctx.globalAlpha = alpha;
+    ctx.translate(0, -liftY);
+
+    // 뒷면 상단 수평 쇠보
+    ctx.fillStyle = "#262229";
+    ctx.strokeStyle = "#0a080c";
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(-hw, -hh - barH, hw * 2, 10);
+    ctx.strokeRect(-hw, -hh - barH, hw * 2, 10);
+
+    // 뒷면 수직 단조 철창살 (7개)
+    const backCols = 7;
+    for (let i = 0; i < backCols; i++) {
+      const bx = -hw + (hw * 2 * i) / (backCols - 1);
+      ctx.fillStyle = "#353038";
+      ctx.fillRect(bx - 3, -hh - barH + 8, 6, barH - 6);
+      ctx.strokeRect(bx - 3, -hh - barH + 8, 6, barH - 6);
+      ctx.fillStyle = "#5c545b";
+      ctx.fillRect(bx - 1, -hh - barH + 10, 1.8, barH - 10);
+    }
+
+    // 뒷면 중간 가로 쇠빗장 + 황동 리벳
+    ctx.fillStyle = "#2e2830";
+    ctx.fillRect(-hw, -hh - barH * 0.48, hw * 2, 7);
+    ctx.strokeRect(-hw, -hh - barH * 0.48, hw * 2, 7);
+
+    // 뒷쪽 모서리 두꺼운 석재·철제 기둥
+    [-hw, hw].forEach((px) => {
+      ctx.fillStyle = "#3f383d";
+      ctx.fillRect(px - 6, -hh - barH - 4, 12, barH + 8);
+      ctx.strokeRect(px - 6, -hh - barH - 4, 12, barH + 8);
+      ctx.fillStyle = "#b88a3e";
+      ctx.beginPath(); ctx.arc(px, -hh - barH + 2, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    ctx.restore();
+  }
+
+  function drawSpawnCageFront(intro, time) {
+    const { liftY, alpha } = getCageLiftState(intro);
+    if (alpha <= 0.01) return;
+
+    const cx = intro.cageX;
+    const cy = intro.cageY;
+    const hw = intro.cageHalfW;
+    const hh = intro.cageHalfH;
+    const barH = 74;
+
+    ctx.save();
+    ctx.translate(cx, cy - liftY);
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = "#09080b";
+    ctx.lineWidth = 2.4;
+
+    // 좌·우 측면 수직 철창살 (원근 연결)
+    [-hw, hw].forEach((sx) => {
+      for (let j = 1; j <= 3; j++) {
+        const sy = -hh + ((hh * 2) * j) / 4;
+        ctx.fillStyle = "#2d2830";
+        ctx.fillRect(sx - 2.8, sy - barH + 6, 5.6, barH - 4);
+        ctx.strokeRect(sx - 2.8, sy - barH + 6, 5.6, barH - 4);
+      }
+      // 측면 상단 연결 쇠보
+      ctx.fillStyle = "#38323a";
+      ctx.fillRect(sx - 4, -hh - barH, 8, hh * 2 + 6);
+      ctx.strokeRect(sx - 4, -hh - barH, 8, hh * 2 + 6);
+    });
+
+    // 전면 수직 단조 철창살 (플레이어를 정면에서 가두는 쇠창살)
+    const frontCols = 7;
+    for (let i = 0; i < frontCols; i++) {
+      const bx = -hw + (hw * 2 * i) / (frontCols - 1);
+      ctx.fillStyle = "#3e3842";
+      ctx.fillRect(bx - 3.2, hh - barH + 6, 6.4, barH - 2);
+      ctx.strokeRect(bx - 3.2, hh - barH + 6, 6.4, barH - 2);
+      // 촛불 반사 금속 하이라이트 엣지
+      ctx.fillStyle = "#7a6f68";
+      ctx.fillRect(bx - 1, hh - barH + 8, 2, barH - 6);
+      // 하단 뾰족한 포르쿨리스 쇠촉
+      ctx.fillStyle = "#524a52";
+      ctx.beginPath();
+      ctx.moveTo(bx - 3.5, hh + 4);
+      ctx.lineTo(bx + 3.5, hh + 4);
+      ctx.lineTo(bx, hh + 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 전면 상단 & 중단 가로 단조 쇠빗장 + 황동 리벳
+    ctx.fillStyle = "#2f2a33";
+    ctx.fillRect(-hw - 4, hh - barH, hw * 2 + 8, 11);
+    ctx.strokeRect(-hw - 4, hh - barH, hw * 2 + 8, 11);
+    ctx.fillRect(-hw - 2, hh - barH * 0.45, hw * 2 + 4, 8);
+    ctx.strokeRect(-hw - 2, hh - barH * 0.45, hw * 2 + 4, 8);
+
+    // 전면 양 모서리 쇠기둥 + 리벳
+    [-hw, hw].forEach((px) => {
+      ctx.fillStyle = "#474046";
+      ctx.fillRect(px - 6.5, hh - barH - 4, 13, barH + 10);
+      ctx.strokeRect(px - 6.5, hh - barH - 4, 13, barH + 10);
+      ctx.fillStyle = "#d4a34c";
+      ctx.beginPath(); ctx.arc(px, hh - barH + 3, 2.8, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(px, hh - barH * 0.41, 2.4, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 전면 중앙 르네상스 황동 봉인 자물쇠 (카운트다운 중 붉은-황금 맥동)
+    if (intro.phase === "countdown") {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 8.5);
+      ctx.save();
+      ctx.translate(0, hh - barH * 0.41);
+      ctx.shadowColor = "#e6a632";
+      ctx.shadowBlur = 10 + pulse * 10;
+      ctx.fillStyle = "#7a1b24";
+      ctx.strokeStyle = "#d9a64c";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(0, 13);
+      ctx.lineTo(-12, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath(); ctx.arc(0, -1.5, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(-1.4, 1, 2.8, 5.5);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // ==================== 르네상스 석판·금박 조각 숫자 (커스텀 벡터 폴리곤/세리프, 시스템 폰트 미사용!) ====================
+  function drawChiseledRenaissanceNumeral(num, beatProg) {
+    // 모든 숫자는 중심 (0, 0), 높이 약 74px 기준으로 직접 조각한 입체 세리프 금박 기하학으로 렌더링
+    const goldGrad = ctx.createLinearGradient(0, -40, 0, 40);
+    goldGrad.addColorStop(0, "#fff4cf");
+    goldGrad.addColorStop(0.28, "#f0c869");
+    goldGrad.addColorStop(0.58, "#b8822e");
+    goldGrad.addColorStop(1, "#704916");
+
+    const bevelLight = "rgba(255, 248, 220, 0.72)";
+    const bevelDark = "rgba(22, 12, 6, 0.65)";
+
+    ctx.save();
+    ctx.lineJoin = "miter";
+    ctx.lineCap = "square";
+
+    const fillAndChisel = (drawShapePath) => {
+      // 1. 깊은 주조 그림자
+      ctx.save();
+      ctx.translate(2.5, 4);
+      ctx.fillStyle = "rgba(6, 4, 8, 0.78)";
+      drawShapePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 2. 황금 본체 + 흑철 테두리
+      ctx.fillStyle = goldGrad;
+      ctx.strokeStyle = "#140e0a";
+      ctx.lineWidth = 3.6;
+      drawShapePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 3. 상단 치즐 하이라이트 엣지
+      ctx.save();
+      drawShapePath();
+      ctx.clip();
+      ctx.strokeStyle = bevelLight;
+      ctx.lineWidth = 2.4;
+      ctx.translate(-1.5, -1.5);
+      drawShapePath();
+      ctx.stroke();
+
+      // 4. 대각선 금속 광택 스윕
+      const sweepX = -70 + beatProg * 150;
+      const sheen = ctx.createLinearGradient(sweepX - 18, -45, sweepX + 18, 45);
+      sheen.addColorStop(0, "rgba(255,255,255,0)");
+      sheen.addColorStop(0.5, "rgba(255,248,220,0.48)");
+      sheen.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = sheen;
+      ctx.fillRect(-60, -50, 120, 100);
+      ctx.restore();
+    };
+
+    if (num === 1) {
+      // 르네상스 석판 조각 '1' (기둥 + 상단 사선 깃 + 넓은 하단 다이아몬드 받침대)
+      fillAndChisel(() => {
+        ctx.beginPath();
+        ctx.moveTo(-18, -22);
+        ctx.lineTo(2, -37);
+        ctx.lineTo(10, -37);
+        ctx.lineTo(10, 27);
+        ctx.lineTo(23, 30);
+        ctx.lineTo(23, 37);
+        ctx.lineTo(-22, 37);
+        ctx.lineTo(-22, 30);
+        ctx.lineTo(-8, 27);
+        ctx.lineTo(-8, -19);
+        ctx.lineTo(-18, -14);
+        ctx.closePath();
+      });
+      // 중앙 수직 조각 능선
+      ctx.strokeStyle = bevelDark;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(1, -33); ctx.lineTo(1, 32); ctx.stroke();
+    } else if (num === 2) {
+      // 르네상스 석판 조각 '2' (상단 고딕 아치 + 대각선 칼날 + 넓은 세리프 받침)
+      fillAndChisel(() => {
+        ctx.beginPath();
+        ctx.moveTo(-25, -17);
+        ctx.quadraticCurveTo(-22, -38, 1, -38);
+        ctx.quadraticCurveTo(25, -38, 25, -17);
+        ctx.quadraticCurveTo(25, -3, 10, 9);
+        ctx.lineTo(-7, 24);
+        ctx.lineTo(17, 24);
+        ctx.lineTo(24, 15);
+        ctx.lineTo(28, 17);
+        ctx.lineTo(24, 37);
+        ctx.lineTo(-28, 37);
+        ctx.lineTo(-28, 29);
+        ctx.lineTo(-1, 4);
+        ctx.quadraticCurveTo(10, -6, 10, -16);
+        ctx.quadraticCurveTo(10, -26, -1, -26);
+        ctx.quadraticCurveTo(-11, -26, -13, -15);
+        ctx.lineTo(-25, -17);
+        ctx.closePath();
+      });
+    } else {
+      // 르네상스 석판 조각 '3' (이중 고딕-세리프 곡선 + 중앙 창끝 돌기)
+      fillAndChisel(() => {
+        ctx.beginPath();
+        ctx.moveTo(-23, -21);
+        ctx.quadraticCurveTo(-19, -38, 1, -38);
+        ctx.quadraticCurveTo(24, -38, 24, -19);
+        ctx.quadraticCurveTo(24, -6, 10, -2);
+        ctx.quadraticCurveTo(27, 2, 27, 17);
+        ctx.quadraticCurveTo(27, 38, -1, 38);
+        ctx.quadraticCurveTo(-22, 38, -27, 23);
+        ctx.lineTo(-14, 18);
+        ctx.quadraticCurveTo(-11, 27, 0, 27);
+        ctx.quadraticCurveTo(12, 27, 12, 16);
+        ctx.quadraticCurveTo(12, 5, -3, 4);
+        ctx.lineTo(-10, 4);
+        ctx.lineTo(-10, -6);
+        ctx.lineTo(-3, -6);
+        ctx.quadraticCurveTo(10, -7, 10, -18);
+        ctx.quadraticCurveTo(10, -27, 0, -27);
+        ctx.quadraticCurveTo(-10, -27, -12, -18);
+        ctx.closePath();
+      });
+    }
+    ctx.restore();
+  }
+
+  function drawIntroCountdown(intro, W, H, time) {
+    const cx = W * 0.5;
+    const cy = H * 0.36;
+
+    // 1. 카운트다운 직후: 철창 개방 황금 봉인 파열 연출
+    if (intro.phase === "opening") {
+      const tLeft = intro.openBannerTimer || 0;
+      if (tLeft <= 0) return;
+      const prog = Utils.clamp(1 - tLeft / 1.05, 0, 1);
+      const alpha = prog < 0.18 ? prog / 0.18 : Math.max(0, 1 - (prog - 0.18) / 0.82);
+      const scale = 0.88 + Math.min(0.18, prog * 0.55);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.globalAlpha = alpha;
+
+      // 파열하는 황동 봉인 충격파 링
+      const ringR = 54 + prog * 135;
+      ctx.strokeStyle = "rgba(244, 209, 130, 0.78)";
+      ctx.lineWidth = Math.max(1.5, 6 * (1 - prog));
+      ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.scale(scale, scale);
+
+      // 르네상스 석판-황동 배너 리본
+      const bw = 246, bh = 54;
+      ctx.fillStyle = "rgba(18, 13, 17, 0.94)";
+      ctx.strokeStyle = "#d9a64c";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-bw / 2 - 18, 0);
+      ctx.lineTo(-bw / 2, -bh / 2);
+      ctx.lineTo(bw / 2, -bh / 2);
+      ctx.lineTo(bw / 2 + 18, 0);
+      ctx.lineTo(bw / 2, bh / 2);
+      ctx.lineTo(-bw / 2, bh / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // 내부 얇은 금선 테두리
+      ctx.strokeStyle = "rgba(244, 211, 139, 0.4)";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-bw / 2 + 6, -bh / 2 + 6, bw - 12, bh - 12);
+
+      // 상단 작은 교차검 문양
+      ctx.fillStyle = "#f4d38b";
+      ctx.font = "900 20px Georgia, 'Times New Roman', serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(245, 166, 35, 0.7)";
+      ctx.shadowBlur = 12;
+      ctx.fillText("철창 개방 · 전투 개시", 0, 1);
+
+      ctx.restore();
+      return;
+    }
+
+    // 2. 카운트다운 3 · 2 · 1: 르네상스 단조 철제 아스트롤라베 + 붉은 밀랍 인장 + 금박 조각 숫자
+    const num = Math.min(3, Math.max(1, Math.ceil(intro.timer)));
+    const beat = Utils.clamp(intro.beatElapsed || 0, 0, 1);
+    const slamScale = beat < 0.16
+      ? 1.34 - (beat / 0.16) * 0.34
+      : 1.0 + Math.sin((beat - 0.16) * Math.PI) * 0.02;
+
+    const romanMap = { 3: "III", 2: "II", 1: "I" };
+    const captionMap = {
+      3: "철창 봉인 · 전투 대기",
+      2: "무기를 고쳐 잡으십시오",
+      1: "철창 개방 직전"
+    };
+
+    ctx.save();
+    // 상단 중앙 부드러운 암전 포커스
+    const dimGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, 220);
+    dimGrad.addColorStop(0, "rgba(8, 6, 10, 0.54)");
+    dimGrad.addColorStop(1, "rgba(8, 6, 10, 0)");
+    ctx.fillStyle = dimGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.translate(cx, cy);
+
+    // 매 초 울림 파동 링 (청동 종소리 파문)
+    if (beat < 0.72) {
+      const waveP = beat / 0.72;
+      ctx.save();
+      ctx.globalAlpha = (1 - waveP) * 0.65;
+      ctx.strokeStyle = "#e6ba6a";
+      ctx.lineWidth = 3.5 * (1 - waveP);
+      ctx.beginPath();
+      ctx.arc(0, 0, 68 + waveP * 58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.scale(slamScale, slamScale);
+
+    // 외곽 회전 단조 철제 8방 창끝 링 (Astrolabe Sunburst)
+    ctx.save();
+    ctx.rotate(time * 0.35);
+    ctx.fillStyle = "#262026";
+    ctx.strokeStyle = "#8f6c35";
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(-7, -64);
+      ctx.lineTo(0, -82);
+      ctx.lineTo(7, -64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 묵직한 단조 흑철 외곽 원판
+    ctx.fillStyle = "#18141a";
+    ctx.strokeStyle = "#9c783c";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 12개 황동 리벳 장식
+    for (let i = 0; i < 12; i++) {
+      const a = (Math.PI * 2 * i) / 12;
+      ctx.fillStyle = "#d9aa4e";
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 58.5, Math.sin(a) * 58.5, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 내부 진홍 르네상스 밀랍 인장(Crimson Wax Seal) 바탕
+    const waxGrad = ctx.createRadialGradient(-14, -18, 6, 0, 0, 54);
+    waxGrad.addColorStop(0, "#7d1d29");
+    waxGrad.addColorStop(0.65, "#420e16");
+    waxGrad.addColorStop(1, "#1e070b");
+    ctx.fillStyle = waxGrad;
+    ctx.strokeStyle = "#cfa048";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 천구의 눈금 내선
+    ctx.strokeStyle = "rgba(244, 211, 139, 0.28)";
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ★ 직접 조각한 르네상스 금박 입체 숫자 (3 / 2 / 1)
+    drawChiseledRenaissanceNumeral(num, beat);
+
+    // 상단 철제 로마숫자 각인 패치 (III / II / I)
+    ctx.fillStyle = "#171318";
+    ctx.strokeStyle = "#b88c42";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-28, -74);
+    ctx.lineTo(28, -74);
+    ctx.lineTo(22, -56);
+    ctx.lineTo(-22, -56);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f4d998";
+    ctx.font = "900 12px Georgia, 'Times New Roman', serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(romanMap[num], 0, -64.5);
+
+    // 하단 르네상스 철제·양피지 안내 리본
+    const rw = 196, rh = 28;
+    ctx.fillStyle = "rgba(18, 14, 19, 0.92)";
+    ctx.strokeStyle = "#8f6b36";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-rw / 2 - 12, 82);
+    ctx.lineTo(-rw / 2, 82 - rh / 2);
+    ctx.lineTo(rw / 2, 82 - rh / 2);
+    ctx.lineTo(rw / 2 + 12, 82);
+    ctx.lineTo(rw / 2, 82 + rh / 2);
+    ctx.lineTo(-rw / 2, 82 + rh / 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#e8d3a8";
+    ctx.font = "800 12px Georgia, 'Times New Roman', serif";
+    ctx.fillText(captionMap[num], 0, 82.5);
+
+    ctx.restore();
   }
 
   return { init, snapCamera, screenToWorld, render };

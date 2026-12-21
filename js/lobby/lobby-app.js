@@ -155,6 +155,7 @@ window.Abyss.Lobby.App = (function () {
       searchSeconds: 0,
       searchTimerId: null,
       matchEnterTimeoutId: null,
+      isEnteringDungeon: false,
       fromLobbySwitch: false,
       selectedCreateClass: 'fighter'
     };
@@ -180,7 +181,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v10';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v11';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -526,6 +527,7 @@ window.Abyss.Lobby.App = (function () {
 
     window.addEventListener('popstate', () => {
       if (allowBrowserExit) return;
+      if (state && state.isEnteringDungeon) { pushBackGuard(); return; }
 
       // Always re-arm the history guard so subsequent Back presses also stay controlled
       pushBackGuard();
@@ -674,17 +676,24 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
-  // ===== 2. ARCADE LOADING =====
+  // ===== 2. RENAISSANCE LOADING (LOGIN & DUNGEON ENTRY) =====
   function runArcadeLoading(onDone) {
+    const titleEl = document.getElementById('loading-title');
+    const subEl = document.getElementById('loading-sub');
+    const tipEl = document.getElementById('loading-tip');
+    if (titleEl) titleEl.textContent = '다크 앤 던전';
+    if (subEl) subEl.textContent = 'DARK & DUNGEON';
+    if (tipEl) tipEl.textContent = "TIP · 던전 안에서 좌측 '탈출' 버튼이나 뒤로가기로 언제든 로비로 돌아올 수 있습니다.";
+
     showScreen('screen-loading');
     const bar = document.getElementById('loading-bar-fill');
     const pctEl = document.getElementById('loading-pct');
     const statusEl = document.getElementById('loading-status');
     const steps = [
-      { pct: 22, text: '가상 계정 세션 연결 중...' },
-      { pct: 54, text: '겨울 선술집 리소스 불러오는 중...' },
-      { pct: 84, text: '캐릭터 및 UI 레이아웃 동기화 중...' },
-      { pct: 100, text: '입장 준비 완료!' }
+      { pct: 24, text: '가상 계정 세션 연결 중...' },
+      { pct: 56, text: '겨울 선술집 리소스 불러오는 중...' },
+      { pct: 86, text: '캐릭터 및 UI 레이아웃 동기화 중...' },
+      { pct: 100, text: '선술집 입장 준비 완료!' }
     ];
 
     bar.style.width = '0%';
@@ -702,7 +711,76 @@ window.Abyss.Lobby.App = (function () {
         clearInterval(tick);
         setTimeout(onDone, 220);
       }
-    }, 220);
+    }, 210);
+  }
+
+  function runDungeonEntryLoading(dungeon, onDone) {
+    const titleEl = document.getElementById('loading-title');
+    const subEl = document.getElementById('loading-sub');
+    const tipEl = document.getElementById('loading-tip');
+    if (titleEl) titleEl.textContent = dungeon.name;
+    if (subEl) subEl.textContent = dungeon.mode || '석조 던전 챔버';
+    if (tipEl) tipEl.textContent = 'TIP · 입장 직후 철창 안에서 3초 카운트다운이 끝나면 철창이 열리며 전투가 시작됩니다.';
+
+    showScreen('screen-loading');
+    const bar = document.getElementById('loading-bar-fill');
+    const pctEl = document.getElementById('loading-pct');
+    const statusEl = document.getElementById('loading-status');
+    const steps = [
+      { pct: 26, text: '석조 던전 챔버 봉인 확인 중...' },
+      { pct: 58, text: '철창 대기 구역 및 적 배치 중...' },
+      { pct: 88, text: '장비와 무기 감응 동기화 중...' },
+      { pct: 100, text: '던전 입장!' }
+    ];
+
+    bar.style.width = '0%';
+    pctEl.textContent = '0%';
+    statusEl.textContent = '던전으로 이동 중...';
+
+    let idx = 0;
+    const tick = setInterval(() => {
+      const step = steps[idx];
+      bar.style.width = `${step.pct}%`;
+      pctEl.textContent = `${step.pct}%`;
+      statusEl.textContent = step.text;
+      idx++;
+      if (idx >= steps.length) {
+        clearInterval(tick);
+        setTimeout(onDone, 240);
+      }
+    }, 300);
+  }
+
+  function showMatchFoundOverlay(dungeon, onComplete) {
+    const overlay = document.getElementById('match-found-overlay');
+    const nameEl = document.getElementById('mf-dungeon-name');
+    const subEl = document.getElementById('mf-dungeon-sub');
+    const fillEl = document.getElementById('mf-bar-fill');
+
+    if (nameEl) nameEl.textContent = `${dungeon.name} · ${dungeon.difficulty}`;
+    if (subEl) subEl.textContent = '잠시 후 던전 로딩 화면으로 이동합니다...';
+
+    if (overlay) {
+      overlay.classList.remove('hidden');
+      if (fillEl) {
+        fillEl.style.transition = 'none';
+        fillEl.style.width = '0%';
+        void fillEl.offsetWidth;
+        fillEl.style.transition = 'width 1.3s linear';
+        fillEl.style.width = '100%';
+      }
+    }
+
+    state.matchEnterTimeoutId = setTimeout(() => {
+      state.matchEnterTimeoutId = null;
+      if (overlay) overlay.classList.add('hidden');
+      if (onComplete) onComplete();
+    }, 1350);
+  }
+
+  function hideMatchFoundOverlay() {
+    const overlay = document.getElementById('match-found-overlay');
+    if (overlay) overlay.classList.add('hidden');
   }
 
   // ===== 3. CHARACTER CREATION / SWITCH =====
@@ -840,11 +918,11 @@ window.Abyss.Lobby.App = (function () {
       btnSub.textContent = matchFound ? '잠시 후 던전 시작' : '클릭하여 매칭 중단';
     } else {
       card.classList.remove('searching');
-      ribbon.textContent = '던전 선택';
+      ribbon.textContent = '던전 의뢰';
       actionBtn.classList.remove('btn-danger');
       actionBtn.classList.add('btn-gold');
-      btnMain.textContent = '매치 메이킹';
-      btnSub.textContent = '+00:00';
+      btnMain.textContent = '던전 입장';
+      btnSub.textContent = '탐색 시작 · +00:00';
     }
   }
 
@@ -865,12 +943,16 @@ window.Abyss.Lobby.App = (function () {
       if (state.searchSeconds >= MATCH_TARGET_SECONDS) {
         clearInterval(state.searchTimerId);
         state.searchTimerId = null;
+        state.isEnteringDungeon = true;
         sfx.matchFound();
         updateMatchmakingUI(true);
-        state.matchEnterTimeoutId = setTimeout(() => {
-          state.matchEnterTimeoutId = null;
-          launchPolchoDungeon(dungeon);
-        }, 550);
+        addChatLine('매칭', `${dungeon.name} 매칭 완료! 입장을 준비합니다.`, true);
+        showMatchFoundOverlay(dungeon, () => {
+          runDungeonEntryLoading(dungeon, () => {
+            state.isEnteringDungeon = false;
+            launchPolchoDungeon(dungeon);
+          });
+        });
       } else {
         updateMatchmakingUI(false);
       }
@@ -879,7 +961,10 @@ window.Abyss.Lobby.App = (function () {
 
   function cancelSearch(silent = false) {
     const { sfx } = getDeps();
-    if (!state.isSearching) return;
+    if (!silent && state.isEnteringDungeon) return;
+    if (!state.isSearching && !state.isEnteringDungeon) return;
+    hideMatchFoundOverlay();
+    state.isEnteringDungeon = false;
     if (state.searchTimerId) {
       clearInterval(state.searchTimerId);
       state.searchTimerId = null;

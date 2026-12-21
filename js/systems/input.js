@@ -1,6 +1,14 @@
 window.Abyss.Systems.Input = (function () {
   const keys = new Set();
   const joy = { active: false, pointerId: null, dx: 0, dy: 0 };
+  const attackJoy = {
+    active: false,
+    pointerId: null,
+    dx: 0,
+    dy: 0,
+    angle: null,
+    hasDirection: false
+  };
   const attackState = {
     buttonHeld: false,
     buttonPointerId: null,
@@ -17,8 +25,11 @@ window.Abyss.Systems.Input = (function () {
   let baseEl = null;
   let zoneEl = null;
   let attackBtnEl = null;
+  let attackKnobEl = null;
   let canvasEl = null;
   const MAX_JOY_RADIUS = 32;
+  const MAX_ATK_KNOB_RADIUS = 24;
+  const ATK_AIM_DEADZONE = 0.16;
 
   function init(callbacks) {
     Object.assign(actionHandlers, callbacks || {});
@@ -26,6 +37,7 @@ window.Abyss.Systems.Input = (function () {
     baseEl = document.getElementById("joystick-base");
     knobEl = document.getElementById("joystick-knob");
     attackBtnEl = document.getElementById("btn-attack");
+    attackKnobEl = document.getElementById("attack-knob");
     canvasEl = document.getElementById("game-canvas");
 
     bindKeyboard();
@@ -82,13 +94,9 @@ window.Abyss.Systems.Input = (function () {
       const rect = baseEl.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const isRotated = !!(window.Abyss.Config.VIEWPORT && window.Abyss.Config.VIEWPORT.isRotated);
-      const maxScreenRadius = Math.max(12, Math.min(rect.width, rect.height) * 0.34);
-      const sx = clientX - cx;
-      const sy = clientY - cy;
-      // 뷰포트가 시계방향 90도 회전된 상태에서는 화면 좌표를 로컬 가로 좌표로 역변환
-      let vx = isRotated ? sy : sx;
-      let vy = isRotated ? -sx : sy;
+      const maxScreenRadius = Math.max(12, rect.width * 0.34);
+      let vx = clientX - cx;
+      let vy = clientY - cy;
       const dist = Math.hypot(vx, vy);
       if (dist > maxScreenRadius) {
         vx = (vx / dist) * maxScreenRadius;
@@ -103,11 +111,12 @@ window.Abyss.Systems.Input = (function () {
 
     zoneEl.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       window.Abyss.Systems.Audio.init();
       joy.active = true;
       joy.pointerId = e.pointerId;
       attackState.hasMouseAim = false;
-      zoneEl.setPointerCapture(e.pointerId);
+      try { zoneEl.setPointerCapture(e.pointerId); } catch (_) {}
       updateStick(e.clientX, e.clientY);
     });
 
@@ -130,24 +139,74 @@ window.Abyss.Systems.Input = (function () {
   }
 
   function bindAttackControls() {
-    // 1. 모바일/공용 전용 공격 버튼 (탭 또는 꾹 누르기)
+    // 1. 트윈스틱 공격 조이스틱 (탭 공격 + 드래그 방향 조준으로 뒤로 가며 카이팅 공격)
     if (attackBtnEl) {
+      const updateAttackStick = (clientX, clientY) => {
+        const rect = attackBtnEl.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxScreenRadius = Math.max(16, rect.width * 0.44);
+        let vx = clientX - cx;
+        let vy = clientY - cy;
+        const dist = Math.hypot(vx, vy);
+        if (dist > maxScreenRadius) {
+          vx = (vx / dist) * maxScreenRadius;
+          vy = (vy / dist) * maxScreenRadius;
+        }
+        attackJoy.dx = vx / maxScreenRadius;
+        attackJoy.dy = vy / maxScreenRadius;
+
+        if (attackKnobEl) {
+          attackKnobEl.style.transform = `translate(${attackJoy.dx * MAX_ATK_KNOB_RADIUS}px, ${attackJoy.dy * MAX_ATK_KNOB_RADIUS}px)`;
+        }
+
+        if (Math.hypot(attackJoy.dx, attackJoy.dy) > ATK_AIM_DEADZONE) {
+          attackJoy.hasDirection = true;
+          attackJoy.angle = Math.atan2(attackJoy.dy, attackJoy.dx);
+          attackBtnEl.classList.add("aiming");
+        }
+      };
+
       attackBtnEl.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        e.stopPropagation();
         window.Abyss.Systems.Audio.init();
         attackState.buttonHeld = true;
         attackState.buttonPointerId = e.pointerId;
         attackState.hasMouseAim = false;
         attackState.queuedTap = true;
+
+        attackJoy.active = true;
+        attackJoy.pointerId = e.pointerId;
+        attackJoy.dx = 0;
+        attackJoy.dy = 0;
+        attackJoy.hasDirection = false;
+        attackJoy.angle = null;
+
         attackBtnEl.classList.add("holding");
+        attackBtnEl.classList.remove("aiming");
         try { attackBtnEl.setPointerCapture(e.pointerId); } catch (_) {}
+        updateAttackStick(e.clientX, e.clientY);
+      });
+
+      attackBtnEl.addEventListener("pointermove", (e) => {
+        if (!attackJoy.active || e.pointerId !== attackJoy.pointerId) return;
+        e.preventDefault();
+        updateAttackStick(e.clientX, e.clientY);
       });
 
       const releaseBtn = (e) => {
         if (attackState.buttonPointerId !== null && e.pointerId !== attackState.buttonPointerId) return;
         attackState.buttonHeld = false;
         attackState.buttonPointerId = null;
-        attackBtnEl.classList.remove("holding");
+        attackJoy.active = false;
+        attackJoy.pointerId = null;
+        attackJoy.dx = 0;
+        attackJoy.dy = 0;
+        attackJoy.hasDirection = false;
+        attackJoy.angle = null;
+        attackBtnEl.classList.remove("holding", "aiming");
+        if (attackKnobEl) attackKnobEl.style.transform = "translate(0px, 0px)";
       };
       attackBtnEl.addEventListener("pointerup", releaseBtn);
       attackBtnEl.addEventListener("pointercancel", releaseBtn);
@@ -194,18 +253,27 @@ window.Abyss.Systems.Input = (function () {
     joy.dy = 0;
     if (knobEl) knobEl.style.transform = "translate(0px, 0px)";
 
+    attackJoy.active = false;
+    attackJoy.pointerId = null;
+    attackJoy.dx = 0;
+    attackJoy.dy = 0;
+    attackJoy.hasDirection = false;
+    attackJoy.angle = null;
+    if (attackKnobEl) attackKnobEl.style.transform = "translate(0px, 0px)";
+
     attackState.buttonHeld = false;
     attackState.buttonPointerId = null;
     attackState.mouseHeld = false;
     attackState.mousePointerId = null;
     attackState.queuedTap = false;
-    if (attackBtnEl) attackBtnEl.classList.remove("holding");
+    if (attackBtnEl) attackBtnEl.classList.remove("holding", "aiming");
   }
 
   function bindSkillButtons() {
     document.querySelectorAll("[data-action]").forEach((btn) => {
       btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        e.stopPropagation();
         trigger(btn.dataset.action);
       });
     });
@@ -237,6 +305,14 @@ window.Abyss.Systems.Input = (function () {
     attackState.queuedTap = false;
   }
 
+  function getAimStickAngle() {
+    return attackJoy.hasDirection ? attackJoy.angle : null;
+  }
+
+  function isAimStickActive() {
+    return attackJoy.active && attackJoy.hasDirection;
+  }
+
   function getAimPointerWorld() {
     if (!attackState.hasMouseAim) return null;
     const renderer = window.Abyss.Systems.Renderer;
@@ -249,6 +325,8 @@ window.Abyss.Systems.Input = (function () {
     getMoveVector,
     isAttackPressed,
     consumeAttackTap,
+    getAimStickAngle,
+    isAimStickActive,
     getAimPointerWorld,
     resetJoy
   };

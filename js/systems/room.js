@@ -33,7 +33,9 @@ window.Abyss.Systems.Room = (function () {
     if (room.populated) return room;
     room.populated = true;
 
-    const { CX, CY, RADIUS } = Config.ARENA;
+    const { CX, CY, HALF_W, HALF_H } = Config.ARENA;
+    const hw = HALF_W || 510;
+    const hh = HALF_H || 350;
     const scale = stageData.enemyScale || 1.0;
 
     if (room.type === "boss") {
@@ -44,7 +46,7 @@ window.Abyss.Systems.Room = (function () {
         archetype: b.archetype,
         name: b.name,
         x: CX,
-        y: CY - 110,
+        y: CY - 85,
         hp: Math.round(b.hp * scale),
         maxHp: Math.round(b.hp * scale),
         atk: Math.round(b.atk * scale),
@@ -59,24 +61,23 @@ window.Abyss.Systems.Room = (function () {
         hitFlash: 0,
         animTime: 0
       };
-      room.chests.push(createChest(CX, CY - 260, "boss"));
+      room.chests.push(createChest(CX, CY - 220, "boss"));
       room.cleared = false;
       updateChestLocks(room);
       return room;
     }
 
-    // 넓은 방 규모에 맞춰 몬스터 분산 배치 (스폰방은 3마리, 일반/엘리트 방은 4~6마리)
     const count = room.type === "spawn" ? 3 : Utils.randInt(4, 6);
     const pool = Data.Monsters.BASIC_POOL;
 
     for (let i = 0; i < count; i++) {
       const typeKey = Utils.pick(pool);
       const ang = (Math.PI * 2 * i) / count + Utils.rand(-0.35, 0.35);
-      const minD = room.type === "spawn" ? 210 : 120;
-      const maxD = RADIUS - 125;
-      const dist = Utils.rand(minD, maxD);
-      const ex = CX + Math.cos(ang) * dist;
-      const ey = CY + Math.sin(ang) * dist;
+      const minD = room.type === "spawn" ? 185 : 105;
+      const distX = Utils.rand(minD, hw - 125);
+      const distY = Utils.rand(minD * 0.72, hh - 95);
+      const ex = Utils.clamp(CX + Math.cos(ang) * distX, CX - hw + 105, CX + hw - 105);
+      const ey = Utils.clamp(CY + Math.sin(ang) * distY, CY - hh + 85, CY + hh - 85);
       room.enemies.push(createMonsterInstance(typeKey, ex, ey, scale, false));
     }
 

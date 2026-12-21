@@ -167,15 +167,22 @@ window.Abyss.Systems.UI = (function () {
       ? window.Abyss.Lobby.App.getProfile()
       : null;
 
-    if (el["hud-hero-portrait"].getAttribute("src") !== cls.spritePath) {
-      el["hud-hero-portrait"].src = cls.spritePath;
+    const lobbyKey = p.lobbyClassId || (lobbyProf && lobbyProf.classId) || "fighter";
+    const lobbyPortraitUri = window.Abyss.Lobby && window.Abyss.Lobby.Assets && window.Abyss.Lobby.Assets.classes
+      ? window.Abyss.Lobby.Assets.classes[lobbyKey]
+      : null;
+    const portraitSrc = lobbyPortraitUri || cls.spritePath;
+    if (el["hud-hero-portrait"].getAttribute("src") !== portraitSrc) {
+      el["hud-hero-portrait"].src = portraitSrc;
     }
+    const lobbyClassNames = { fighter: "전사", ranger: "궁수", wizard: "마법사", rogue: "도적" };
+    const displayClsName = lobbyClassNames[lobbyKey] || cls.shortName;
     el["hud-portrait-ring"].style.borderColor = cls.ringColor;
     el["hud-lv"].textContent = `Lv.${profile.level}`;
     el["hud-hero-name"].textContent = (lobbyProf && lobbyProf.nickname)
-      ? `${lobbyProf.nickname} · ${cls.shortName}`
+      ? `${lobbyProf.nickname} · ${displayClsName}`
       : cls.name;
-    el["hud-class-tag"].textContent = `${cls.shortName} · 포탈${p.portalSpeed.toFixed(1)}x`;
+    el["hud-class-tag"].textContent = `${displayClsName} · 포탈${p.portalSpeed.toFixed(1)}x`;
 
     el["hud-hp-bar"].style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     el["hud-shield-bar"].style.width = `${Math.min(100, (p.shield / p.maxHp) * 100)}%`;
@@ -228,47 +235,82 @@ window.Abyss.Systems.UI = (function () {
     const W = canvas.width, H = canvas.height;
     g.clearRect(0, 0, W, H);
 
+    // Subtle dark parchment/stone minimap backdrop
+    g.fillStyle = "rgba(10, 9, 13, 0.72)";
+    g.fillRect(0, 0, W, H);
+
     const cols = dungeon.width || 6;
     const rows = dungeon.height || 6;
-    const pad = 4;
+    const pad = 5;
     const cell = Math.floor(Math.min((W - pad * 2) / cols, (H - pad * 2) / rows));
     const offX = Math.floor((W - cols * cell) / 2);
     const offY = Math.floor((H - rows * cell) / 2);
-    const gap = 2;
+    const gap = 4;
 
     const localPlayer = Systems.PlayerManager.getLocalPlayer();
     const dummies = Systems.PlayerManager.getDummyPlayers();
     const dummyRoomIds = new Set(dummies.map((d) => d.roomId));
 
+    // Pass 1: Draw door connector corridors between rooms (like 1000015087.png minimap)
+    g.strokeStyle = "#8f7141";
+    g.lineWidth = 2;
+    dungeon.rooms.forEach((r) => {
+      const cx = offX + r.x * cell + cell / 2;
+      const cy = offY + r.y * cell + cell / 2;
+      if (r.doors && r.doors.E) {
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + cell, cy); g.stroke();
+      }
+      if (r.doors && r.doors.S) {
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy + cell); g.stroke();
+      }
+    });
+
+    // Pass 2: Draw room chambers
     dungeon.rooms.forEach((r) => {
       const rx = offX + r.x * cell + gap / 2;
       const ry = offY + r.y * cell + gap / 2;
       const sz = cell - gap;
 
-      let fill = "#1e182e";
-      if (r.type === "boss") fill = r.cleared ? "#6e2234" : "#d62442";
-      else if (r.cleared) fill = "#2e6b4a";
-      else if (r.visited) fill = r.hasElite ? "#7a4424" : "#4b3975";
+      let fill = "#232026";
+      let border = "#5c4d3c";
+      if (r.type === "boss") {
+        fill = r.cleared ? "#4f1c2e" : "#7e22ce";
+        border = "#e879f9";
+      } else if (r.cleared) {
+        fill = "#2a4a3a";
+        border = "#6db38b";
+      } else if (r.visited) {
+        fill = r.hasElite ? "#5c341d" : "#3d332d";
+        border = "#c49a52";
+      } else if (r.type === "spawn") {
+        fill = "#1f3c54";
+        border = "#38bdf8";
+      }
 
       g.fillStyle = fill;
       g.fillRect(rx, ry, sz, sz);
+      g.strokeStyle = border;
+      g.lineWidth = 1;
+      g.strokeRect(rx + 0.5, ry + 0.5, sz - 1, sz - 1);
 
       if (r.type === "boss" && !r.cleared) {
-        g.fillStyle = "#ffd866";
-        g.fillRect(rx + sz / 2 - 1.5, ry + sz / 2 - 1.5, 3, 3);
+        g.fillStyle = "#f5d0fe";
+        g.beginPath();
+        g.arc(rx + sz / 2, ry + sz / 2, Math.max(2, sz * 0.22), 0, Math.PI * 2);
+        g.fill();
       }
 
       if (dummyRoomIds.has(r.id)) {
-        g.fillStyle = "#ffae42";
+        g.fillStyle = "#f59e0b";
         g.beginPath();
-        g.arc(rx + sz / 2, ry + sz / 2, Math.max(2.5, sz * 0.24), 0, Math.PI * 2);
+        g.arc(rx + sz / 2, ry + sz / 2, Math.max(2.2, sz * 0.24), 0, Math.PI * 2);
         g.fill();
       }
 
       if (localPlayer && r.id === localPlayer.roomId) {
-        g.strokeStyle = "#ffffff";
+        g.strokeStyle = "#fde68a";
         g.lineWidth = 2;
-        g.strokeRect(rx + 0.5, ry + 0.5, sz - 1, sz - 1);
+        g.strokeRect(rx - 0.5, ry - 0.5, sz + 1, sz + 1);
       }
     });
   }

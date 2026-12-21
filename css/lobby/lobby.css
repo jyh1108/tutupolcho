@@ -5,7 +5,7 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  background: #101620;
+  background: #0d0b10;
 }
 
 /* Full-bleed Winter Tavern Background & Center Stage */
@@ -22,7 +22,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 48%;
+  object-position: center center;
   pointer-events: none;
 }
 
@@ -36,18 +36,18 @@
   z-index: 2;
 }
 
-/* Subtle candlelight flicker layer */
+/* Subtle candlelight flicker layer aligned to tabletop candlestick */
 .candle-flicker {
   position: absolute;
-  left: 53%;
-  top: 63%;
-  width: 210px;
-  height: 210px;
+  left: 58.2%;
+  top: 54.4%;
+  width: 240px;
+  height: 240px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 210, 90, 0.24) 0%, rgba(245, 158, 11, 0.05) 55%, transparent 72%);
+  background: radial-gradient(circle, rgba(255, 210, 100, 0.28) 0%, rgba(245, 158, 11, 0.06) 52%, transparent 72%);
   pointer-events: none;
-  z-index: 2;
+  z-index: 4;
   animation: candlePulse 2.4s ease-in-out infinite;
 }
 
@@ -56,13 +56,12 @@
   50% { opacity: 1; transform: translate(-50%, -50%) scale(1.09); }
 }
 
-/* Solo Chibi Hero centered harmoniously behind the tavern table */
+/* Solo Sculpted Renaissance Hero seated cleanly behind the carved chair & oak table */
 .lobby-character-anchor {
   position: absolute;
-  left: 48%;
-  bottom: 20%;
-  transform: translateX(-50%);
-  height: clamp(195px, 50vh, 400px);
+  left: 40.8%;
+  top: 71.2%;
+  transform: translate(-50%, -100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -72,18 +71,18 @@
 }
 
 .lobby-char-nametag {
-  background: rgba(15, 21, 30, 0.88);
-  border: 1.5px solid var(--border-main);
-  padding: 2px 10px;
+  background: rgba(16, 14, 20, 0.9);
+  border: 1.5px solid var(--border-light);
+  padding: 2px 11px;
   border-radius: 4px;
   font-size: 11px;
   font-weight: 800;
   color: #f8fafc;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
   display: flex;
   align-items: center;
   gap: 5px;
-  box-shadow: 0 2px 0 #090d14;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
 }
 
 .lobby-char-nametag .cls-dot {
@@ -93,12 +92,211 @@
   background: var(--accent-gold);
 }
 
-.lobby-char-sprite {
-  height: 88%;
+.lobby-char-frame {
+  position: relative;
+  height: clamp(150px, 39vh, 300px);
+  width: clamp(195px, 50vh, 384px);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  /* Softly seat lower torso behind the dark oak table surface */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0,0,0,0.45) 95%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0,0,0,0.45) 95%, transparent 100%);
+}
+
+.lobby-char-rig {
+  height: 146%;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.88)) sepia(0.14) saturate(0.92) brightness(0.95) contrast(1.06);
+}
+
+.lobby-char-rig svg.hero-rig,
+.create-char-rig svg.hero-rig {
+  height: 100%;
   width: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65));
-  animation: charIdle 3.2s ease-in-out infinite;
+  display: block;
+  overflow: visible;
+}
+
+/* === ARTICULATED SEATED IDLE RIG ANIMATIONS (ZERO VERTICAL BOBBING!) === */
+.hero-rig .rig-head {
+  transition: transform 0.85s cubic-bezier(0.36, 0.08, 0.24, 1);
+}
+.hero-rig.head-tilt-l .rig-head {
+  transform: rotate(-3.2deg);
+}
+.hero-rig.head-tilt-r .rig-head {
+  transform: rotate(3.2deg);
+}
+
+.hero-rig .rig-eyes {
+  transition: transform 0.07s ease-in-out;
+}
+.hero-rig.is-blinking .rig-eyes {
+  transform: scaleY(0.08);
+}
+
+.hero-rig .rig-arm-l,
+.hero-rig .rig-arm-r,
+.hero-rig .rig-weapon-fg {
+  will-change: transform;
+}
+
+/* Wizard astrolabe inner brass ring slowly precesses (torso stays completely still) */
+.hero-wizard .rig-astrolabe-ring {
+  animation: astrolabeSpin 24s linear infinite;
+}
+@keyframes astrolabeSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* --- FIGHTER: Right gauntleted arm strokes & checks the greatsword blade/hilt --- */
+.hero-fighter.do-gear-check .rig-arm-r {
+  animation: fighterBladeStroke 2.5s cubic-bezier(0.42, 0, 0.25, 1) forwards;
+}
+.hero-fighter.do-gear-check .rig-weapon-fg {
+  animation: fighterSwordShift 2.5s cubic-bezier(0.42, 0, 0.25, 1) forwards;
+}
+.hero-fighter.do-gear-check .rig-head {
+  animation: fighterHeadInspect 2.5s cubic-bezier(0.42, 0, 0.25, 1) forwards;
+}
+.hero-fighter.do-gear-check .rig-glint {
+  animation: bladeGlintSweep 2.5s ease-in-out forwards;
+}
+@keyframes fighterBladeStroke {
+  0%   { transform: rotate(0deg) translate(0px, 0px); }
+  26%  { transform: rotate(-24deg) translate(-8px, -14px); }
+  56%  { transform: rotate(-12deg) translate(-3px, -5px); }
+  76%  { transform: rotate(-16deg) translate(-5px, -8px); }
+  100% { transform: rotate(0deg) translate(0px, 0px); }
+}
+@keyframes fighterSwordShift {
+  0%, 100% { transform: rotate(0deg); }
+  35%, 70% { transform: rotate(-2.4deg); }
+}
+@keyframes fighterHeadInspect {
+  0%, 100% { transform: rotate(0deg); }
+  30%, 68% { transform: rotate(4.2deg); }
+}
+@keyframes bladeGlintSweep {
+  0%, 24% { opacity: 0; transform: translateY(-28px); }
+  48%     { opacity: 0.88; transform: translateY(6px); }
+  74%     { opacity: 0; transform: translateY(38px); }
+  100%    { opacity: 0; }
+}
+
+/* --- RANGER: Gesture 1 (Adjust feathered hat brim) / Gesture 2 (Check bowstring) --- */
+.hero-ranger.do-gear-check .rig-arm-l {
+  animation: rangerHatAdjust 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-ranger.do-gear-check .rig-head {
+  animation: rangerHeadNod 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+@keyframes rangerHatAdjust {
+  0%   { transform: rotate(0deg) translate(0px, 0px); }
+  32%  { transform: rotate(42deg) translate(16px, -32px); }
+  58%  { transform: rotate(37deg) translate(14px, -28px); }
+  100% { transform: rotate(0deg) translate(0px, 0px); }
+}
+@keyframes rangerHeadNod {
+  0%, 100% { transform: rotate(0deg); }
+  34%, 62% { transform: rotate(-3.8deg); }
+}
+
+.hero-ranger.do-gear-alt .rig-arm-r {
+  animation: rangerBowCheck 2.1s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-ranger.do-gear-alt .rig-weapon-fg {
+  animation: rangerBowTilt 2.1s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-ranger.do-gear-alt .rig-glint {
+  animation: softGearGlint 2.1s ease-in-out forwards;
+}
+@keyframes rangerBowCheck {
+  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
+  35%      { transform: rotate(-12deg) translate(-8px, -4px); }
+  62%      { transform: rotate(-5deg) translate(-3px, -1px); }
+}
+@keyframes rangerBowTilt {
+  0%, 100% { transform: rotate(0deg); }
+  40%      { transform: rotate(2.6deg); }
+}
+
+/* --- WIZARD: Adjust astrolabe staff & briefly raise left hand with arcane spark --- */
+.hero-wizard.do-gear-check .rig-arm-r {
+  animation: wizardStaffAdjust 2.6s cubic-bezier(0.4, 0, 0.25, 1) forwards;
+}
+.hero-wizard.do-gear-check .rig-weapon-fg {
+  animation: wizardStaffTilt 2.6s cubic-bezier(0.4, 0, 0.25, 1) forwards;
+}
+.hero-wizard.do-gear-check .rig-arm-l {
+  animation: wizardSparkLift 2.6s cubic-bezier(0.4, 0, 0.25, 1) forwards;
+}
+.hero-wizard.do-gear-check .rig-glint {
+  animation: wizardSparkBloom 2.6s ease-in-out forwards;
+}
+@keyframes wizardStaffAdjust {
+  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
+  42%, 68% { transform: rotate(-7deg) translate(-4px, -5px); }
+}
+@keyframes wizardStaffTilt {
+  0%, 100% { transform: rotate(0deg); }
+  42%, 68% { transform: rotate(-3.4deg); }
+}
+@keyframes wizardSparkLift {
+  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
+  38%, 68% { transform: rotate(22deg) translate(8px, -14px); }
+}
+@keyframes wizardSparkBloom {
+  0%, 26%  { opacity: 0; }
+  48%, 64% { opacity: 0.95; }
+  88%, 100% { opacity: 0; }
+}
+
+/* --- ROGUE: Gesture 1 (Straighten Venetian mask) / Gesture 2 (Inspect stiletto blade) --- */
+.hero-rogue.do-gear-check .rig-arm-l {
+  animation: rogueMaskAdjust 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-rogue.do-gear-check .rig-head {
+  animation: rogueMaskTilt 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+@keyframes rogueMaskAdjust {
+  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
+  34%      { transform: rotate(38deg) translate(16px, -30px); }
+  58%      { transform: rotate(34deg) translate(14px, -26px); }
+}
+@keyframes rogueMaskTilt {
+  0%, 100% { transform: rotate(0deg); }
+  36%, 62% { transform: rotate(3.4deg); }
+}
+
+.hero-rogue.do-gear-alt .rig-arm-r {
+  animation: rogueDaggerCheck 2.2s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-rogue.do-gear-alt .rig-head {
+  animation: rogueDaggerGlance 2.2s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+.hero-rogue.do-gear-alt .rig-glint {
+  animation: softGearGlint 2.2s ease-in-out forwards;
+}
+@keyframes rogueDaggerCheck {
+  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
+  34%, 64% { transform: rotate(-20deg) translate(-6px, -12px); }
+}
+@keyframes rogueDaggerGlance {
+  0%, 100% { transform: rotate(0deg); }
+  34%, 66% { transform: rotate(4deg); }
+}
+
+@keyframes softGearGlint {
+  0%, 26% { opacity: 0; }
+  50%     { opacity: 0.9; }
+  80%, 100% { opacity: 0; }
 }
 
 /* ===== TOP HUD BAR ===== */
@@ -145,7 +343,8 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  transform: scale(1.24) translateY(4px);
+  object-position: center top;
+  transform: scale(1.65) translateY(14%);
 }
 
 .profile-meta {
@@ -294,8 +493,8 @@
 .lobby-mini-chat {
   width: clamp(168px, 20vw, 232px);
   height: clamp(120px, 31vh, 198px);
-  background: rgba(14, 20, 30, 0.72);
-  border: 1.5px solid rgba(74, 90, 112, 0.78);
+  background: rgba(14, 12, 18, 0.78);
+  border: 1.5px solid rgba(112, 98, 111, 0.65);
   border-radius: var(--radius-md);
   backdrop-filter: blur(4px);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
@@ -461,7 +660,7 @@
 .match-dungeon-preview {
   position: relative;
   width: 100%;
-  background: #101620;
+  background: #0d0b10;
   border: 2px solid #334155;
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -507,7 +706,7 @@
 .match-dungeon-info {
   text-align: center;
   padding: 8px 6px 9px;
-  background: #161e2a;
+  background: #141219;
   border-top: 1.5px solid #2b3749;
 }
 
@@ -599,7 +798,7 @@
   position: relative;
   z-index: 25;
   height: clamp(54px, 10.5vh, 72px);
-  background: rgba(18, 24, 34, 0.96);
+  background: rgba(15, 13, 19, 0.96);
   border-top: 2px solid var(--border-main);
   display: grid;
   grid-template-columns: 1fr 60px;

@@ -14,6 +14,11 @@ window.Abyss.Lobby.App = (function () {
   let ambientRaf = null;
   let snowFlakes = [];
   let embers = [];
+  let mountedLobbyClass = null;
+  let idleBlinkTimer = null;
+  let idleHeadTimer = null;
+  let idleGearTimer = null;
+  let gearAltToggle = false;
 
   const TAB_TITLES = {
     lobby: '로비',
@@ -36,6 +41,34 @@ window.Abyss.Lobby.App = (function () {
   function cloneData(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
+
+  function decodeSvgDataUri(uri) {
+    if (!uri || uri.indexOf('base64,') === -1) return '';
+    try {
+      const b64 = uri.split('base64,')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function mountRigSvg(containerId, classId) {
+    const { ASSETS } = getDeps();
+    const wrap = document.getElementById(containerId);
+    if (!wrap) return false;
+    const raw = decodeSvgDataUri(ASSETS.classes[classId]);
+    wrap.innerHTML = raw || '';
+    return !!raw;
+  }
+
+  function clearRigContainer(containerId) {
+    const wrap = document.getElementById(containerId);
+    if (wrap) wrap.innerHTML = '';
+  }
+
 
   // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
   function requestFullscreenAndLandscape() {
@@ -127,7 +160,7 @@ window.Abyss.Lobby.App = (function () {
     bindLobbyEvents();
     bindBackButtonHandler();
     initAmbientParticles();
-    addChatLine('시스템', '겨울 선술집에 오신 것을 환영합니다.', true);
+    addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }
 
   // ===== SCREEN TRANSITIONS =====
@@ -140,9 +173,31 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.toggle('screen-is-login', id === 'screen-login');
 
     if (id === 'screen-lobby' && document.body.classList.contains('in-lobby')) {
+      clearRigContainer('create-char-rig');
+      const lobbyWrap = document.getElementById('lobby-char-rig');
+      const activeCid = (state && state.classId) || 'fighter';
+      if (lobbyWrap && (mountedLobbyClass !== activeCid || !lobbyWrap.querySelector('svg.hero-rig'))) {
+        if (mountRigSvg('lobby-char-rig', activeCid)) {
+          mountedLobbyClass = activeCid;
+        }
+      }
       startAmbientLoop();
-    } else {
+      startCharIdleDirector('lobby-char-rig', true);
+    } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
+      clearRigContainer('lobby-char-rig');
+      mountedLobbyClass = null;
+      const createWrap = document.getElementById('create-char-rig');
+      if (createWrap && !createWrap.querySelector('svg.hero-rig')) {
+        mountRigSvg('create-char-rig', (state && state.selectedCreateClass) || 'fighter');
+      }
       stopAmbientLoop();
+      startCharIdleDirector('create-char-rig', true);
+    } else {
+      clearRigContainer('create-char-rig');
+      clearRigContainer('lobby-char-rig');
+      mountedLobbyClass = null;
+      stopAmbientLoop();
+      stopCharIdleDirector();
     }
   }
 
@@ -198,76 +253,94 @@ window.Abyss.Lobby.App = (function () {
 
       ctx.clearRect(0, 0, cw, ch);
 
-      // Compute object-fit: cover mapping of the 1600x900 tavern SVG onto viewport
-      const imgW = 1600, imgH = 900;
+      // Compute exact object-fit: cover (50% 50%) mapping of the 1280x720 painted tavern onto viewport
+      const imgW = 1280, imgH = 720;
       const scale = Math.max(cw / imgW, ch / imgH);
       const drawW = imgW * scale;
       const drawH = imgH * scale;
       const offX = (cw - drawW) * 0.5;
-      const offY = (ch - drawH) * 0.48;
+      const offY = (ch - drawH) * 0.5;
 
-      const sx = (vx) => offX + vx * scale;
-      const sy = (vy) => offY + vy * scale;
+      const sx = (nx) => offX + nx * drawW;
+      const sy = (ny) => offY + ny * drawH;
 
-      // 1. Falling winter snow clipped strictly inside left arched window (x:88..216, y:224..434)
+      // Keep hero seated squarely on the carved wooden chair behind the oak table edge across ALL aspect ratios
+      const heroAnchor = document.querySelector('.lobby-character-anchor');
+      if (heroAnchor) {
+        heroAnchor.style.left = `${sx(0.408)}px`;
+        heroAnchor.style.top = `${sy(0.728)}px`;
+        const charFrame = heroAnchor.querySelector('.lobby-char-frame');
+        if (charFrame) {
+          const fh = Math.round(drawH * 0.415);
+          charFrame.style.height = `${fh}px`;
+          charFrame.style.width = `${Math.round(fh * 1.28)}px`;
+        }
+      }
+      const candleEl = document.querySelector('.candle-flicker');
+      if (candleEl) {
+        candleEl.style.left = `${sx(0.582)}px`;
+        candleEl.style.top = `${sy(0.544)}px`;
+      }
+
+      // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(sx(88), sy(434));
-      ctx.lineTo(sx(88), sy(304));
-      ctx.ellipse(sx(152), sy(304), 64 * scale, 80 * scale, 0, Math.PI, 0, false);
-      ctx.lineTo(sx(216), sy(434));
+      ctx.moveTo(sx(0.194), sy(0.578));
+      ctx.lineTo(sx(0.194), sy(0.320));
+      ctx.ellipse(sx(0.242), sy(0.320), 0.048 * drawW, 0.105 * drawH, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(0.290), sy(0.578));
       ctx.closePath();
       ctx.clip();
 
-      const winL = sx(88), winT = sy(224), winW = 128 * scale, winH = 210 * scale;
+      const winL = sx(0.194), winT = sy(0.215), winW = 0.096 * drawW, winH = 0.365 * drawH;
       for (const fl of snowFlakes) {
         fl.y += fl.vy * dt;
-        fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.015) * dt;
+        fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.012) * dt;
         if (fl.y > 1.05) { fl.y = -0.05; fl.x = Math.random(); }
         if (fl.x < -0.05) fl.x = 1.05;
         if (fl.x > 1.05) fl.x = -0.05;
 
-        ctx.fillStyle = `rgba(226, 240, 255, ${fl.a})`;
+        ctx.fillStyle = `rgba(222, 236, 255, ${fl.a * 0.85})`;
         ctx.beginPath();
         ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.9), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
-      // 2. Gentle twinkling on the understated warm fairy lights
-      const bulbs = [
-        [408, 229], [478, 240], [550, 244], [622, 240], [692, 229],
-        [1112, 427], [1174, 430], [1244, 431], [1314, 432], [1384, 427], [1446, 426]
+      // 2. Warm chiaroscuro candle glow on wrought-iron chandelier tapers, tabletop candlestick & hearth
+      const flames = [
+        [0.426, 0.157, 26], [0.471, 0.136, 30], [0.536, 0.128, 30], [0.573, 0.157, 26],
+        [0.582, 0.544, 48], [0.765, 0.655, 115]
       ];
-      const tSec = now * 0.0018;
-      for (let i = 0; i < bulbs.length; i++) {
-        const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + i * 1.3));
-        const bx = sx(bulbs[i][0]);
-        const by = sy(bulbs[i][1]);
-        const rad = (9 + pulse * 8) * scale;
+      const tSec = now * 0.0024;
+      for (let i = 0; i < flames.length; i++) {
+        const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.9 + i * 1.9));
+        const bx = sx(flames[i][0]);
+        const by = sy(flames[i][1]);
+        const rad = (flames[i][2] * (0.85 + 0.22 * pulse)) * scale;
         const g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
-        g.addColorStop(0, `rgba(255, 248, 210, ${0.55 * pulse})`);
-        g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        g.addColorStop(0, `rgba(255, 224, 148, ${i === 5 ? 0.24 * pulse : 0.42 * pulse})`);
+        g.addColorStop(1, 'rgba(217, 119, 6, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 3. Soft warm fireplace embers drifting slowly upward
+      // 3. Slow drifting warm hearth embers rising inside the right stone fireplace
       for (const em of embers) {
-        em.life += dt * 0.32;
+        em.life += dt * 0.30;
         em.y -= em.vy * dt;
-        em.x += Math.sin(tSec * 2 + em.sway) * 0.006 * dt;
-        if (em.life >= 1 || em.y < 0.42) {
+        em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
+        if (em.life >= 1 || em.y < 0.47) {
           em.life = 0;
-          em.x = 0.74 + Math.random() * 0.09;
-          em.y = 0.68 + Math.random() * 0.04;
+          em.x = 0.72 + Math.random() * 0.095;
+          em.y = 0.69 + Math.random() * 0.05;
         }
-        const alpha = Math.sin(em.life * Math.PI) * 0.72;
-        ctx.fillStyle = `rgba(255, 186, 72, ${alpha})`;
+        const alpha = Math.sin(em.life * Math.PI) * 0.82;
+        ctx.fillStyle = `rgba(255, 178, 72, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(sx(em.x * imgW), sy(em.y * imgH), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
+        ctx.arc(sx(em.x), sy(em.y), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -281,6 +354,87 @@ window.Abyss.Lobby.App = (function () {
       ambientRaf = null;
     }
   }
+
+  // ===== NATURAL SEATED IDLE MOTION DIRECTOR (Blink, Subtle Glance, Periodic Equipment Maintenance) =====
+  function stopCharIdleDirector() {
+    if (idleBlinkTimer) { clearTimeout(idleBlinkTimer); idleBlinkTimer = null; }
+    if (idleHeadTimer) { clearTimeout(idleHeadTimer); idleHeadTimer = null; }
+    if (idleGearTimer) { clearTimeout(idleGearTimer); idleGearTimer = null; }
+  }
+
+  function startCharIdleDirector(containerId, playInitialGesture) {
+    stopCharIdleDirector();
+
+    function getRigSvg() {
+      const wrap = document.getElementById(containerId);
+      return wrap ? wrap.querySelector('svg.hero-rig') : null;
+    }
+
+    // 1. Natural human blink rhythm (every 2.8s ~ 5.6s, occasional double blink)
+    function scheduleBlink() {
+      const delay = 2800 + Math.random() * 2800;
+      idleBlinkTimer = setTimeout(() => {
+        const svg = getRigSvg();
+        if (!svg) return;
+        svg.classList.add('is-blinking');
+        setTimeout(() => {
+          svg.classList.remove('is-blinking');
+          if (Math.random() < 0.24) {
+            setTimeout(() => {
+              svg.classList.add('is-blinking');
+              setTimeout(() => svg.classList.remove('is-blinking'), 130);
+            }, 170);
+          }
+          scheduleBlink();
+        }, 140);
+      }, delay);
+    }
+
+    // 2. Subtle natural head tilt / glance (never robotic bobbing!)
+    function scheduleHeadGlance() {
+      const delay = 3600 + Math.random() * 3400;
+      idleHeadTimer = setTimeout(() => {
+        const svg = getRigSvg();
+        if (!svg) return;
+        if (!svg.classList.contains('do-gear-check') && !svg.classList.contains('do-gear-alt')) {
+          const dir = Math.random() < 0.5 ? 'head-tilt-l' : 'head-tilt-r';
+          svg.classList.remove('head-tilt-l', 'head-tilt-r');
+          svg.classList.add(dir);
+          setTimeout(() => {
+            svg.classList.remove('head-tilt-l', 'head-tilt-r');
+          }, 1600 + Math.random() * 1400);
+        }
+        scheduleHeadGlance();
+      }, delay);
+    }
+
+    // 3. Deliberate periodic equipment-maintenance gesture (stroke sword / adjust hat / bow / astrolabe / mask / stiletto)
+    function triggerGearGesture() {
+      const svg = getRigSvg();
+      if (!svg) return;
+      svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
+      void svg.getBoundingClientRect();
+
+      const hasAlt = svg.classList.contains('hero-ranger') || svg.classList.contains('hero-rogue');
+      const clsName = (hasAlt && gearAltToggle) ? 'do-gear-alt' : 'do-gear-check';
+      gearAltToggle = !gearAltToggle;
+      svg.classList.add(clsName);
+
+      setTimeout(() => {
+        svg.classList.remove(clsName);
+        scheduleNextGear(5800 + Math.random() * 3600);
+      }, 2700);
+    }
+
+    function scheduleNextGear(ms) {
+      idleGearTimer = setTimeout(triggerGearGesture, ms);
+    }
+
+    scheduleBlink();
+    scheduleHeadGlance();
+    scheduleNextGear(playInitialGesture ? 1400 : (4500 + Math.random() * 2500));
+  }
+
 
   // ===== MOBILE BACK BUTTON (popstate) + EXIT CONFIRM MODAL =====
   function pushBackGuard() {
@@ -557,7 +711,9 @@ window.Abyss.Lobby.App = (function () {
     });
 
     const active = DATA.CLASSES.find(c => c.id === state.selectedCreateClass) || DATA.CLASSES[0];
-    document.getElementById('create-char-img').src = ASSETS.classes[active.id];
+    if (mountRigSvg('create-char-rig', active.id)) {
+      startCharIdleDirector('create-char-rig', true);
+    }
     document.getElementById('create-role-chip').textContent = active.role;
     document.getElementById('create-class-name').textContent = active.name;
     document.getElementById('create-class-desc').textContent = active.desc;
@@ -598,7 +754,16 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('hud-profile-img').src = ASSETS.classes[cls.id];
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
     document.getElementById('hud-nick').textContent = state.nickname || '모험가';
-    document.getElementById('lobby-char-sprite').src = ASSETS.classes[cls.id];
+    const lobbyRigWrap = document.getElementById('lobby-char-rig');
+    if (lobbyRigWrap && (mountedLobbyClass !== cls.id || !lobbyRigWrap.querySelector('svg.hero-rig'))) {
+      clearRigContainer('create-char-rig');
+      if (mountRigSvg('lobby-char-rig', cls.id)) {
+        mountedLobbyClass = cls.id;
+      }
+      if (currentScreenId === 'screen-lobby') {
+        startCharIdleDirector('lobby-char-rig', true);
+      }
+    }
     document.getElementById('stage-cls-name').textContent = cls.name;
     document.getElementById('stage-nick').textContent = state.nickname || '모험가';
     document.getElementById('stage-cls-dot').style.background = cls.accent;
@@ -706,6 +871,10 @@ window.Abyss.Lobby.App = (function () {
   function launchPolchoDungeon(dungeon) {
     cancelSearch(true);
     stopAmbientLoop();
+    stopCharIdleDirector();
+    clearRigContainer('create-char-rig');
+    clearRigContainer('lobby-char-rig');
+    mountedLobbyClass = null;
     getDeps().Panels.closeModal();
 
     syncClassToPolcho(state.classId || 'fighter');

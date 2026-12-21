@@ -2,7 +2,6 @@ window.Abyss.Config = {
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
-  // 가로모드 고정 뷰포트 상태 (세로 화면에서는 자동 90도 회전하여 가로 전체화면 제공)
   VIEWPORT: {
     UI_WIDTH: 740,
     UI_HEIGHT: 416,
@@ -17,8 +16,12 @@ window.Abyss.Config = {
     CX: 0,
     CY: 0,
     RADIUS: 520,
-    PORTAL_DIST: 458,
-    PORTAL_RADIUS: 48
+    HALF_W: 510,
+    HALF_H: 350,
+    PORTAL_DIST: 466,
+    PORTAL_X: 466,
+    PORTAL_Y: 304,
+    PORTAL_RADIUS: 38
   },
 
   DUNGEON: {
@@ -33,17 +36,17 @@ window.Abyss.Config = {
     BASE_CHANNEL_TIME: 2.4, // portalSpeed = 1.0 기준 채널링 시간(초)
     MIN_CHANNEL_TIME: 0.45,
     MAX_CHANNEL_TIME: 6.0,
-    REENTRY_LOCK: 0.85,
-    CANCEL_ON_MOVE: false,  // 포탈 구역 안에서의 이동은 채널링을 끊지 않음
-    CANCEL_ON_HIT: false,   // 포탈 구역 안에서의 피격은 채널링을 끊지 않음
-    CANCEL_ON_LEAVE: true   // 포탈 구역 밖으로 나가면 채널링 즉시 취소!
+    REENTRY_LOCK: 1.0,
+    CANCEL_ON_MOVE: false,  // 이동해도 포탈 채널링 끊기지 않음
+    CANCEL_ON_HIT: false,   // 피격되어도 포탈 채널링 끊기지 않음
+    CANCEL_ON_LEAVE: false  // 포탈 발동 후 회피 기동해도 끊기지 않음
   },
 
   DASH: {
     cooldown: 2.0,
     duration: 0.21,
     invulnDuration: 0.44,
-    speedMult: 3.35
+    speedMult: 3.6
   },
 
   POTION_CHARGES: 3,

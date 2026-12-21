@@ -65,6 +65,50 @@ window.Abyss.Lobby.Panels = (function () {
 
     layer.classList.remove('hidden');
 
+    if (tabId === 'raid') {
+      layer.innerHTML = `
+        <div class="subtab-head">
+          <h3>레이드 <span class="sub-note">보스 토벌 콘텐츠 · 준비 중</span></h3>
+          <span class="sub-note">업데이트 예정</span>
+        </div>
+        <div class="subtab-body">
+          <div class="raid-grid">
+            <div class="raid-card featured">
+              <div class="raid-banner">
+                <img src="${ASSETS.dungeons.crypt}" alt="지하 묘지의 리치">
+                <span class="raid-status-pill">COMING SOON</span>
+              </div>
+              <div class="raid-card-body">
+                <h4>지하 묘지의 대리치</h4>
+                <p>심층 납골당의 영혼 화로를 지키는 불사의 대마도사. 광역 저주와 영혼 탄막을 뚫고 토벌해야 합니다.</p>
+                <div class="raid-reward-line">예정 보상 · 영웅~전설 무기 · 골드 +1,200G</div>
+                <button type="button" class="btn-arcade raid-soon-btn" style="width:100%;padding:7px;font-size:12px;">준비 중</button>
+              </div>
+            </div>
+            <div class="raid-card">
+              <div class="raid-banner">
+                <img src="${ASSETS.dungeons.ruins}" alt="미궁의 미노타우로스">
+                <span class="raid-status-pill">COMING SOON</span>
+              </div>
+              <div class="raid-card-body">
+                <h4>붉은 일식의 미노타우로스</h4>
+                <p>고대 폐허 중앙에서 깨어난 거대 괴수. 광폭화 돌진과 부채꼴 강타를 피해 약점을 공략하세요.</p>
+                <div class="raid-reward-line">예정 보상 · 전설~신화 유물 · 골드 +2,000G</div>
+                <button type="button" class="btn-arcade raid-soon-btn" style="width:100%;padding:7px;font-size:12px;">준비 중</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      layer.querySelectorAll('.raid-soon-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          if (actions.notify) actions.notify('레이드 콘텐츠는 추후 업데이트 예정입니다.');
+        });
+      });
+      return;
+    }
+
     if (tabId === 'class') {
       const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
       layer.innerHTML = `
@@ -277,7 +321,7 @@ window.Abyss.Lobby.Panels = (function () {
       backdrop.innerHTML = `
         <div class="modal-box">
           <div class="modal-header">
-            <h3>던전 입장 · 탐색할 던전 선택</h3>
+            <h3>던전 선택 · 탐색할 던전 고르기</h3>
             <button type="button" class="modal-close" id="modal-close-btn">×</button>
           </div>
           <div class="modal-content">
@@ -386,7 +430,7 @@ window.Abyss.Lobby.Panels = (function () {
     backdrop.querySelector('#btn-toggle-fs').addEventListener('click', () => {
       sfx.click();
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
+        if (actions.enterFullscreen) actions.enterFullscreen();
       } else {
         document.exitFullscreen?.().catch(() => {});
       }
@@ -416,10 +460,10 @@ window.Abyss.Lobby.Panels = (function () {
           <div class="settings-list">
             <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
               <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
-                <strong style="color:#f5b82e;">선술집 개장 테스트 선물</strong>
+                <strong style="color:#f5b82e;">겨울 선술집 개장 선물</strong>
                 <span style="font-size:11px;color:#94a3b8;">운영자</span>
               </div>
-              <p style="font-size:12px;color:#cbd5e1;font-weight:500;">다크 앤 던전 × 심연의 던전 통합 빌드에 오신 것을 환영합니다.</p>
+              <p style="font-size:12px;color:#cbd5e1;font-weight:500;">다크 앤 던전 로비에 오신 것을 환영합니다. 따듯한 선술집에서 던전을 준비하세요.</p>
               <button type="button" id="btn-claim-mail" class="btn-arcade ${state.mailClaimed ? '' : 'btn-gold'}" style="width:100%;padding:6px;font-size:12px;" ${state.mailClaimed ? 'disabled' : ''}>
                 ${state.mailClaimed ? '수령 완료 (+500 골드)' : '보상 수령 (+500 골드)'}
               </button>
@@ -441,8 +485,14 @@ window.Abyss.Lobby.Panels = (function () {
 
   function closeModal() {
     const backdrop = document.getElementById('modal-backdrop');
+    if (!backdrop) return;
     backdrop.classList.add('hidden');
     backdrop.innerHTML = '';
+  }
+
+  function isModalOpen() {
+    const backdrop = document.getElementById('modal-backdrop');
+    return !!(backdrop && !backdrop.classList.contains('hidden'));
   }
 
   return {
@@ -451,6 +501,7 @@ window.Abyss.Lobby.Panels = (function () {
     openSettingsModal,
     openMailModal,
     closeModal,
+    isModalOpen,
     escapeHtml
   };
 })();

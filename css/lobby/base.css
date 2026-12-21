@@ -72,19 +72,25 @@
   -webkit-user-drag: none;
 }
 
+/* CRITICAL FIX: completely remove inactive screens from hit-testing so ghost UI buttons never capture taps */
 #dnd-lobby-app .screen {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.24s ease;
+  display: none !important;
+  pointer-events: none !important;
 }
 
 #dnd-lobby-app .screen.active {
-  opacity: 1;
-  pointer-events: auto;
+  display: flex !important;
+  pointer-events: auto !important;
+  animation: screenFadeIn 0.2s ease;
+}
+
+@keyframes screenFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* Reusable Flat Arcade Buttons */
@@ -187,7 +193,7 @@
   to { opacity: 0; transform: translateY(-8px); }
 }
 
-/* Portrait orientation guide (ONLY while in lobby on narrow portrait mobile) */
+/* Portrait orientation guide: NEVER shown on Login screen (so mobile users can type comfortably in portrait!) */
 #dnd-lobby-app #portrait-guard {
   position: fixed;
   inset: 0;
@@ -231,7 +237,7 @@
 }
 
 @media (orientation: portrait) and (max-width: 760px) {
-  body.in-lobby:not(.ignore-portrait) #dnd-lobby-app #portrait-guard {
+  body.in-lobby:not(.ignore-portrait):not(.screen-is-login) #dnd-lobby-app #portrait-guard {
     display: flex;
   }
 }

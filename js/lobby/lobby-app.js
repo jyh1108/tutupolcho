@@ -198,28 +198,46 @@ window.Abyss.Lobby.App = (function () {
 
       ctx.clearRect(0, 0, cw, ch);
 
-      // Compute object-fit: cover mapping of the 1600x900 tavern SVG onto viewport
-      const imgW = 1600, imgH = 900;
+      // Compute exact object-fit: cover (50% 50%) mapping of the 1280x720 painted tavern onto viewport
+      const imgW = 1280, imgH = 720;
       const scale = Math.max(cw / imgW, ch / imgH);
       const drawW = imgW * scale;
       const drawH = imgH * scale;
       const offX = (cw - drawW) * 0.5;
-      const offY = (ch - drawH) * 0.48;
+      const offY = (ch - drawH) * 0.5;
 
-      const sx = (vx) => offX + vx * scale;
-      const sy = (vy) => offY + vy * scale;
+      const sx = (nx) => offX + nx * drawW;
+      const sy = (ny) => offY + ny * drawH;
 
-      // 1. Falling winter snow clipped strictly inside tall Renaissance leaded window (x:112..268, y:164..456)
+      // Keep hero seated squarely on the carved wooden chair behind the oak table edge across ALL aspect ratios
+      const heroAnchor = document.querySelector('.lobby-character-anchor');
+      if (heroAnchor) {
+        heroAnchor.style.left = `${sx(0.408)}px`;
+        heroAnchor.style.top = `${sy(0.728)}px`;
+        const charFrame = heroAnchor.querySelector('.lobby-char-frame');
+        if (charFrame) {
+          const fh = Math.round(drawH * 0.415);
+          charFrame.style.height = `${fh}px`;
+          charFrame.style.width = `${Math.round(fh * 1.05)}px`;
+        }
+      }
+      const candleEl = document.querySelector('.candle-flicker');
+      if (candleEl) {
+        candleEl.style.left = `${sx(0.582)}px`;
+        candleEl.style.top = `${sy(0.544)}px`;
+      }
+
+      // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(sx(112), sy(456));
-      ctx.lineTo(sx(112), sy(256));
-      ctx.ellipse(sx(190), sy(256), 78 * scale, 92 * scale, 0, Math.PI, 0, false);
-      ctx.lineTo(sx(268), sy(456));
+      ctx.moveTo(sx(0.194), sy(0.578));
+      ctx.lineTo(sx(0.194), sy(0.320));
+      ctx.ellipse(sx(0.242), sy(0.320), 0.048 * drawW, 0.105 * drawH, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(0.290), sy(0.578));
       ctx.closePath();
       ctx.clip();
 
-      const winL = sx(112), winT = sy(164), winW = 156 * scale, winH = 292 * scale;
+      const winL = sx(0.194), winT = sy(0.215), winW = 0.096 * drawW, winH = 0.365 * drawH;
       for (const fl of snowFlakes) {
         fl.y += fl.vy * dt;
         fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.012) * dt;
@@ -227,26 +245,26 @@ window.Abyss.Lobby.App = (function () {
         if (fl.x < -0.05) fl.x = 1.05;
         if (fl.x > 1.05) fl.x = -0.05;
 
-        ctx.fillStyle = `rgba(218, 232, 250, ${fl.a * 0.85})`;
+        ctx.fillStyle = `rgba(222, 236, 255, ${fl.a * 0.85})`;
         ctx.beginPath();
-        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.85), 0, Math.PI * 2);
+        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.9), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
-      // 2. Warm breathing chiaroscuro flicker on wrought-iron chandelier tapers, wall sconce & mantel candles
+      // 2. Warm chiaroscuro candle glow on wrought-iron chandelier tapers, tabletop candlestick & hearth
       const flames = [
-        [523, 182, 22], [577, 190, 22], [630, 194, 28], [683, 190, 22], [737, 182, 22],
-        [366, 355, 28], [1123, 306, 20], [1143, 326, 16], [1399, 318, 20], [868, 572, 34]
+        [0.426, 0.157, 26], [0.471, 0.136, 30], [0.536, 0.128, 30], [0.573, 0.157, 26],
+        [0.582, 0.544, 48], [0.765, 0.655, 115]
       ];
-      const tSec = now * 0.0022;
+      const tSec = now * 0.0024;
       for (let i = 0; i < flames.length; i++) {
-        const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.8 + i * 1.7));
+        const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.9 + i * 1.9));
         const bx = sx(flames[i][0]);
         const by = sy(flames[i][1]);
-        const rad = (flames[i][2] * (0.82 + 0.25 * pulse)) * scale;
+        const rad = (flames[i][2] * (0.85 + 0.22 * pulse)) * scale;
         const g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
-        g.addColorStop(0, `rgba(255, 236, 179, ${0.42 * pulse})`);
+        g.addColorStop(0, `rgba(255, 224, 148, ${i === 5 ? 0.24 * pulse : 0.42 * pulse})`);
         g.addColorStop(1, 'rgba(217, 119, 6, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -254,20 +272,20 @@ window.Abyss.Lobby.App = (function () {
         ctx.fill();
       }
 
-      // 3. Slow drifting warm hearth embers from the right Renaissance fireplace
+      // 3. Slow drifting warm hearth embers rising inside the right stone fireplace
       for (const em of embers) {
-        em.life += dt * 0.28;
+        em.life += dt * 0.30;
         em.y -= em.vy * dt;
-        em.x += Math.sin(tSec * 2 + em.sway) * 0.005 * dt;
-        if (em.life >= 1 || em.y < 0.40) {
+        em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
+        if (em.life >= 1 || em.y < 0.47) {
           em.life = 0;
-          em.x = 0.745 + Math.random() * 0.09;
-          em.y = 0.67 + Math.random() * 0.04;
+          em.x = 0.72 + Math.random() * 0.095;
+          em.y = 0.69 + Math.random() * 0.05;
         }
-        const alpha = Math.sin(em.life * Math.PI) * 0.78;
-        ctx.fillStyle = `rgba(255, 172, 68, ${alpha})`;
+        const alpha = Math.sin(em.life * Math.PI) * 0.82;
+        ctx.fillStyle = `rgba(255, 178, 72, ${alpha})`;
         ctx.beginPath();
-        ctx.arc(sx(em.x * imgW), sy(em.y * imgH), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
+        ctx.arc(sx(em.x), sy(em.y), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
         ctx.fill();
       }
     }

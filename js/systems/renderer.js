@@ -8,10 +8,28 @@ window.Abyss.Systems.Renderer = (function () {
   let ctx = null;
   const camera = { x: 0, y: 0 };
   const chamberCache = new Map();
+  const lobbyHeroCache = {};
+
+  function getLobbyHeroSprite(lobbyClassId) {
+    const key = lobbyClassId || "fighter";
+    const uri = window.Abyss.Lobby && window.Abyss.Lobby.Assets && window.Abyss.Lobby.Assets.classes
+      ? window.Abyss.Lobby.Assets.classes[key]
+      : null;
+    if (!uri) return null;
+    let entry = lobbyHeroCache[key];
+    if (!entry || entry.src !== uri) {
+      const img = new Image();
+      img.src = uri;
+      entry = { img, src: uri };
+      lobbyHeroCache[key] = entry;
+    }
+    return (entry.img.complete && entry.img.naturalWidth > 0) ? entry.img : null;
+  }
 
   function init() {
     canvas = document.getElementById("game-canvas");
     ctx = canvas.getContext("2d");
+    ["fighter", "ranger", "wizard", "rogue"].forEach(getLobbyHeroSprite);
   }
 
   function snapCamera(wx, wy) {
@@ -805,7 +823,7 @@ window.Abyss.Systems.Renderer = (function () {
     const rem = Math.max(0, ch.duration - ch.elapsed);
 
     ctx.save();
-    ctx.translate(p.x, p.y - 56);
+    ctx.translate(p.x, p.y - 78);
     const bw = 96, bh = 10;
     ctx.fillStyle = "rgba(10, 8, 22, 0.9)";
     ctx.strokeStyle = "#f4c96b";
@@ -944,13 +962,34 @@ window.Abyss.Systems.Renderer = (function () {
 
     if (p.invulnTimer > 0 && Math.floor(time * 20) % 2 === 0) ctx.globalAlpha = 0.5;
 
-    const bob = Math.sin(time * 7) * 2;
-    const img = Systems.Assets.get(cls.spriteKey);
-    if (img) {
+    // Grounded stride tilt & footstep lift ONLY while walking (planted when idle!)
+    const walkPhase = time * 8.5;
+    const strideY = p.isMoving ? Math.abs(Math.sin(walkPhase)) * -3.5 : 0;
+    const strideTilt = p.isMoving ? Math.sin(walkPhase) * 0.055 : 0;
+
+    // Render the exact selected lobby character in the dungeon so character is always visible & consistent
+    const lobbyKey = p.lobbyClassId
+      || (p.classId === "swordsman" ? "fighter" : (p.classId === "mage" ? "wizard" : "ranger"));
+    const lobbyImg = getLobbyHeroSprite(lobbyKey);
+    const fallbackImg = Systems.Assets.get(cls.spriteKey);
+
+    if (lobbyImg) {
       ctx.save();
+      ctx.translate(0, strideY);
+      ctx.rotate(strideTilt);
+      if (p.facingFlip) ctx.scale(-1, 1);
+      ctx.shadowColor = p.isDummy ? "rgba(255, 174, 66, 0.42)" : "rgba(232, 184, 96, 0.36)";
+      ctx.shadowBlur = 10;
+      const drawW = 72;
+      const drawH = 85;
+      ctx.drawImage(lobbyImg, -drawW / 2, -drawH + 22, drawW, drawH);
+      ctx.restore();
+    } else if (fallbackImg) {
+      ctx.save();
+      ctx.translate(0, strideY);
       if (p.facingFlip) ctx.scale(-1, 1);
       const sz = 76;
-      ctx.drawImage(img, -sz / 2, -sz / 2 - 6 + bob, sz, sz);
+      ctx.drawImage(fallbackImg, -sz / 2, -sz / 2 - 6, sz, sz);
       ctx.restore();
     } else {
       ctx.fillStyle = cls.ringColor;
@@ -963,15 +1002,15 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#000";
-      ctx.strokeText(p.name, 0, -44);
+      ctx.strokeText(p.name, 0, -68);
       ctx.fillStyle = "#ffd166";
-      ctx.fillText(p.name, 0, -44);
+      ctx.fillText(p.name, 0, -68);
 
       const bw = 44;
       ctx.fillStyle = "#160d1f";
-      ctx.fillRect(-bw / 2, -39, bw, 5);
+      ctx.fillRect(-bw / 2, -62, bw, 5);
       ctx.fillStyle = "#ffae42";
-      ctx.fillRect(-bw / 2, -39, bw * Math.max(0, p.hp / p.maxHp), 5);
+      ctx.fillRect(-bw / 2, -62, bw * Math.max(0, p.hp / p.maxHp), 5);
     }
 
     ctx.restore();

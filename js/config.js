@@ -37,7 +37,7 @@ window.Abyss.Config = {
     cooldown: 2.0,
     duration: 0.21,
     invulnDuration: 0.44,
-    speedMult: 3.35
+    speedMult: 3.6
   },
 
   POTION_CHARGES: 3,

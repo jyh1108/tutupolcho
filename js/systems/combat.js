@@ -381,6 +381,7 @@ window.Abyss.Systems.Combat = (function () {
   // ==================== 로컬 플레이어 이동 & 100% 수동 공격 ====================
   function updateLocalPlayer(p, dt, mv) {
     if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    p.isMoving = p.dashTimer > 0 || !!(mv && mv.active);
     p.afterimages.forEach((a) => (a.life -= dt));
     p.afterimages = p.afterimages.filter((a) => a.life > 0);
 

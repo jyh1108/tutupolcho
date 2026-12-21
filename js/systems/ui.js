@@ -167,15 +167,22 @@ window.Abyss.Systems.UI = (function () {
       ? window.Abyss.Lobby.App.getProfile()
       : null;
 
-    if (el["hud-hero-portrait"].getAttribute("src") !== cls.spritePath) {
-      el["hud-hero-portrait"].src = cls.spritePath;
+    const lobbyKey = p.lobbyClassId || (lobbyProf && lobbyProf.classId) || "fighter";
+    const lobbyPortraitUri = window.Abyss.Lobby && window.Abyss.Lobby.Assets && window.Abyss.Lobby.Assets.classes
+      ? window.Abyss.Lobby.Assets.classes[lobbyKey]
+      : null;
+    const portraitSrc = lobbyPortraitUri || cls.spritePath;
+    if (el["hud-hero-portrait"].getAttribute("src") !== portraitSrc) {
+      el["hud-hero-portrait"].src = portraitSrc;
     }
+    const lobbyClassNames = { fighter: "전사", ranger: "궁수", wizard: "마법사", rogue: "도적" };
+    const displayClsName = lobbyClassNames[lobbyKey] || cls.shortName;
     el["hud-portrait-ring"].style.borderColor = cls.ringColor;
     el["hud-lv"].textContent = `Lv.${profile.level}`;
     el["hud-hero-name"].textContent = (lobbyProf && lobbyProf.nickname)
-      ? `${lobbyProf.nickname} · ${cls.shortName}`
+      ? `${lobbyProf.nickname} · ${displayClsName}`
       : cls.name;
-    el["hud-class-tag"].textContent = `${cls.shortName} · 포탈${p.portalSpeed.toFixed(1)}x`;
+    el["hud-class-tag"].textContent = `${displayClsName} · 포탈${p.portalSpeed.toFixed(1)}x`;
 
     el["hud-hp-bar"].style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     el["hud-shield-bar"].style.width = `${Math.min(100, (p.shield / p.maxHp) * 100)}%`;

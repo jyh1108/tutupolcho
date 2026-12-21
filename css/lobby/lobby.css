@@ -111,7 +111,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.82)) contrast(1.03);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.88)) sepia(0.14) saturate(0.92) brightness(0.95) contrast(1.06);
 }
 
 .lobby-char-rig svg.hero-rig,

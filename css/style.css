@@ -1541,8 +1541,15 @@ body.in-dungeon .portrait-wrap {
   box-shadow: 0 0 8px rgba(201, 154, 75, 0.35);
 }
 
+body.in-dungeon .portrait-wrap {
+  overflow: hidden;
+}
+
 body.in-dungeon .portrait-wrap img {
   border-radius: 4px;
+  object-fit: cover;
+  object-position: center 14%;
+  transform: scale(1.45) translateY(8%);
 }
 
 body.in-dungeon .hp-bar-outer {

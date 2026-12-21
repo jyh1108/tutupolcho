@@ -138,6 +138,13 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function getManualAimAngle(p) {
+    const stickAim = Systems.Input.getAimStickAngle ? Systems.Input.getAimStickAngle() : null;
+    if (stickAim !== null) {
+      p.facing = stickAim;
+      if (Math.cos(stickAim) < -0.15) p.facingFlip = true;
+      else if (Math.cos(stickAim) > 0.15) p.facingFlip = false;
+      return stickAim;
+    }
     const mouseWorld = Systems.Input.getAimPointerWorld();
     if (mouseWorld) {
       const ang = Utils.angle(p.x, p.y, mouseWorld.x, mouseWorld.y);
@@ -385,6 +392,9 @@ window.Abyss.Systems.Combat = (function () {
     p.afterimages.forEach((a) => (a.life -= dt));
     p.afterimages = p.afterimages.filter((a) => a.life > 0);
 
+    const stickAim = Systems.Input.getAimStickAngle ? Systems.Input.getAimStickAngle() : null;
+    const mouseWorld = Systems.Input.getAimPointerWorld();
+
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
       p.x += p.dashVx * dt;
@@ -393,17 +403,20 @@ window.Abyss.Systems.Combat = (function () {
     } else if (mv.active) {
       p.x += mv.x * p.speed * dt;
       p.y += mv.y * p.speed * dt;
-      // 마우스 조준 중이 아닐 때 이동 방향으로 조준선 회전
-      if (!Systems.Input.getAimPointerWorld()) {
+      // 공격 조이스틱이나 마우스로 조준 중이면 시선을 고정해 뒤로 가면서 공격(카이팅) 가능
+      if (stickAim === null && !mouseWorld) {
         p.facing = Math.atan2(mv.y, mv.x);
         if (Math.abs(mv.x) > 0.1) p.facingFlip = mv.x < 0;
       }
     }
     clampToArena(p);
 
-    // PC 마우스 조준 시 캐릭터 시선 업데이트
-    const mouseWorld = Systems.Input.getAimPointerWorld();
-    if (mouseWorld) {
+    // 트윈스틱 공격 조이스틱(최우선) 또는 PC 마우스 조준 시 캐릭터 시선 업데이트
+    if (stickAim !== null) {
+      p.facing = stickAim;
+      if (Math.cos(stickAim) < -0.15) p.facingFlip = true;
+      else if (Math.cos(stickAim) > 0.15) p.facingFlip = false;
+    } else if (mouseWorld) {
       const aim = Utils.angle(p.x, p.y, mouseWorld.x, mouseWorld.y);
       p.facing = aim;
       if (Math.cos(aim) < -0.15) p.facingFlip = true;

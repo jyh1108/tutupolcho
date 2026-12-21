@@ -95,7 +95,7 @@
 .lobby-char-frame {
   position: relative;
   height: clamp(150px, 39vh, 300px);
-  width: clamp(160px, 38vh, 300px);
+  width: clamp(195px, 50vh, 384px);
   overflow: hidden;
   display: flex;
   align-items: flex-start;

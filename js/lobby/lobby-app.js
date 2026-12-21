@@ -55,6 +55,20 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
+  function mountRigSvg(containerId, classId) {
+    const { ASSETS } = getDeps();
+    const wrap = document.getElementById(containerId);
+    if (!wrap) return false;
+    const raw = decodeSvgDataUri(ASSETS.classes[classId]);
+    wrap.innerHTML = raw || '';
+    return !!raw;
+  }
+
+  function clearRigContainer(containerId) {
+    const wrap = document.getElementById(containerId);
+    if (wrap) wrap.innerHTML = '';
+  }
+
 
   // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
   function requestFullscreenAndLandscape() {
@@ -159,12 +173,29 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.toggle('screen-is-login', id === 'screen-login');
 
     if (id === 'screen-lobby' && document.body.classList.contains('in-lobby')) {
+      clearRigContainer('create-char-rig');
+      const lobbyWrap = document.getElementById('lobby-char-rig');
+      const activeCid = (state && state.classId) || 'fighter';
+      if (lobbyWrap && (mountedLobbyClass !== activeCid || !lobbyWrap.querySelector('svg.hero-rig'))) {
+        if (mountRigSvg('lobby-char-rig', activeCid)) {
+          mountedLobbyClass = activeCid;
+        }
+      }
       startAmbientLoop();
       startCharIdleDirector('lobby-char-rig', true);
     } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
+      clearRigContainer('lobby-char-rig');
+      mountedLobbyClass = null;
+      const createWrap = document.getElementById('create-char-rig');
+      if (createWrap && !createWrap.querySelector('svg.hero-rig')) {
+        mountRigSvg('create-char-rig', (state && state.selectedCreateClass) || 'fighter');
+      }
       stopAmbientLoop();
       startCharIdleDirector('create-char-rig', true);
     } else {
+      clearRigContainer('create-char-rig');
+      clearRigContainer('lobby-char-rig');
+      mountedLobbyClass = null;
       stopAmbientLoop();
       stopCharIdleDirector();
     }
@@ -242,7 +273,7 @@ window.Abyss.Lobby.App = (function () {
         if (charFrame) {
           const fh = Math.round(drawH * 0.415);
           charFrame.style.height = `${fh}px`;
-          charFrame.style.width = `${Math.round(fh * 1.05)}px`;
+          charFrame.style.width = `${Math.round(fh * 1.28)}px`;
         }
       }
       const candleEl = document.querySelector('.candle-flicker');
@@ -680,9 +711,7 @@ window.Abyss.Lobby.App = (function () {
     });
 
     const active = DATA.CLASSES.find(c => c.id === state.selectedCreateClass) || DATA.CLASSES[0];
-    const createRigWrap = document.getElementById('create-char-rig');
-    if (createRigWrap) {
-      createRigWrap.innerHTML = decodeSvgDataUri(ASSETS.classes[active.id]) || '';
+    if (mountRigSvg('create-char-rig', active.id)) {
       startCharIdleDirector('create-char-rig', true);
     }
     document.getElementById('create-role-chip').textContent = active.role;
@@ -726,9 +755,11 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
     document.getElementById('hud-nick').textContent = state.nickname || '모험가';
     const lobbyRigWrap = document.getElementById('lobby-char-rig');
-    if (lobbyRigWrap && mountedLobbyClass !== cls.id) {
-      lobbyRigWrap.innerHTML = decodeSvgDataUri(ASSETS.classes[cls.id]) || '';
-      mountedLobbyClass = cls.id;
+    if (lobbyRigWrap && (mountedLobbyClass !== cls.id || !lobbyRigWrap.querySelector('svg.hero-rig'))) {
+      clearRigContainer('create-char-rig');
+      if (mountRigSvg('lobby-char-rig', cls.id)) {
+        mountedLobbyClass = cls.id;
+      }
       if (currentScreenId === 'screen-lobby') {
         startCharIdleDirector('lobby-char-rig', true);
       }
@@ -841,6 +872,9 @@ window.Abyss.Lobby.App = (function () {
     cancelSearch(true);
     stopAmbientLoop();
     stopCharIdleDirector();
+    clearRigContainer('create-char-rig');
+    clearRigContainer('lobby-char-rig');
+    mountedLobbyClass = null;
     getDeps().Panels.closeModal();
 
     syncClassToPolcho(state.classId || 'fighter');

@@ -928,18 +928,29 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.save();
     ctx.translate(p.x, p.y);
 
-    // 로컬 플레이어 수동 조준 방향 화살표 (수동 공격 방향을 직관적으로 확인)
+    // 로컬 플레이어 수동 조준 방향 화살표 + 공격 조이스틱 드래그 시 조준선 표시
     if (p.isLocal) {
+      const aimingStick = Systems.Input.isAimStickActive && Systems.Input.isAimStickActive();
       ctx.save();
       ctx.rotate(p.facing);
-      ctx.fillStyle = cls.bulletColor;
+      if (aimingStick) {
+        ctx.strokeStyle = "rgba(255, 226, 138, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(44, 0);
+        ctx.lineTo(124, 0);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = aimingStick ? "#ffe694" : cls.bulletColor;
       ctx.shadowColor = cls.bulletColor;
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = aimingStick ? 12 : 8;
       ctx.beginPath();
-      ctx.moveTo(42, 0);
-      ctx.lineTo(31, -7);
-      ctx.lineTo(34, 0);
-      ctx.lineTo(31, 7);
+      ctx.moveTo(44, 0);
+      ctx.lineTo(31, -7.5);
+      ctx.lineTo(34.5, 0);
+      ctx.lineTo(31, 7.5);
       ctx.closePath();
       ctx.fill();
       ctx.restore();

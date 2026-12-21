@@ -127,7 +127,7 @@ window.Abyss.Lobby.App = (function () {
     bindLobbyEvents();
     bindBackButtonHandler();
     initAmbientParticles();
-    addChatLine('시스템', '겨울 선술집에 오신 것을 환영합니다.', true);
+    addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }
 
   // ===== SCREEN TRANSITIONS =====
@@ -209,63 +209,63 @@ window.Abyss.Lobby.App = (function () {
       const sx = (vx) => offX + vx * scale;
       const sy = (vy) => offY + vy * scale;
 
-      // 1. Falling winter snow clipped strictly inside left arched window (x:88..216, y:224..434)
+      // 1. Falling winter snow clipped strictly inside tall Renaissance leaded window (x:112..268, y:164..456)
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(sx(88), sy(434));
-      ctx.lineTo(sx(88), sy(304));
-      ctx.ellipse(sx(152), sy(304), 64 * scale, 80 * scale, 0, Math.PI, 0, false);
-      ctx.lineTo(sx(216), sy(434));
+      ctx.moveTo(sx(112), sy(456));
+      ctx.lineTo(sx(112), sy(256));
+      ctx.ellipse(sx(190), sy(256), 78 * scale, 92 * scale, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(268), sy(456));
       ctx.closePath();
       ctx.clip();
 
-      const winL = sx(88), winT = sy(224), winW = 128 * scale, winH = 210 * scale;
+      const winL = sx(112), winT = sy(164), winW = 156 * scale, winH = 292 * scale;
       for (const fl of snowFlakes) {
         fl.y += fl.vy * dt;
-        fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.015) * dt;
+        fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.012) * dt;
         if (fl.y > 1.05) { fl.y = -0.05; fl.x = Math.random(); }
         if (fl.x < -0.05) fl.x = 1.05;
         if (fl.x > 1.05) fl.x = -0.05;
 
-        ctx.fillStyle = `rgba(226, 240, 255, ${fl.a})`;
+        ctx.fillStyle = `rgba(218, 232, 250, ${fl.a * 0.85})`;
         ctx.beginPath();
-        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.9), 0, Math.PI * 2);
+        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.85), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
 
-      // 2. Gentle twinkling on the understated warm fairy lights
-      const bulbs = [
-        [408, 229], [478, 240], [550, 244], [622, 240], [692, 229],
-        [1112, 427], [1174, 430], [1244, 431], [1314, 432], [1384, 427], [1446, 426]
+      // 2. Warm breathing chiaroscuro flicker on wrought-iron chandelier tapers, wall sconce & mantel candles
+      const flames = [
+        [523, 182, 22], [577, 190, 22], [630, 194, 28], [683, 190, 22], [737, 182, 22],
+        [366, 355, 28], [1123, 306, 20], [1143, 326, 16], [1399, 318, 20], [868, 572, 34]
       ];
-      const tSec = now * 0.0018;
-      for (let i = 0; i < bulbs.length; i++) {
-        const pulse = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + i * 1.3));
-        const bx = sx(bulbs[i][0]);
-        const by = sy(bulbs[i][1]);
-        const rad = (9 + pulse * 8) * scale;
+      const tSec = now * 0.0022;
+      for (let i = 0; i < flames.length; i++) {
+        const pulse = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.8 + i * 1.7));
+        const bx = sx(flames[i][0]);
+        const by = sy(flames[i][1]);
+        const rad = (flames[i][2] * (0.82 + 0.25 * pulse)) * scale;
         const g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
-        g.addColorStop(0, `rgba(255, 248, 210, ${0.55 * pulse})`);
-        g.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        g.addColorStop(0, `rgba(255, 236, 179, ${0.42 * pulse})`);
+        g.addColorStop(1, 'rgba(217, 119, 6, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
         ctx.arc(bx, by, rad, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 3. Soft warm fireplace embers drifting slowly upward
+      // 3. Slow drifting warm hearth embers from the right Renaissance fireplace
       for (const em of embers) {
-        em.life += dt * 0.32;
+        em.life += dt * 0.28;
         em.y -= em.vy * dt;
-        em.x += Math.sin(tSec * 2 + em.sway) * 0.006 * dt;
-        if (em.life >= 1 || em.y < 0.42) {
+        em.x += Math.sin(tSec * 2 + em.sway) * 0.005 * dt;
+        if (em.life >= 1 || em.y < 0.40) {
           em.life = 0;
-          em.x = 0.74 + Math.random() * 0.09;
-          em.y = 0.68 + Math.random() * 0.04;
+          em.x = 0.745 + Math.random() * 0.09;
+          em.y = 0.67 + Math.random() * 0.04;
         }
-        const alpha = Math.sin(em.life * Math.PI) * 0.72;
-        ctx.fillStyle = `rgba(255, 186, 72, ${alpha})`;
+        const alpha = Math.sin(em.life * Math.PI) * 0.78;
+        ctx.fillStyle = `rgba(255, 172, 68, ${alpha})`;
         ctx.beginPath();
         ctx.arc(sx(em.x * imgW), sy(em.y * imgH), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
         ctx.fill();

@@ -91,15 +91,12 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function clampToArena(ent) {
-    const { CX, CY, RADIUS } = Config.ARENA;
-    const dx = ent.x - CX;
-    const dy = ent.y - CY;
-    const d = Math.hypot(dx, dy);
-    const limit = RADIUS - (ent.radius || 16);
-    if (d > limit && d > 0) {
-      ent.x = CX + (dx / d) * limit;
-      ent.y = CY + (dy / d) * limit;
-    }
+    const { CX, CY, HALF_W, HALF_H, RADIUS } = Config.ARENA;
+    const r = ent.radius || 16;
+    const limX = (HALF_W || RADIUS) - r;
+    const limY = (HALF_H || RADIUS) - r;
+    ent.x = Utils.clamp(ent.x, CX - limX, CX + limX);
+    ent.y = Utils.clamp(ent.y, CY - limY, CY + limY);
   }
 
   function addShake(time, mag) {
@@ -633,7 +630,9 @@ window.Abyss.Systems.Combat = (function () {
   }
 
   function updateBullets(room, p, dt) {
-    const { CX, CY, RADIUS } = Config.ARENA;
+    const { CX, CY, HALF_W, HALF_H, RADIUS } = Config.ARENA;
+    const bLimX = (HALF_W || RADIUS) + 42;
+    const bLimY = (HALF_H || RADIUS) + 42;
     const targets = getRoomTargets(room);
 
     world.playerBullets = world.playerBullets.filter((b) => {
@@ -657,7 +656,7 @@ window.Abyss.Systems.Combat = (function () {
 
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (Utils.dist(b.x, b.y, CX, CY) > RADIUS + 40) return false;
+      if (Math.abs(b.x - CX) > bLimX || Math.abs(b.y - CY) > bLimY) return false;
 
       for (const e of targets) {
         if (e.hp <= 0 || b.hitIds.has(e.id)) continue;
@@ -676,7 +675,7 @@ window.Abyss.Systems.Combat = (function () {
       if (b.life <= 0) return false;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (Utils.dist(b.x, b.y, CX, CY) > RADIUS + 35) return false;
+      if (Math.abs(b.x - CX) > bLimX || Math.abs(b.y - CY) > bLimY) return false;
 
       if (Utils.dist(b.x, b.y, p.x, p.y) <= b.radius + p.radius * 0.65) {
         damagePlayer(p, b.damage, b.x, b.y);

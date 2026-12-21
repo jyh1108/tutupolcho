@@ -7,7 +7,11 @@ window.Abyss.Config = {
     CX: 0,
     CY: 0,
     RADIUS: 520,
+    HALF_W: 510,
+    HALF_H: 350,
     PORTAL_DIST: 466,
+    PORTAL_X: 466,
+    PORTAL_Y: 304,
     PORTAL_RADIUS: 38
   },
 

@@ -10,12 +10,14 @@ window.Abyss.Systems.Portal = (function () {
   function getPortalsForRoom(room) {
     const dungeon = Systems.Dungeon.getDungeon();
     if (!room || !dungeon) return [];
-    const { CX, CY, PORTAL_DIST, PORTAL_RADIUS } = Config.ARENA;
+    const { CX, CY, PORTAL_X, PORTAL_Y, PORTAL_DIST, PORTAL_RADIUS } = Config.ARENA;
+    const px = PORTAL_X || PORTAL_DIST;
+    const py = PORTAL_Y || PORTAL_DIST;
     const coords = {
-      N: { x: CX, y: CY - PORTAL_DIST, dir: "N", label: "북" },
-      S: { x: CX, y: CY + PORTAL_DIST, dir: "S", label: "남" },
-      W: { x: CX - PORTAL_DIST, y: CY, dir: "W", label: "서" },
-      E: { x: CX + PORTAL_DIST, y: CY, dir: "E", label: "동" }
+      N: { x: CX, y: CY - py, dir: "N", label: "북" },
+      S: { x: CX, y: CY + py, dir: "S", label: "남" },
+      W: { x: CX - px, y: CY, dir: "W", label: "서" },
+      E: { x: CX + px, y: CY, dir: "E", label: "동" }
     };
 
     return Object.entries(room.doors).map(([dirKey, targetRoomId]) => {
@@ -70,13 +72,14 @@ window.Abyss.Systems.Portal = (function () {
   }
 
   function getEntrySpawnPoint(enteredFromDir) {
-    const { CX, CY, PORTAL_DIST } = Config.ARENA;
-    const inward = PORTAL_DIST - 96; // 도착 포탈 바깥쪽 안전 지점
-    if (enteredFromDir === "N") return { x: CX, y: CY - inward };
-    if (enteredFromDir === "S") return { x: CX, y: CY + inward };
-    if (enteredFromDir === "W") return { x: CX - inward, y: CY };
-    if (enteredFromDir === "E") return { x: CX + inward, y: CY };
-    return { x: CX, y: CY + 130 };
+    const { CX, CY, PORTAL_X, PORTAL_Y, PORTAL_DIST } = Config.ARENA;
+    const px = (PORTAL_X || PORTAL_DIST) - 88;
+    const py = (PORTAL_Y || PORTAL_DIST) - 84;
+    if (enteredFromDir === "N") return { x: CX, y: CY - py };
+    if (enteredFromDir === "S") return { x: CX, y: CY + py };
+    if (enteredFromDir === "W") return { x: CX - px, y: CY };
+    if (enteredFromDir === "E") return { x: CX + px, y: CY };
+    return { x: CX, y: CY + 110 };
   }
 
   /**

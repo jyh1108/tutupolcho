@@ -7,6 +7,7 @@ window.Abyss.Systems.Renderer = (function () {
   let canvas = null;
   let ctx = null;
   const camera = { x: 0, y: 0 };
+  const chamberCache = new Map();
 
   function init() {
     canvas = document.getElementById("game-canvas");
@@ -24,9 +25,10 @@ window.Abyss.Systems.Renderer = (function () {
       camera.y = 0;
       return;
     }
-    // 부드러운 카메라 추적 + 방 외곽이 너무 비지 않도록 완만한 경계 제한
-    const maxOffsetX = Math.max(0, Config.ARENA.RADIUS + 90 - Config.CANVAS_WIDTH * 0.5);
-    const maxOffsetY = Math.max(0, Config.ARENA.RADIUS + 130 - Config.CANVAS_HEIGHT * 0.5);
+    const hw = Config.ARENA.HALF_W || 510;
+    const hh = Config.ARENA.HALF_H || 350;
+    const maxOffsetX = Math.max(0, hw + 130 - Config.CANVAS_WIDTH * 0.5);
+    const maxOffsetY = Math.max(0, hh + 155 - Config.CANVAS_HEIGHT * 0.5);
     const desiredX = Utils.clamp(target.x, -maxOffsetX, maxOffsetX);
     const desiredY = Utils.clamp(target.y, -maxOffsetY, maxOffsetY);
     camera.x = Utils.lerp(camera.x, desiredX, 0.14);
@@ -58,7 +60,7 @@ window.Abyss.Systems.Renderer = (function () {
     const t = world ? world.elapsed : performance.now() / 1000;
 
     // 1. 스크린 공간 외곽 암흑 배경
-    ctx.fillStyle = "#06040c";
+    ctx.fillStyle = "#08070a";
     ctx.fillRect(0, 0, W, H);
 
     // 2. 월드 공간 (카메라 적용)
@@ -102,94 +104,522 @@ window.Abyss.Systems.Renderer = (function () {
     }
   }
 
-  function drawArena(time, themeColor, room) {
-    const { CX, CY, RADIUS } = Config.ARENA;
-
-    ctx.save();
-    // 외벽 석조 성벽 링
-    ctx.beginPath();
-    ctx.arc(CX, CY, RADIUS + 36, 0, Math.PI * 2);
-    ctx.fillStyle = "#161122";
-    ctx.fill();
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = room && room.type === "boss" ? "#7a2638" : "#3b3054";
-    ctx.stroke();
-
-    // 원형 던전 바닥 클리핑 + 석판 타일 패턴
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(CX, CY, RADIUS, 0, Math.PI * 2);
-    ctx.clip();
-
-    const floorGrad = ctx.createRadialGradient(CX, CY, 30, CX, CY, RADIUS);
-    floorGrad.addColorStop(0, room && room.type === "boss" ? "#341d2b" : "#2b243b");
-    floorGrad.addColorStop(0.6, "#1d172b");
-    floorGrad.addColorStop(1, "#110d1b");
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(CX - RADIUS, CY - RADIUS, RADIUS * 2, RADIUS * 2);
-
-    // 석판 격자 (넓은 방 이동 속도감 체감용)
-    const tile = 68;
-    ctx.strokeStyle = "rgba(180, 160, 210, 0.08)";
-    ctx.lineWidth = 1.5;
-    for (let x = -RADIUS; x <= RADIUS; x += tile) {
-      ctx.beginPath(); ctx.moveTo(x, -RADIUS); ctx.lineTo(x, RADIUS); ctx.stroke();
+  // Deterministic PRNG for consistent weathered stone bricks, cracks, bones & bloodstains per room
+  function makeRng(seedStr) {
+    let h = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) {
+      h ^= seedStr.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
-    for (let y = -RADIUS; y <= RADIUS; y += tile) {
-      ctx.beginPath(); ctx.moveTo(-RADIUS, y); ctx.lineTo(RADIUS, y); ctx.stroke();
+    return function () {
+      h += 0x6D2B79F5;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Pre-bake rich 3/4 top-down stone chamber architecture onto an offscreen canvas (60fps!)
+  function getChamberCanvas(room) {
+    const hw = Config.ARENA.HALF_W || 510;
+    const hh = Config.ARENA.HALF_H || 350;
+    const doors = (room && room.doors) ? room.doors : {};
+    const doorSig = ["N", "S", "W", "E"].map((d) => (doors[d] ? d : "")).join("");
+    const roomType = room ? room.type : "normal";
+    const roomKey = room ? room.id : "0,0";
+    const cacheKey = `${roomKey}_${roomType}_${doorSig}`;
+    if (chamberCache.has(cacheKey)) return chamberCache.get(cacheKey);
+
+    const padX = 165;
+    const padTop = 160;
+    const padBot = 95;
+    const cw = hw * 2 + padX * 2;
+    const ch = hh * 2 + padTop + padBot;
+    const ox = hw + padX;
+    const oy = hh + padTop;
+
+    const off = document.createElement("canvas");
+    off.width = cw;
+    off.height = ch;
+    const g = off.getContext("2d");
+    const rand = makeRng(cacheKey);
+
+    const isBoss = roomType === "boss";
+    const isElite = roomType === "elite";
+
+    // Outer abyss stone shadow
+    g.fillStyle = "#08070a";
+    g.fillRect(0, 0, cw, ch);
+
+    g.save();
+    g.translate(ox, oy);
+
+    // 1. SIDE PORTAL ALCOVE CHAMBERS (left/right stone passage extensions like concept art!)
+    const alcoveW = 110;
+    const alcoveH = 148;
+    const drawSideAlcove = (sideSign, hasDoor) => {
+      const ax = sideSign < 0 ? -hw - alcoveW : hw;
+      const ay = -alcoveH / 2 - 22;
+      // Outer masonry block
+      g.fillStyle = "#262328";
+      g.strokeStyle = "#0b090d";
+      g.lineWidth = 4;
+      g.fillRect(ax - (sideSign < 0 ? 18 : 0), ay - 46, alcoveW + 18, alcoveH + 74);
+      g.strokeRect(ax - (sideSign < 0 ? 18 : 0), ay - 46, alcoveW + 18, alcoveH + 74);
+
+      // Top parapet stone wall of alcove
+      g.fillStyle = "#3c373d";
+      g.fillRect(ax - (sideSign < 0 ? 18 : 0), ay - 46, alcoveW + 18, 24);
+      g.strokeRect(ax - (sideSign < 0 ? 18 : 0), ay - 46, alcoveW + 18, 24);
+
+      // Alcove back stone wall face
+      g.fillStyle = "#2c282e";
+      g.fillRect(ax, ay - 22, alcoveW, 56);
+      // Alcove stone floor
+      g.fillStyle = "#363034";
+      g.fillRect(ax, ay + 34, alcoveW, alcoveH - 18);
+
+      // Floor flagstones in alcove
+      g.strokeStyle = "#19161b";
+      g.lineWidth = 2;
+      for (let fy = ay + 34; fy <= ay + alcoveH + 16; fy += 34) {
+        g.beginPath(); g.moveTo(ax, fy); g.lineTo(ax + alcoveW, fy); g.stroke();
+      }
+      for (let fx = ax; fx <= ax + alcoveW; fx += 36) {
+        g.beginPath(); g.moveTo(fx, ay + 34); g.lineTo(fx, ay + alcoveH + 16); g.stroke();
+      }
+
+      // Iron barred archway on alcove back wall (matching concept art left/right side rooms!)
+      const archCx = ax + alcoveW * 0.5;
+      g.fillStyle = "#0e0c11";
+      g.beginPath();
+      g.moveTo(archCx - 22, ay + 34);
+      g.lineTo(archCx - 22, ay + 2);
+      g.arc(archCx, ay + 2, 22, Math.PI, 0, false);
+      g.lineTo(archCx + 22, ay + 34);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#4d464c";
+      g.lineWidth = 3;
+      g.stroke();
+      // Iron portcullis bars
+      g.strokeStyle = "#28242b";
+      g.lineWidth = 2.5;
+      for (let bx = -14; bx <= 14; bx += 7) {
+        g.beginPath(); g.moveTo(archCx + bx, ay - 16); g.lineTo(archCx + bx, ay + 34); g.stroke();
+      }
+      g.beginPath(); g.moveTo(archCx - 22, ay + 12); g.lineTo(archCx + 22, ay + 12); g.stroke();
+
+      // Lower parapet rim
+      g.fillStyle = "#353036";
+      g.strokeStyle = "#0b090d";
+      g.lineWidth = 3.5;
+      g.fillRect(ax - (sideSign < 0 ? 18 : 0), ay + alcoveH + 12, alcoveW + 18, 22);
+      g.strokeRect(ax - (sideSign < 0 ? 18 : 0), ay + alcoveH + 12, alcoveW + 18, 22);
+
+      // Barrel or bones prop inside alcove
+      if (hasDoor) {
+        g.fillStyle = "#4d3221";
+        g.strokeStyle = "#0b090d";
+        g.lineWidth = 2.5;
+        const bx = ax + (sideSign < 0 ? 32 : alcoveW - 32);
+        const by = ay + alcoveH - 4;
+        g.beginPath(); g.ellipse(bx, by, 16, 11, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.strokeStyle = "#242228";
+        g.beginPath(); g.ellipse(bx, by - 3, 14, 8, 0, 0, Math.PI * 2); g.stroke();
+      }
+    };
+
+    if (doors.W) drawSideAlcove(-1, true);
+    if (doors.E) drawSideAlcove(1, true);
+
+    // 2. MAIN CHAMBER EXTERIOR THICK STONE WALL FRAME (3/4 Top-Down Depth)
+    const wallTopH = 112;
+    const wallSideW = 30;
+    const wallBotH = 30;
+
+    // Outer thick wall silhouette
+    g.fillStyle = "#221e24";
+    g.strokeStyle = "#08070a";
+    g.lineWidth = 5;
+    g.fillRect(-hw - wallSideW, -hh - wallTopH, hw * 2 + wallSideW * 2, hh * 2 + wallTopH + wallBotH);
+    g.strokeRect(-hw - wallSideW, -hh - wallTopH, hw * 2 + wallSideW * 2, hh * 2 + wallTopH + wallBotH);
+
+    // Top beveled parapet blocks along North wall
+    g.fillStyle = isBoss ? "#3d2c31" : "#443d3e";
+    g.fillRect(-hw - wallSideW, -hh - wallTopH, hw * 2 + wallSideW * 2, 26);
+    g.strokeStyle = "#0c0a0e";
+    g.lineWidth = 2.5;
+    for (let x = -hw - wallSideW; x < hw + wallSideW; x += 56) {
+      const w = Math.min(56, hw + wallSideW - x);
+      g.fillStyle = rand() > 0.5 ? (isBoss ? "#473339" : "#4d4545") : (isBoss ? "#38272c" : "#3f393b");
+      g.fillRect(x, -hh - wallTopH, w, 26);
+      g.strokeRect(x, -hh - wallTopH, w, 26);
     }
 
-    // 동심원 고대 룬 라인
-    ctx.strokeStyle = "rgba(205, 168, 92, 0.22)";
-    ctx.lineWidth = 2;
-    [RADIUS - 6, RADIUS - 42, 300, 180, 86].forEach((r) => {
-      ctx.beginPath(); ctx.arc(CX, CY, r, 0, Math.PI * 2); ctx.stroke();
-    });
+    // North 3/4 vertical stone masonry face (y: -hh - 86 to -hh)
+    const northGrad = g.createLinearGradient(0, -hh - 86, 0, -hh);
+    northGrad.addColorStop(0, isBoss ? "#36242b" : "#3b3538");
+    northGrad.addColorStop(1, isBoss ? "#21161c" : "#242024");
+    g.fillStyle = northGrad;
+    g.fillRect(-hw, -hh - 86, hw * 2, 86);
 
-    ctx.strokeStyle = "rgba(205, 168, 92, 0.1)";
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 16; i++) {
-      const a = (Math.PI * 2 * i) / 16;
-      ctx.beginPath();
-      ctx.moveTo(CX + Math.cos(a) * 86, CY + Math.sin(a) * 86);
-      ctx.lineTo(CX + Math.cos(a) * (RADIUS - 42), CY + Math.sin(a) * (RADIUS - 42));
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 외벽 16개 석조 기둥 & 횃불
-    for (let i = 0; i < 16; i++) {
-      const a = (Math.PI * 2 * i) / 16 + Math.PI / 16;
-      const px = CX + Math.cos(a) * (RADIUS + 18);
-      const py = CY + Math.sin(a) * (RADIUS + 18);
-      if (i % 2 === 0) {
-        const fl = 8 + Math.sin(time * 8 + i * 1.7) * 2.5;
-        ctx.save();
-        ctx.shadowColor = "#ff7824"; ctx.shadowBlur = 16;
-        ctx.fillStyle = "#e8611a";
-        ctx.beginPath(); ctx.arc(px, py, fl, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffe078";
-        ctx.beginPath(); ctx.arc(px, py, fl * 0.45, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      } else {
-        ctx.fillStyle = "#2b233d";
-        ctx.strokeStyle = "#51436e";
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // Individual weathered stone masonry blocks on North wall
+    const brickH = 21.5;
+    for (let row = 0; row < 4; row++) {
+      const y = -hh - 86 + row * brickH;
+      const offset = (row % 2) * 28;
+      for (let x = -hw - offset; x < hw; x += 58) {
+        const bx = Math.max(-hw, x);
+        const bw = Math.min(x + 58, hw) - bx;
+        if (bw <= 4) continue;
+        const shade = (rand() - 0.5) * 18;
+        const r = Math.round((isBoss ? 54 : 58) + shade);
+        const gr = Math.round((isBoss ? 38 : 52) + shade);
+        const b = Math.round((isBoss ? 44 : 53) + shade);
+        g.fillStyle = `rgb(${r},${gr},${b})`;
+        g.fillRect(bx + 1, y + 1, bw - 2, brickH - 2);
+        g.strokeStyle = "#141117";
+        g.lineWidth = 1.6;
+        g.strokeRect(bx, y, bw, brickH);
       }
     }
 
-    ctx.strokeStyle = room && room.type === "boss" ? "#d62845" : themeColor;
-    ctx.globalAlpha = 0.3;
-    ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(CX, CY, RADIUS + 2, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
+    // North wall gothic arched barred windows (left & right of center arch, like 1000015087.png!)
+    [-255, 255].forEach((wx) => {
+      g.fillStyle = "#0e0c12";
+      g.beginPath();
+      g.moveTo(wx - 16, -hh - 26);
+      g.lineTo(wx - 16, -hh - 54);
+      g.arc(wx, -hh - 54, 16, Math.PI, 0, false);
+      g.lineTo(wx + 16, -hh - 26);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#564d4e";
+      g.lineWidth = 3.5;
+      g.stroke();
+      g.strokeStyle = "#2b272e";
+      g.lineWidth = 2;
+      g.beginPath(); g.moveTo(wx, -hh - 70); g.lineTo(wx, -hh - 26); g.stroke();
+      g.beginPath(); g.moveTo(wx - 15, -hh - 46); g.lineTo(wx + 15, -hh - 46); g.stroke();
+    });
+
+    // North wall grand stone archway center (open passage if North door exists, dark sealed iron gate otherwise)
+    g.save();
+    g.fillStyle = "#09080c";
+    g.beginPath();
+    g.moveTo(-44, -hh);
+    g.lineTo(-44, -hh - 46);
+    g.arc(0, -hh - 46, 44, Math.PI, 0, false);
+    g.lineTo(44, -hh);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "#5c5354";
+    g.lineWidth = 5;
+    g.stroke();
+    if (!doors.N) {
+      g.strokeStyle = "#2b272e";
+      g.lineWidth = 3;
+      for (let gx = -30; gx <= 30; gx += 12) {
+        g.beginPath(); g.moveTo(gx, -hh - 82); g.lineTo(gx, -hh); g.stroke();
+      }
+      g.beginPath(); g.moveTo(-42, -hh - 30); g.lineTo(42, -hh - 30); g.stroke();
+    }
+    g.restore();
+
+    // Left, Right & Bottom beveled stone walls
+    const drawWallStrip = (rx, ry, rw, rh, vertical) => {
+      g.fillStyle = isBoss ? "#38282d" : "#3f383a";
+      g.fillRect(rx, ry, rw, rh);
+      g.strokeStyle = "#0b090e";
+      g.lineWidth = 2.5;
+      if (vertical) {
+        for (let y = ry; y < ry + rh; y += 52) {
+          const h = Math.min(52, ry + rh - y);
+          g.fillStyle = rand() > 0.5 ? (isBoss ? "#402d33" : "#474041") : (isBoss ? "#312227" : "#3a3437");
+          g.fillRect(rx, y, rw, h);
+          g.strokeRect(rx, y, rw, h);
+        }
+      } else {
+        for (let x = rx; x < rx + rw; x += 56) {
+          const w = Math.min(56, rx + rw - x);
+          g.fillStyle = rand() > 0.5 ? (isBoss ? "#402d33" : "#474041") : (isBoss ? "#312227" : "#3a3437");
+          g.fillRect(x, ry, w, rh);
+          g.strokeRect(x, ry, w, rh);
+        }
+      }
+    };
+    drawWallStrip(-hw - wallSideW, -hh - wallTopH + 26, wallSideW, hh * 2 + wallTopH - 26 + wallBotH, true);
+    drawWallStrip(hw, -hh - wallTopH + 26, wallSideW, hh * 2 + wallTopH - 26 + wallBotH, true);
+    drawWallStrip(-hw - wallSideW, hh, hw * 2 + wallSideW * 2, wallBotH, false);
+
+    // Cut clean doorway openings into Left/Right/Bottom walls where portals exist
+    if (doors.W) {
+      g.fillStyle = "#363034";
+      g.fillRect(-hw - wallSideW - 2, -62, wallSideW + 4, 124);
+      g.fillStyle = "#18151a";
+      g.fillRect(-hw - wallSideW, -66, wallSideW, 6);
+      g.fillRect(-hw - wallSideW, 60, wallSideW, 6);
+    }
+    if (doors.E) {
+      g.fillStyle = "#363034";
+      g.fillRect(hw - 2, -62, wallSideW + 4, 124);
+      g.fillStyle = "#18151a";
+      g.fillRect(hw, -66, wallSideW, 6);
+      g.fillRect(hw, 60, wallSideW, 6);
+    }
+    if (doors.S) {
+      g.fillStyle = "#2b262a";
+      g.fillRect(-52, hh - 2, 104, wallBotH + 4);
+      g.strokeStyle = "#6b5a49";
+      g.lineWidth = 3;
+      g.strokeRect(-52, hh, 104, wallBotH);
+    }
+
+    // 3. WEATHERED FLAGSTONE CHAMBER FLOOR (Rich textured stone tiles!)
+    g.save();
+    g.beginPath();
+    g.rect(-hw, -hh, hw * 2, hh * 2);
+    g.clip();
+
+    // Base warm-charcoal stone floor
+    const floorBase = g.createRadialGradient(0, 0, 40, 0, 0, hw * 1.12);
+    floorBase.addColorStop(0, isBoss ? "#402d2f" : (isElite ? "#423732" : "#4a413b"));
+    floorBase.addColorStop(0.68, isBoss ? "#2e2024" : "#352e2c");
+    floorBase.addColorStop(1, "#1e1a1d");
+    g.fillStyle = floorBase;
+    g.fillRect(-hw, -hh, hw * 2, hh * 2);
+
+    // Flagstone grid with individual organic color variation, bevels & cracks
+    const tileW = 64;
+    const tileH = 58;
+    for (let gy = -hh; gy < hh; gy += tileH) {
+      const rowShift = ((Math.round((gy + hh) / tileH)) % 2) * 16;
+      for (let gx = -hw - rowShift; gx < hw; gx += tileW) {
+        const delta = (rand() - 0.5) * 18;
+        const baseR = isBoss ? 64 : 74;
+        const baseG = isBoss ? 48 : 66;
+        const baseB = isBoss ? 50 : 60;
+        g.fillStyle = `rgba(${Math.round(baseR + delta)}, ${Math.round(baseG + delta)}, ${Math.round(baseB + delta)}, 0.42)`;
+        g.fillRect(gx + 2, gy + 2, tileW - 4, tileH - 4);
+
+        // Top-left subtle stone highlight bevel
+        g.strokeStyle = "rgba(215, 198, 175, 0.08)";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(gx + 3, gy + tileH - 4);
+        g.lineTo(gx + 3, gy + 3);
+        g.lineTo(gx + tileW - 4, gy + 3);
+        g.stroke();
+
+        // Deep mortar joint
+        g.strokeStyle = "rgba(12, 10, 14, 0.65)";
+        g.lineWidth = 2;
+        g.strokeRect(gx, gy, tileW, tileH);
+
+        // Occasional weathered stone crack
+        if (rand() < 0.22) {
+          const cx = gx + 12 + rand() * (tileW - 24);
+          const cy = gy + 12 + rand() * (tileH - 24);
+          g.strokeStyle = "rgba(10, 8, 12, 0.55)";
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.moveTo(cx, cy);
+          g.lineTo(cx + (rand() - 0.5) * 20, cy + (rand() - 0.5) * 18);
+          g.lineTo(cx + (rand() - 0.5) * 26, cy + (rand() - 0.5) * 22);
+          g.stroke();
+        }
+      }
+    }
+
+    // Subtle weathered combat stains & scattered pebbles/bones on floor (matching concept art atmosphere!)
+    for (let i = 0; i < 6; i++) {
+      const sx = (rand() - 0.5) * (hw * 1.4);
+      const sy = (rand() - 0.5) * (hh * 1.3);
+      const sr = 12 + rand() * 20;
+      g.fillStyle = "rgba(92, 16, 20, 0.30)";
+      g.beginPath();
+      g.ellipse(sx, sy, sr, sr * 0.62, rand() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Scattered small skeletal rib/bone details near outer corners
+    const boneSpots = [
+      [-hw + 68, hh - 56],
+      [hw - 72, -hh + 58],
+      [-hw + 122, -hh + 44]
+    ];
+    boneSpots.forEach(([bx, by]) => {
+      g.save();
+      g.translate(bx, by);
+      g.rotate(rand() * 1.5 - 0.75);
+      g.strokeStyle = "#b8ab93";
+      g.lineWidth = 3;
+      g.lineCap = "round";
+      g.beginPath(); g.moveTo(-12, 0); g.lineTo(12, 0); g.stroke();
+      g.fillStyle = "#c9bca4";
+      g.beginPath(); g.arc(-13, -2, 2.6, 0, Math.PI * 2); g.arc(-13, 2, 2.6, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(13, -2, 2.6, 0, Math.PI * 2); g.arc(13, 2, 2.6, 0, Math.PI * 2); g.fill();
+      g.restore();
+    });
+
+    // Cracked decorative stone floor emblem in center (subtle brass/stone inlay)
+    g.strokeStyle = isBoss ? "rgba(186, 52, 68, 0.25)" : "rgba(188, 152, 92, 0.16)";
+    g.lineWidth = 2.5;
+    g.beginPath(); g.arc(0, 0, 118, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.arc(0, 0, 88, 0, Math.PI * 2); g.stroke();
+
+    // Two weathered broken low stone pillar bases in lower left/right (purely visual floor props near perimeter)
+    [[-215, 228], [215, 228]].forEach(([px, py]) => {
+      g.fillStyle = "rgba(8, 6, 10, 0.5)";
+      g.beginPath(); g.ellipse(px + 4, py + 14, 24, 12, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#5c534c";
+      g.strokeStyle = "#120f14";
+      g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(px, py + 8, 19, 10, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = "#6e645b";
+      g.fillRect(px - 15, py - 24, 30, 32);
+      g.strokeRect(px - 15, py - 24, 30, 32);
+      g.fillStyle = "#857a6f";
+      g.beginPath();
+      g.moveTo(px - 15, py - 24);
+      g.lineTo(px - 5, py - 32);
+      g.lineTo(px + 7, py - 26);
+      g.lineTo(px + 15, py - 29);
+      g.lineTo(px + 15, py - 20);
+      g.lineTo(px - 15, py - 20);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    });
+
+    // Deep ambient occlusion shadow cast by North & Side stone walls onto floor
+    const topAo = g.createLinearGradient(0, -hh, 0, -hh + 52);
+    topAo.addColorStop(0, "rgba(6, 5, 8, 0.72)");
+    topAo.addColorStop(1, "rgba(6, 5, 8, 0)");
+    g.fillStyle = topAo;
+    g.fillRect(-hw, -hh, hw * 2, 52);
+
+    const leftAo = g.createLinearGradient(-hw, 0, -hw + 38, 0);
+    leftAo.addColorStop(0, "rgba(6, 5, 8, 0.55)");
+    leftAo.addColorStop(1, "rgba(6, 5, 8, 0)");
+    g.fillStyle = leftAo;
+    g.fillRect(-hw, -hh, 38, hh * 2);
+
+    const rightAo = g.createLinearGradient(hw, 0, hw - 38, 0);
+    rightAo.addColorStop(0, "rgba(6, 5, 8, 0.55)");
+    rightAo.addColorStop(1, "rgba(6, 5, 8, 0)");
+    g.fillStyle = rightAo;
+    g.fillRect(hw - 38, -hh, 38, hh * 2);
+
+    g.restore();
+
+    // Inner stone floor crisp dark border
+    g.strokeStyle = "#0b090e";
+    g.lineWidth = 3.5;
+    g.strokeRect(-hw, -hh, hw * 2, hh * 2);
+
+    g.restore();
+
+    const entry = { canvas: off, ox, oy };
+    if (chamberCache.size > 48) chamberCache.clear();
+    chamberCache.set(cacheKey, entry);
+    return entry;
+  }
+
+  function drawArena(time, themeColor, room) {
+    const { CX, CY, HALF_W, HALF_H } = Config.ARENA;
+    const hw = HALF_W || 510;
+    const hh = HALF_H || 350;
+
+    // 1. Stamp cached 3/4 stone dungeon chamber
+    const cached = getChamberCanvas(room);
+    ctx.drawImage(cached.canvas, CX - cached.ox, CY - cached.oy);
+
+    // 2. Dynamic warm flickering fire braziers in the 4 chamber corners (like 1000015087.png!)
+    const braziers = [
+      [CX - hw + 62, CY - hh + 48],
+      [CX + hw - 62, CY - hh + 48],
+      [CX - hw + 62, CY + hh - 56],
+      [CX + hw - 62, CY + hh - 56]
+    ];
+
+    braziers.forEach(([bx, by], idx) => {
+      const flick = Math.sin(time * 9.5 + idx * 1.9) * 0.14 + Math.cos(time * 15 + idx) * 0.06;
+      const glowR = 115 * (1 + flick * 0.6);
+
+      ctx.save();
+      // Warm orange light pool across flagstones
+      const pool = ctx.createRadialGradient(bx, by, 6, bx, by, glowR);
+      pool.addColorStop(0, "rgba(255, 168, 56, 0.34)");
+      pool.addColorStop(0.5, "rgba(234, 88, 12, 0.14)");
+      pool.addColorStop(1, "rgba(234, 88, 12, 0)");
+      ctx.fillStyle = pool;
+      ctx.beginPath(); ctx.arc(bx, by, glowR, 0, Math.PI * 2); ctx.fill();
+
+      // Iron tripod & bowl
+      ctx.fillStyle = "rgba(0,0,0,0.52)";
+      ctx.beginPath(); ctx.ellipse(bx, by + 13, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#2b252b";
+      ctx.strokeStyle = "#0b090d";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(bx, by + 2, 16, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#7a5e39";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(bx, by + 1, 13, 6.5, 0, 0, Math.PI * 2); ctx.stroke();
+
+      // Animated jagged flame tongues
+      const fh = 18 + flick * 16;
+      ctx.fillStyle = "#ea580c";
+      ctx.beginPath();
+      ctx.moveTo(bx - 11, by + 1);
+      ctx.quadraticCurveTo(bx - 6, by - fh * 0.85, bx, by - fh);
+      ctx.quadraticCurveTo(bx + 7, by - fh * 0.8, bx + 11, by + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.beginPath();
+      ctx.moveTo(bx - 7, by + 1);
+      ctx.quadraticCurveTo(bx - 3, by - fh * 0.55, bx + Math.sin(time * 12 + idx) * 2, by - fh * 0.72);
+      ctx.quadraticCurveTo(bx + 4, by - fh * 0.5, bx + 7, by + 1);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath(); ctx.arc(bx, by - 3, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+
+    // 3. Wall torches mounted on North stone wall flanking the central arch
+    const torches = [
+      [CX - 118, CY - hh - 36],
+      [CX + 118, CY - hh - 36]
+    ];
+    torches.forEach(([tx, ty], idx) => {
+      const fl = 1 + Math.sin(time * 11 + idx * 2.3) * 0.14;
+      ctx.save();
+      const g = ctx.createRadialGradient(tx, ty, 2, tx, ty, 72 * fl);
+      g.addColorStop(0, "rgba(255, 192, 82, 0.42)");
+      g.addColorStop(0.55, "rgba(234, 88, 12, 0.14)");
+      g.addColorStop(1, "rgba(234, 88, 12, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(tx, ty, 72 * fl, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = "#3a3236";
+      ctx.fillRect(tx - 3, ty + 2, 6, 16);
+      ctx.fillStyle = "#f97316";
+      ctx.beginPath(); ctx.ellipse(tx, ty - 2, 5.5, 9 * fl, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath(); ctx.ellipse(tx, ty, 3, 5 * fl, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
   }
 
   function drawDungeonVignette(W, H) {
-    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.34, W / 2, H / 2, Math.max(W, H) * 0.68);
+    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.72);
     vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(4, 2, 10, 0.56)");
+    vig.addColorStop(1, "rgba(5, 4, 7, 0.62)");
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, W, H);
   }
@@ -214,7 +644,7 @@ window.Abyss.Systems.Renderer = (function () {
     Systems.Portal.getPortalsForRoom(room).forEach((pt) => {
       markers.push({
         x: pt.x, y: pt.y,
-        color: pt.targetType === "boss" ? "#ff3b5c" : "#5be6ff",
+        color: pt.targetType === "boss" ? "#ff3b5c" : ((pt.targetCleared || pt.targetVisited) ? "#38bdf8" : "#c084fc"),
         label: pt.targetType === "boss" ? "B" : pt.label
       });
     });
@@ -259,49 +689,93 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.translate(p.x, p.y);
 
       const isChannelingThis = ch && ch.active && ch.dir === p.dir;
-      let mainCol = "#45d8ff", subCol = "#96f0ff", label = `${p.label} 포탈`;
+      const isSide = p.dir === "W" || p.dir === "E";
+
+      // Visual grammar matching concept art:
+      // - Boss portal: Crimson-Violet intense vortex
+      // - Visited / return portal: Luminous Ice-Blue vortex
+      // - Unvisited / advancing portal: Arcane Purple-Gold vortex
+      let mainCol = "#a855f7", subCol = "#f0abfc", sparkCol = "#fde047", label = `${p.label} 포탈`;
       if (p.targetType === "boss") {
-        mainCol = "#ff2d55"; subCol = "#ff94a8"; label = "BOSS 포탈";
-      } else if (p.targetCleared) {
-        mainCol = "#52d988"; subCol = "#a8ffcb"; label = `${p.label} ✓`;
+        mainCol = "#ff2d55"; subCol = "#e879f9"; sparkCol = "#ffb3c1"; label = "BOSS 포탈";
+      } else if (p.targetCleared || p.targetVisited) {
+        mainCol = "#38bdf8"; subCol = "#bae6fd"; sparkCol = "#7dd3fc"; label = p.targetCleared ? `${p.label} ✓` : `${p.label} 포탈`;
       }
 
+      // Floor light spill casting onto nearby stone flagstones
+      const spillR = p.radius * (isChannelingThis ? 2.6 : 2.15);
+      const spill = ctx.createRadialGradient(0, 0, 6, 0, 0, spillR);
+      spill.addColorStop(0, mainCol + "77");
+      spill.addColorStop(0.55, mainCol + "26");
+      spill.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = spill;
+      ctx.beginPath(); ctx.arc(0, 0, spillR, 0, Math.PI * 2); ctx.fill();
+
+      // Vertical elliptical portal gate on West/East walls, horizontal on North/South
+      ctx.save();
+      const rx = isSide ? p.radius * 0.62 : p.radius * 1.05;
+      const ry = isSide ? p.radius * 1.15 : p.radius * 0.68;
+
+      // Dark void center
+      ctx.fillStyle = "#090612";
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+
+      // Glowing vortex rim
       ctx.shadowColor = mainCol;
-      ctx.shadowBlur = isChannelingThis ? 28 : 18;
-      ctx.rotate(time * (isChannelingThis ? 4.8 : 1.9));
+      ctx.shadowBlur = isChannelingThis ? 30 : 20;
+      const ringGrad = ctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, Math.max(rx, ry));
+      ringGrad.addColorStop(0, "rgba(12, 8, 24, 0.25)");
+      ringGrad.addColorStop(0.58, mainCol);
+      ringGrad.addColorStop(0.84, subCol);
+      ringGrad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = ringGrad;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
 
-      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius);
-      grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.45, subCol);
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
-
-      ctx.strokeStyle = mainCol;
-      ctx.lineWidth = isChannelingThis ? 4.5 : 2.8;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, p.radius - 3, 0, Math.PI * 2); ctx.stroke();
+      // Crisp luminous inner swirl ring
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = isChannelingThis ? 3.5 : 2.2;
+      ctx.setLineDash([12, 8]);
+      ctx.lineDashOffset = -time * (isChannelingThis ? 68 : 34);
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
-      ctx.rotate(-time * (isChannelingThis ? 4.8 : 1.9));
-      ctx.shadowBlur = 0;
+      // Energy tendrils streaming inward from portal
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = sparkCol;
+      ctx.lineWidth = 1.6;
+      const inDir = p.dir === "W" ? 1 : (p.dir === "E" ? -1 : 0);
+      if (inDir !== 0) {
+        for (let k = -1; k <= 1; k++) {
+          const wave = Math.sin(time * 5 + k * 2.1) * 7;
+          ctx.beginPath();
+          ctx.moveTo(0, k * 16);
+          ctx.quadraticCurveTo(inDir * 24, k * 14 + wave, inDir * 44, k * 10 - wave * 0.6);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
 
       if (isChannelingThis && ch.duration > 0) {
         const prog = Math.min(1, ch.elapsed / ch.duration);
-        ctx.strokeStyle = "#ffe56b";
+        ctx.strokeStyle = "#f4c96b";
         ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.arc(0, 0, p.radius + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
+        ctx.arc(0, 0, p.radius + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
         ctx.stroke();
       }
 
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 12px sans-serif";
+      // Dark stone-brass nameplate above portal
+      ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#000";
-      ctx.strokeText(label, 0, -p.radius - 8);
-      ctx.fillText(label, 0, -p.radius - 8);
+      const tw = ctx.measureText(label).width + 14;
+      const ly = -ry - 18;
+      ctx.fillStyle = "rgba(15, 13, 18, 0.88)";
+      ctx.strokeStyle = "#8a6d3b";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-tw / 2, ly - 10, tw, 17);
+      ctx.strokeRect(-tw / 2, ly - 10, tw, 17);
+      ctx.fillStyle = "#f5ead6";
+      ctx.fillText(label, 0, ly + 2);
       ctx.restore();
     });
   }

@@ -278,5 +278,24 @@ window.Abyss.Engine = (function () {
     requestAnimationFrame(loop);
   }
 
-  return { init, startStage, enterLobby, updateViewportLayout, openEscapeModal };
+
+  function handleBackButton() {
+    if (gameState === "PAUSED") {
+      resumeGame();
+      return;
+    }
+    if (gameState === "GAME_OVER") {
+      enterLobby("defeat");
+      return;
+    }
+    if (gameState === "VICTORY") {
+      enterLobby("victory");
+      return;
+    }
+    if (gameState === "PLAYING") {
+      openEscapeModal();
+    }
+  }
+
+  return { init, startStage, enterLobby, updateViewportLayout, openEscapeModal, handleBackButton };
 })();

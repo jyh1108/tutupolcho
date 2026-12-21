@@ -14,6 +14,11 @@ window.Abyss.Lobby.App = (function () {
   let ambientRaf = null;
   let snowFlakes = [];
   let embers = [];
+  let mountedLobbyClass = null;
+  let idleBlinkTimer = null;
+  let idleHeadTimer = null;
+  let idleGearTimer = null;
+  let gearAltToggle = false;
 
   const TAB_TITLES = {
     lobby: '로비',
@@ -36,6 +41,20 @@ window.Abyss.Lobby.App = (function () {
   function cloneData(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
+
+  function decodeSvgDataUri(uri) {
+    if (!uri || uri.indexOf('base64,') === -1) return '';
+    try {
+      const b64 = uri.split('base64,')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    } catch (_) {
+      return '';
+    }
+  }
+
 
   // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
   function requestFullscreenAndLandscape() {
@@ -141,8 +160,13 @@ window.Abyss.Lobby.App = (function () {
 
     if (id === 'screen-lobby' && document.body.classList.contains('in-lobby')) {
       startAmbientLoop();
+      startCharIdleDirector('lobby-char-rig', true);
+    } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
+      stopAmbientLoop();
+      startCharIdleDirector('create-char-rig', true);
     } else {
       stopAmbientLoop();
+      stopCharIdleDirector();
     }
   }
 
@@ -299,6 +323,87 @@ window.Abyss.Lobby.App = (function () {
       ambientRaf = null;
     }
   }
+
+  // ===== NATURAL SEATED IDLE MOTION DIRECTOR (Blink, Subtle Glance, Periodic Equipment Maintenance) =====
+  function stopCharIdleDirector() {
+    if (idleBlinkTimer) { clearTimeout(idleBlinkTimer); idleBlinkTimer = null; }
+    if (idleHeadTimer) { clearTimeout(idleHeadTimer); idleHeadTimer = null; }
+    if (idleGearTimer) { clearTimeout(idleGearTimer); idleGearTimer = null; }
+  }
+
+  function startCharIdleDirector(containerId, playInitialGesture) {
+    stopCharIdleDirector();
+
+    function getRigSvg() {
+      const wrap = document.getElementById(containerId);
+      return wrap ? wrap.querySelector('svg.hero-rig') : null;
+    }
+
+    // 1. Natural human blink rhythm (every 2.8s ~ 5.6s, occasional double blink)
+    function scheduleBlink() {
+      const delay = 2800 + Math.random() * 2800;
+      idleBlinkTimer = setTimeout(() => {
+        const svg = getRigSvg();
+        if (!svg) return;
+        svg.classList.add('is-blinking');
+        setTimeout(() => {
+          svg.classList.remove('is-blinking');
+          if (Math.random() < 0.24) {
+            setTimeout(() => {
+              svg.classList.add('is-blinking');
+              setTimeout(() => svg.classList.remove('is-blinking'), 130);
+            }, 170);
+          }
+          scheduleBlink();
+        }, 140);
+      }, delay);
+    }
+
+    // 2. Subtle natural head tilt / glance (never robotic bobbing!)
+    function scheduleHeadGlance() {
+      const delay = 3600 + Math.random() * 3400;
+      idleHeadTimer = setTimeout(() => {
+        const svg = getRigSvg();
+        if (!svg) return;
+        if (!svg.classList.contains('do-gear-check') && !svg.classList.contains('do-gear-alt')) {
+          const dir = Math.random() < 0.5 ? 'head-tilt-l' : 'head-tilt-r';
+          svg.classList.remove('head-tilt-l', 'head-tilt-r');
+          svg.classList.add(dir);
+          setTimeout(() => {
+            svg.classList.remove('head-tilt-l', 'head-tilt-r');
+          }, 1600 + Math.random() * 1400);
+        }
+        scheduleHeadGlance();
+      }, delay);
+    }
+
+    // 3. Deliberate periodic equipment-maintenance gesture (stroke sword / adjust hat / bow / astrolabe / mask / stiletto)
+    function triggerGearGesture() {
+      const svg = getRigSvg();
+      if (!svg) return;
+      svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
+      void svg.getBoundingClientRect();
+
+      const hasAlt = svg.classList.contains('hero-ranger') || svg.classList.contains('hero-rogue');
+      const clsName = (hasAlt && gearAltToggle) ? 'do-gear-alt' : 'do-gear-check';
+      gearAltToggle = !gearAltToggle;
+      svg.classList.add(clsName);
+
+      setTimeout(() => {
+        svg.classList.remove(clsName);
+        scheduleNextGear(5800 + Math.random() * 3600);
+      }, 2700);
+    }
+
+    function scheduleNextGear(ms) {
+      idleGearTimer = setTimeout(triggerGearGesture, ms);
+    }
+
+    scheduleBlink();
+    scheduleHeadGlance();
+    scheduleNextGear(playInitialGesture ? 1400 : (4500 + Math.random() * 2500));
+  }
+
 
   // ===== MOBILE BACK BUTTON (popstate) + EXIT CONFIRM MODAL =====
   function pushBackGuard() {
@@ -575,7 +680,11 @@ window.Abyss.Lobby.App = (function () {
     });
 
     const active = DATA.CLASSES.find(c => c.id === state.selectedCreateClass) || DATA.CLASSES[0];
-    document.getElementById('create-char-img').src = ASSETS.classes[active.id];
+    const createRigWrap = document.getElementById('create-char-rig');
+    if (createRigWrap) {
+      createRigWrap.innerHTML = decodeSvgDataUri(ASSETS.classes[active.id]) || '';
+      startCharIdleDirector('create-char-rig', true);
+    }
     document.getElementById('create-role-chip').textContent = active.role;
     document.getElementById('create-class-name').textContent = active.name;
     document.getElementById('create-class-desc').textContent = active.desc;
@@ -616,7 +725,14 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('hud-profile-img').src = ASSETS.classes[cls.id];
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
     document.getElementById('hud-nick').textContent = state.nickname || '모험가';
-    document.getElementById('lobby-char-sprite').src = ASSETS.classes[cls.id];
+    const lobbyRigWrap = document.getElementById('lobby-char-rig');
+    if (lobbyRigWrap && mountedLobbyClass !== cls.id) {
+      lobbyRigWrap.innerHTML = decodeSvgDataUri(ASSETS.classes[cls.id]) || '';
+      mountedLobbyClass = cls.id;
+      if (currentScreenId === 'screen-lobby') {
+        startCharIdleDirector('lobby-char-rig', true);
+      }
+    }
     document.getElementById('stage-cls-name').textContent = cls.name;
     document.getElementById('stage-nick').textContent = state.nickname || '모험가';
     document.getElementById('stage-cls-dot').style.background = cls.accent;
@@ -724,6 +840,7 @@ window.Abyss.Lobby.App = (function () {
   function launchPolchoDungeon(dungeon) {
     cancelSearch(true);
     stopAmbientLoop();
+    stopCharIdleDirector();
     getDeps().Panels.closeModal();
 
     syncClassToPolcho(state.classId || 'fighter');

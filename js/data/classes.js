@@ -7,8 +7,8 @@ window.Abyss.Data.Classes = {
     id: "swordsman",
     name: "검술사 · 루온",
     shortName: "검술사",
-    role: "근중거리 · 황금 검기",
-    desc: "높은 체력과 방어력으로 3갈래 황금 검기를 날리는 밸런스형 검술사",
+    role: "근접 · 대검 휘두르기",
+    desc: "높은 체력과 방어력으로 양손 대검을 넓게 휘둘러 적을 베어내는 근접 전사",
     spriteKey: "hero_swordsman",
     spritePath: "./assets/sprites/hero_swordsman.png",
     glowColor: "rgba(95, 195, 255, 0.36)",
@@ -23,7 +23,9 @@ window.Abyss.Data.Classes = {
       portalSpeed: 1.0,
       critRate: 0.22,
       critMult: 1.85,
-      fireInterval: 0.28,
+      fireInterval: 0.34,
+      meleeRange: 118,
+      meleeArc: 2.26,
       radius: 17
     },
     starterSkills: {

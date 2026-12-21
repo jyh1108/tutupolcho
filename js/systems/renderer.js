@@ -106,6 +106,7 @@ window.Abyss.Systems.Renderer = (function () {
       room.enemies.forEach((e) => drawMonster(e, t));
       if (room.boss) drawBoss(room.boss, t);
 
+      drawSlashArcs(world.slashArcs);
       drawLightningArcs(world.lightningArcs);
       drawBullets(world.playerBullets, world.enemyBullets);
       drawParticles(world.particles);
@@ -721,18 +722,30 @@ window.Abyss.Systems.Renderer = (function () {
       }
 
       // Floor light spill casting onto nearby stone flagstones
-      const spillR = p.radius * (isChannelingThis ? 2.6 : 2.15);
+      const spillR = p.radius * (isChannelingThis ? 2.1 : 1.75);
       const spill = ctx.createRadialGradient(0, 0, 6, 0, 0, spillR);
-      spill.addColorStop(0, mainCol + "77");
-      spill.addColorStop(0.55, mainCol + "26");
+      spill.addColorStop(0, mainCol + "6e");
+      spill.addColorStop(0.55, mainCol + "22");
       spill.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = spill;
       ctx.beginPath(); ctx.arc(0, 0, spillR, 0, Math.PI * 2); ctx.fill();
 
+      // Clear circular stay-inside zone ring matching exact portal radius (56px)
+      ctx.save();
+      ctx.fillStyle = isChannelingThis ? "rgba(244, 201, 107, 0.14)" : (mainCol + "18");
+      ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isChannelingThis ? "rgba(255, 224, 130, 0.92)" : (subCol + "88");
+      ctx.lineWidth = isChannelingThis ? 2.6 : 1.6;
+      ctx.setLineDash(isChannelingThis ? [10, 6] : [6, 7]);
+      ctx.lineDashOffset = -time * (isChannelingThis ? 42 : 16);
+      ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
       // Vertical elliptical portal gate on West/East walls, horizontal on North/South
       ctx.save();
-      const rx = isSide ? p.radius * 0.62 : p.radius * 1.05;
-      const ry = isSide ? p.radius * 1.15 : p.radius * 0.68;
+      const rx = isSide ? p.radius * 0.48 : p.radius * 0.82;
+      const ry = isSide ? p.radius * 0.88 : p.radius * 0.52;
 
       // Dark void center
       ctx.fillStyle = "#090612";
@@ -978,6 +991,22 @@ window.Abyss.Systems.Renderer = (function () {
     const strideY = p.isMoving ? Math.abs(Math.sin(walkPhase)) * -3.5 : 0;
     const strideTilt = p.isMoving ? Math.sin(walkPhase) * 0.055 : 0;
 
+    // Warrior melee greatsword swing character motion (lunge forward + upper-body twist + strike squash)
+    let atkLungeX = 0, atkLungeY = 0, atkTilt = 0, atkScaleX = 1, atkScaleY = 1;
+    let swingProg = -1;
+    if (p.attackAnim && p.attackAnim.active) {
+      const dur = Math.max(0.01, p.attackAnim.duration || 0.24);
+      swingProg = Utils.clamp(1 - p.attackAnim.timer / dur, 0, 1);
+      const impulse = Math.sin(swingProg * Math.PI);
+      atkLungeX = Math.cos(p.attackAnim.angle) * impulse * 11;
+      atkLungeY = Math.sin(p.attackAnim.angle) * impulse * 11;
+      // Wind-up twist -> snappy follow-through twist
+      const twistCurve = swingProg < 0.28 ? -0.18 * (swingProg / 0.28) : 0.22 * Math.sin(((swingProg - 0.28) / 0.72) * Math.PI);
+      atkTilt = (p.attackAnim.dir || 1) * twistCurve;
+      atkScaleX = 1 + impulse * 0.07;
+      atkScaleY = 1 - impulse * 0.04;
+    }
+
     // Render the exact selected lobby character in the dungeon so character is always visible & consistent
     const lobbyKey = p.lobbyClassId
       || (p.classId === "swordsman" ? "fighter" : (p.classId === "mage" ? "wizard" : "ranger"));
@@ -986,9 +1015,9 @@ window.Abyss.Systems.Renderer = (function () {
 
     if (lobbyImg) {
       ctx.save();
-      ctx.translate(0, strideY);
-      ctx.rotate(strideTilt);
-      if (p.facingFlip) ctx.scale(-1, 1);
+      ctx.translate(atkLungeX, strideY + atkLungeY);
+      ctx.rotate(strideTilt + atkTilt);
+      ctx.scale(p.facingFlip ? -atkScaleX : atkScaleX, atkScaleY);
       ctx.shadowColor = p.isDummy ? "rgba(255, 174, 66, 0.42)" : "rgba(232, 184, 96, 0.36)";
       ctx.shadowBlur = 10;
       const drawW = 72;
@@ -997,7 +1026,8 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.restore();
     } else if (fallbackImg) {
       ctx.save();
-      ctx.translate(0, strideY);
+      ctx.translate(atkLungeX, strideY + atkLungeY);
+      ctx.rotate(atkTilt);
       if (p.facingFlip) ctx.scale(-1, 1);
       const sz = 76;
       ctx.drawImage(fallbackImg, -sz / 2, -sz / 2 - 6, sz, sz);
@@ -1005,6 +1035,11 @@ window.Abyss.Systems.Renderer = (function () {
     } else {
       ctx.fillStyle = cls.ringColor;
       ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Dynamic swinging Renaissance/Picasso Greatsword rendered in warrior's hands during swing!
+    if (swingProg >= 0 && cls.id === "swordsman") {
+      drawWarriorSwingBlade(p, swingProg, atkLungeX, atkLungeY);
     }
 
     if (p.isDummy) {
@@ -1259,6 +1294,146 @@ window.Abyss.Systems.Renderer = (function () {
         ctx.fillStyle = "rgba(255, 50, 75, 0.3)";
         ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.arc(t.x, t.y, t.radius * prog, start, end); ctx.closePath(); ctx.fill();
       }
+      ctx.restore();
+    });
+  }
+
+  // 전사 근접 대검 휘두르기 본체 검 모션 (관성 이징 스윙)
+  function drawWarriorSwingBlade(p, prog, ox, oy) {
+    const anim = p.attackAnim;
+    const range = p.meleeRange || 118;
+    const arcSpan = p.meleeArc || 2.26;
+    const dir = anim.dir || 1;
+    // Snappy cubic ease-out so the blade whips fast across the front arc
+    const eased = 1 - Math.pow(1 - prog, 3);
+    const startAng = anim.angle - dir * (arcSpan * 0.56);
+    const endAng = anim.angle + dir * (arcSpan * 0.56);
+    const bladeAng = startAng + (endAng - startAng) * eased;
+    const bladeLen = Math.min(92, range * 0.78);
+    const fade = prog > 0.78 ? 1 - (prog - 0.78) / 0.22 : 1;
+
+    ctx.save();
+    ctx.translate(ox, oy - 8);
+    ctx.rotate(bladeAng);
+    ctx.globalAlpha = Math.max(0, fade);
+
+    // Subtle motion smear wedge trailing behind the swinging sword
+    ctx.fillStyle = "rgba(255, 224, 132, 0.26)";
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(bladeLen, -dir * 16);
+    ctx.lineTo(bladeLen + 8, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    // Grip & brass pommel
+    ctx.fillStyle = "#2b161b";
+    ctx.strokeStyle = "#0d0a0c";
+    ctx.lineWidth = 2;
+    ctx.fillRect(6, -3, 14, 6);
+    ctx.strokeRect(6, -3, 14, 6);
+    ctx.fillStyle = "#cfa048";
+    ctx.beginPath(); ctx.arc(5, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Crimson & brass Picasso-Renaissance crossguard
+    ctx.fillStyle = "#9c282e";
+    ctx.beginPath();
+    ctx.moveTo(18, -13);
+    ctx.lineTo(25, -9);
+    ctx.lineTo(25, 9);
+    ctx.lineTo(18, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Faceted two-tone steel/gold greatsword blade
+    ctx.shadowColor = "#ffd972";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#dfd4bc";
+    ctx.beginPath();
+    ctx.moveTo(24, -6);
+    ctx.lineTo(bladeLen - 12, -4.5);
+    ctx.lineTo(bladeLen + 6, 0);
+    ctx.lineTo(24, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#c49440";
+    ctx.beginPath();
+    ctx.moveTo(24, 0);
+    ctx.lineTo(bladeLen + 6, 0);
+    ctx.lineTo(bladeLen - 12, 4.5);
+    ctx.lineTo(24, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#0d0a0c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(24, -6);
+    ctx.lineTo(bladeLen - 12, -4.5);
+    ctx.lineTo(bladeLen + 6, 0);
+    ctx.lineTo(bladeLen - 12, 4.5);
+    ctx.lineTo(24, 6);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // 전사 대검 부채꼴 베기 궤적 (초승달 검기 호)
+  function drawSlashArcs(arcs) {
+    if (!arcs || arcs.length === 0) return;
+    arcs.forEach((s) => {
+      const prog = Utils.clamp(1 - s.life / Math.max(0.01, s.maxLife), 0, 1);
+      const alpha = Math.max(0, 1 - Math.pow(prog, 1.55));
+      const dir = s.dir || 1;
+      const half = s.arcSpan * 0.54;
+      const headEased = 1 - Math.pow(1 - Math.min(1, prog * 1.45), 3);
+      const tailEased = Math.pow(prog, 1.6);
+
+      const a0 = s.angle - dir * half;
+      const a1 = s.angle + dir * half;
+      const curHead = a0 + (a1 - a0) * headEased;
+      const curTail = a0 + (a1 - a0) * tailEased;
+      const startA = Math.min(curHead, curTail);
+      const endA = Math.max(curHead, curTail);
+      if (endA - startA < 0.04) return;
+
+      const outerR = s.range * (0.94 + prog * 0.08);
+      const innerR = outerR * (0.48 + prog * 0.24);
+
+      ctx.save();
+      ctx.translate(s.x, s.y - 6);
+      ctx.globalAlpha = alpha;
+
+      // Outer warm amber-crimson cleave sweep
+      ctx.shadowColor = "#f5a623";
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = "rgba(235, 168, 62, 0.42)";
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR, startA, endA, false);
+      ctx.arc(0, 0, innerR, endA, startA, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // Mid sharp golden edge
+      ctx.strokeStyle = "#ffd972";
+      ctx.lineWidth = 7 * (1 - prog * 0.55);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR - 4, startA, endA, false);
+      ctx.stroke();
+
+      // Razor bright ivory-white core rim
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = "#fff8dc";
+      ctx.lineWidth = 3 * (1 - prog * 0.5);
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR - 1, startA, endA, false);
+      ctx.stroke();
+
       ctx.restore();
     });
   }

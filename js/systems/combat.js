@@ -34,7 +34,8 @@ window.Abyss.Systems.Combat = (function () {
       particles: [],
       floatTexts: [],
       shockwaves: [],
-      lightningArcs: []
+      lightningArcs: [],
+      slashArcs: []
     };
 
     return world;
@@ -60,6 +61,7 @@ window.Abyss.Systems.Combat = (function () {
     world.particles = [];
     world.shockwaves = [];
     world.lightningArcs = [];
+    world.slashArcs = [];
 
     const p = Systems.PlayerManager.getLocalPlayer();
     if (p && Systems.Renderer && Systems.Renderer.snapCamera) {
@@ -156,16 +158,82 @@ window.Abyss.Systems.Combat = (function () {
     return p.facing;
   }
 
+  // ==================== 전사 근접 대검 휘두르기 (부채꼴 베기 + 콤보 모션) ====================
+  function performMeleeSwordSwing(p, ang) {
+    const room = getActiveRoom();
+    const cls = p.classData;
+    const range = p.meleeRange || 118;
+    const arcSpan = p.meleeArc || 2.26; // 약 130도 넓은 전방 부채꼴
+
+    if (!p.attackAnim) {
+      p.attackAnim = { active: false, timer: 0, duration: 0.24, angle: ang, dir: 1 };
+    }
+    p.attackAnim.dir = p.attackAnim.dir === 1 ? -1 : 1;
+    p.attackAnim.duration = 0.24;
+    p.attackAnim.timer = 0.24;
+    p.attackAnim.angle = ang;
+    p.attackAnim.active = true;
+
+    Systems.Audio.playSlash();
+
+    world.slashArcs.push({
+      x: p.x,
+      y: p.y,
+      angle: ang,
+      dir: p.attackAnim.dir,
+      range,
+      arcSpan,
+      life: 0.22,
+      maxLife: 0.22,
+      color: cls.bulletColor || "#ffd972"
+    });
+
+    // 검 끝단 미세 스파크 연출
+    const tipX = p.x + Math.cos(ang) * (range * 0.72);
+    const tipY = p.y + Math.sin(ang) * (range * 0.72);
+    spawnParticles(tipX, tipY, "#ffe08a", 4, 85, 2.8);
+
+    if (!room) return;
+    const targets = getRoomTargets(room);
+    let hitCount = 0;
+
+    targets.forEach((e) => {
+      if (e.hp <= 0) return;
+      const d = Utils.dist(p.x, p.y, e.x, e.y);
+      if (d > range + e.radius) return;
+
+      let diff = Utils.angle(p.x, p.y, e.x, e.y) - ang;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+
+      const closeContact = d <= p.radius + e.radius + 20;
+      if (closeContact || Math.abs(diff) <= arcSpan * 0.54) {
+        hitCount++;
+        damageEnemy(room, e, p.atk * 1.18, p.critRate, p.critMult, "#ffe699");
+        spawnParticles(e.x, e.y, "#ffcf66", 7, 130, 3.6);
+
+        // 일반 적에게 묵직한 근접 넉백 적용
+        if (!e.archetype) {
+          const pushAng = d > 1 ? Utils.angle(p.x, p.y, e.x, e.y) : ang;
+          e.x += Math.cos(pushAng) * 20;
+          e.y += Math.sin(pushAng) * 20;
+          clampToArena(e);
+        }
+      }
+    });
+
+    if (hitCount > 0) {
+      addShake(0.08, 3.0);
+    }
+  }
+
   // ==================== 수동 기본 공격 발사 ====================
   function fireManualBasicAttack(p) {
     const ang = getManualAimAngle(p);
     const cls = p.classData;
 
     if (cls.id === "swordsman") {
-      Systems.Audio.playSlash();
-      [-0.14, 0, 0.14].forEach((off, idx) => {
-        spawnPlayerBullet(p.x, p.y, ang + off, 540, p.atk * (idx === 1 ? 0.65 : 0.42), cls.bulletColor, "slash", false, 10);
-      });
+      performMeleeSwordSwing(p, ang);
     } else if (cls.id === "mage") {
       Systems.Audio.playMagic();
       [-0.22, 0, 0.22].forEach((off) => {
@@ -388,6 +456,13 @@ window.Abyss.Systems.Combat = (function () {
   // ==================== 로컬 플레이어 이동 & 100% 수동 공격 ====================
   function updateLocalPlayer(p, dt, mv) {
     if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    if (p.attackAnim && p.attackAnim.active) {
+      p.attackAnim.timer -= dt;
+      if (p.attackAnim.timer <= 0) {
+        p.attackAnim.timer = 0;
+        p.attackAnim.active = false;
+      }
+    }
     p.isMoving = p.dashTimer > 0 || !!(mv && mv.active);
     p.afterimages.forEach((a) => (a.life -= dt));
     p.afterimages = p.afterimages.filter((a) => a.life > 0);
@@ -851,6 +926,15 @@ window.Abyss.Systems.Combat = (function () {
 
     world.lightningArcs.forEach((a) => (a.life -= dt));
     world.lightningArcs = world.lightningArcs.filter((a) => a.life > 0);
+
+    const lp = Systems.PlayerManager.getLocalPlayer();
+    if (world.slashArcs) {
+      world.slashArcs.forEach((s) => {
+        s.life -= dt;
+        if (lp) { s.x = lp.x; s.y = lp.y; }
+      });
+      world.slashArcs = world.slashArcs.filter((s) => s.life > 0);
+    }
   }
 
   function getRoomTargets(room) {

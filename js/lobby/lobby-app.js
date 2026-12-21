@@ -9,6 +9,7 @@ window.Abyss.Lobby.App = (function () {
   let storageGoldSnapshot = 0;
   let currentScreenId = 'screen-login';
   let allowBrowserExit = false;
+  let lastFsAttemptAt = 0;
 
   // Ambient Canvas (window snow + subtle hearth embers + fairy light twinkle)
   let ambientRaf = null;
@@ -108,6 +109,29 @@ window.Abyss.Lobby.App = (function () {
     } catch (_) {}
   }
 
+  // Automatically re-enter Fullscreen + Landscape on the next tap if mobile Back dropped fullscreen
+  function bindFullscreenAutoRestore() {
+    const tryRestore = (e) => {
+      if (allowBrowserExit) return;
+      if (currentScreenId === 'screen-login') return;
+      if (isExitConfirmOpen()) return;
+
+      const t = e && e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+      if (isFs) return;
+
+      const now = Date.now();
+      if (now - lastFsAttemptAt < 450) return;
+      lastFsAttemptAt = now;
+      requestFullscreenAndLandscape();
+    };
+
+    document.addEventListener('pointerdown', tryRestore, { capture: true, passive: true });
+    document.addEventListener('click', tryRestore, { capture: true, passive: true });
+  }
+
   // ===== INIT =====
   function init() {
     const { ASSETS, DATA } = getDeps();
@@ -156,9 +180,16 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v10';
+    const verBadge = document.getElementById('login-version-badge');
+    if (verBadge) verBadge.textContent = appVer;
+    const cornerVer = document.getElementById('login-corner-ver');
+    if (cornerVer) cornerVer.textContent = `BUILD ${appVer}`;
+
     bindEntryEvents();
     bindLobbyEvents();
     bindBackButtonHandler();
+    bindFullscreenAutoRestore();
     initAmbientParticles();
     addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }

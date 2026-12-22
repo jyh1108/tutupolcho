@@ -164,6 +164,10 @@ window.Abyss.Systems.Room = (function () {
       tier: tier || "normal",
       locked: true,
       opened: false,
+      lootGenerated: false,
+      lootItems: [],
+      autoOpenCooldown: 0,
+      dismissed: false,
       pulse: Utils.rand(0, Math.PI * 2)
     };
   }

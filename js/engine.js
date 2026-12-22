@@ -135,6 +135,7 @@ window.Abyss.Engine = (function () {
     gameState = "LOBBY";
     prevPlayState = "LOBBY";
     bossVictoryShown = false;
+    if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
     Systems.Input.resetJoy();
     Systems.UI.hideAllModals();
     Systems.UI.showLobbyScreen(true);
@@ -262,7 +263,7 @@ window.Abyss.Engine = (function () {
         if (
           world && world.bossDefeated && !bossVictoryShown &&
           room && room.type === "boss" && room.chests.length > 0 &&
-          room.chests.every((c) => c.opened)
+          room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0 || c.dismissed))
         ) {
           bossVictoryShown = true;
           gameState = "VICTORY";

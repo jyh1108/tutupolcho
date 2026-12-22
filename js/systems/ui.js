@@ -29,7 +29,7 @@ window.Abyss.Systems.UI = (function () {
       "equipped-skill-grid", "skill-codex-list",
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
       "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
-      "patch-notes-list", "escape-stats"
+      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-status", "chest-loot-list", "btn-close-chest-loot"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
 
@@ -52,6 +52,7 @@ window.Abyss.Systems.UI = (function () {
     on("btn-skills", "click", () => cb.onOpenSkills());
     on("btn-escape", "click", () => cb.onOpenEscape && cb.onOpenEscape());
     on("btn-boss-reward-preview", "click", () => openRewardPreviewModal());
+    on("btn-close-chest-loot", "click", () => { if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot(); updateChestLootPanel(); });
 
     // 일시정지 모달
     on("btn-resume", "click", () => cb.onResume());
@@ -105,6 +106,7 @@ window.Abyss.Systems.UI = (function () {
   function showLobbyScreen(show) {
     if (el["lobby-screen"]) el["lobby-screen"].classList.add("hidden");
     if (el["game-hud"]) el["game-hud"].classList.toggle("hidden", show);
+    if (show && el["chest-loot-panel"]) el["chest-loot-panel"].classList.add("hidden");
   }
 
   function renderLobby() {
@@ -218,6 +220,7 @@ window.Abyss.Systems.UI = (function () {
     updateSkillCooldownUI("potion", p.cooldowns.potion, Config.POTION_COOLDOWN, false);
 
     drawMinimap();
+    updateChestLootPanel();
   }
 
   function updateSkillCooldownUI(key, rem, max, showText = true) {
@@ -315,6 +318,125 @@ window.Abyss.Systems.UI = (function () {
     });
   }
 
+  let lastChestRenderKey = "";
+
+  function updateChestLootPanel() {
+    const panel = el["chest-loot-panel"];
+    if (!panel) return;
+
+    const world = Systems.Combat.getWorld();
+    const ch = Systems.Combat.getActiveChestObject ? Systems.Combat.getActiveChestObject() : null;
+    if (!world || !ch || !ch.opened || !Array.isArray(ch.lootItems) || ch.lootItems.length === 0) {
+      if (!panel.classList.contains("hidden")) {
+        panel.classList.add("hidden");
+        lastChestRenderKey = "";
+      }
+      return;
+    }
+
+    panel.classList.remove("hidden");
+
+    const cap = Systems.CharacterAdapter.getInventoryCapacity();
+    const lc = world.lootChannel && world.lootChannel.active ? world.lootChannel : null;
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const potionsFull = !!(p && p.potions >= Config.POTION_CHARGES);
+
+    if (el["chest-loot-title"]) {
+      el["chest-loot-title"].textContent = ch.tier === "boss"
+        ? `👑 보스 상자 전리품 (${ch.lootItems.length})`
+        : `📦 보물상자 전리품 (${ch.lootItems.length})`;
+    }
+
+    if (el["chest-bag-badge"]) {
+      el["chest-bag-badge"].textContent = cap.full
+        ? `가방 ${cap.used}/${cap.max} (가득 참)`
+        : `가방 ${cap.used}/${cap.max}`;
+      el["chest-bag-badge"].classList.toggle("is-full", cap.full);
+    }
+
+    if (el["chest-loot-status"]) {
+      const msg = world.chestStatusMsg || (cap.full ? "인벤토리가 가득 차서 장비를 넣을 수 없습니다!" : "");
+      const stType = world.chestStatusMsg ? (world.chestStatusType || "info") : (cap.full ? "error" : "info");
+      el["chest-loot-status"].textContent = msg;
+      el["chest-loot-status"].className = `chest-loot-status ${msg ? "show" : ""} type-${stType}`;
+    }
+
+    const sig = [
+      ch.id,
+      ch.lootItems.map((it) => it.id).join(","),
+      cap.used, cap.max, cap.full ? 1 : 0,
+      potionsFull ? 1 : 0,
+      lc ? lc.lootId : ""
+    ].join("|");
+
+    if (sig !== lastChestRenderKey) {
+      lastChestRenderKey = sig;
+      el["chest-loot-list"].innerHTML = ch.lootItems.map((entry) => {
+        const rInfo = Config.RARITIES[entry.rarity] || Config.RARITIES.common;
+        const isChan = !!(lc && lc.lootId === entry.id);
+        const blockedFull = entry.kind === "item" && cap.full;
+        const blockedPotion = entry.kind === "potion" && potionsFull;
+        const timeSec = Number(entry.channelTime || 0.8).toFixed(1);
+
+        let btnHtml = "";
+        if (isChan) {
+          btnHtml = `<button type="button" class="chest-take-btn is-channeling" data-cancel-loot="1">취소</button>`;
+        } else if (blockedFull) {
+          btnHtml = `<button type="button" class="chest-take-btn is-full" data-take-loot="${entry.id}">가득 참</button>`;
+        } else if (blockedPotion) {
+          btnHtml = `<button type="button" class="chest-take-btn is-disabled" disabled>최대</button>`;
+        } else {
+          btnHtml = `<button type="button" class="chest-take-btn" data-take-loot="${entry.id}">넣기 (${timeSec}s)</button>`;
+        }
+
+        return `
+          <div class="chest-loot-row rarity-${entry.rarity} ${isChan ? "channeling" : ""}" data-loot-row="${entry.id}">
+            <div class="chest-loot-row-top">
+              <div class="chest-loot-meta">
+                <div class="chest-loot-name" style="color:${rInfo.color}">
+                  <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
+                  ${entry.icon} ${entry.name}
+                </div>
+                <div class="chest-loot-stat">${entry.statLine}</div>
+              </div>
+              ${btnHtml}
+            </div>
+            <div class="chest-chan-track ${isChan ? "" : "hidden"}" data-chan-track="${entry.id}">
+              <div class="chest-chan-fill" data-chan-fill="${entry.id}" style="background:${rInfo.color};width:0%"></div>
+              <span class="chest-chan-txt" data-chan-txt="${entry.id}">0.0 / ${timeSec}s</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      el["chest-loot-list"].querySelectorAll("[data-take-loot]").forEach((btn) => {
+        btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          Systems.Combat.startLootChannel(ch.id, btn.dataset.takeLoot);
+          updateChestLootPanel();
+        });
+      });
+
+      el["chest-loot-list"].querySelectorAll("[data-cancel-loot]").forEach((btn) => {
+        btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          Systems.Combat.cancelLootChannel("직접 취소");
+          updateChestLootPanel();
+        });
+      });
+    }
+
+    if (lc) {
+      const fill = el["chest-loot-list"].querySelector(`[data-chan-fill="${lc.lootId}"]`);
+      const txt = el["chest-loot-list"].querySelector(`[data-chan-txt="${lc.lootId}"]`);
+      const pct = Math.min(100, (lc.elapsed / Math.max(0.01, lc.duration)) * 100);
+      if (fill) fill.style.width = `${pct.toFixed(1)}%`;
+      if (txt) txt.textContent = `인벤토리에 넣는 중... ${Math.min(lc.elapsed, lc.duration).toFixed(1)}s / ${lc.duration.toFixed(1)}s`;
+    }
+  }
+
   // ==================== 모달 제어 ====================
   function hideAllModals() {
     [
@@ -387,7 +509,8 @@ window.Abyss.Systems.UI = (function () {
       });
     });
 
-    el["bag-count"].textContent = save.bag.length;
+    const cap = Systems.CharacterAdapter.getInventoryCapacity();
+    el["bag-count"].textContent = cap.full ? `${cap.used}/${cap.max} 가득 참!` : `${cap.used}/${cap.max}`;
     if (save.bag.length === 0) {
       el["bag-list"].innerHTML = `<div class="modal-desc" style="text-align:center;padding:14px 0;">보유 중인 여분 장비가 없습니다.</div>`;
     } else {

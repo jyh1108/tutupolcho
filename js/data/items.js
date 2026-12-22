@@ -17,12 +17,19 @@ window.Abyss.Data.Items = (function () {
 
   function rollRarity(stageIndex, isBossOrChest) {
     const r = Math.random();
-    const bonus = stageIndex * 0.08 + (isBossOrChest ? 0.22 : 0);
-    if (r < 0.03 + bonus * 0.16 && stageIndex >= 2) return "mythic";
-    if (r < 0.11 + bonus * 0.45) return "legendary";
-    if (r < 0.30 + bonus * 0.75) return "epic";
-    if (r < 0.65 + bonus * 0.5)  return "rare";
+    const bonus = stageIndex * 0.06 + (isBossOrChest ? 0.18 : 0);
+    if (r < 0.05 + bonus * 0.22) return "legendary";
+    if (r < 0.18 + bonus * 0.40) return "epic";
+    if (r < 0.40 + bonus * 0.42) return "rare";
+    if (r < 0.72 + bonus * 0.20) return "uncommon";
     return "common";
+  }
+
+  function getLootChannelTime(rarityKey) {
+    const times = Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.TIMES;
+    if (times && typeof times[rarityKey] === "number") return times[rarityKey];
+    const r = Config.RARITIES && Config.RARITIES[rarityKey];
+    return (r && typeof r.lootTime === "number") ? r.lootTime : 0.8;
   }
 
   function generateItem(stageIndex, isBossOrChest = false, forcedRarity = null) {
@@ -78,5 +85,5 @@ window.Abyss.Data.Items = (function () {
     };
   }
 
-  return { BASE_ITEMS, generateItem, getItemStats, getPowerScore, getEnhanceCost, createStarterGear };
+  return { BASE_ITEMS, generateItem, getItemStats, getPowerScore, getEnhanceCost, getLootChannelTime, createStarterGear };
 })();

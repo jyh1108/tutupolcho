@@ -96,8 +96,15 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         return Systems.Storage.addExp(amount);
       },
 
+      getInventoryCapacity() {
+        const s = Systems.Storage.get();
+        const max = Systems.Storage.getMaxBagSize ? Systems.Storage.getMaxBagSize() : 12;
+        const used = Array.isArray(s.bag) ? s.bag.length : 0;
+        return { used, max, full: used >= max };
+      },
+
       grantLoot(item) {
-        Systems.Storage.addItem(item);
+        return Systems.Storage.addItem(item);
       },
 
       onDungeonBossDefeated(stageIndex) {
@@ -157,8 +164,17 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     return getProvider().grantExp(amount);
   }
 
+  function getInventoryCapacity() {
+    const prov = getProvider();
+    if (prov.getInventoryCapacity) return prov.getInventoryCapacity();
+    const inv = prov.getInventory ? prov.getInventory() : [];
+    const max = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.MAX_SLOTS) || 12;
+    return { used: inv.length, max, full: inv.length >= max };
+  }
+
   function grantLoot(item) {
-    getProvider().grantLoot(item);
+    const res = getProvider().grantLoot(item);
+    return res && typeof res === "object" ? res : { ok: true };
   }
 
   function onDungeonBossDefeated(stageIndex) {
@@ -171,6 +187,7 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getCharacterStats,
     getEquipment,
     getInventory,
+    getInventoryCapacity,
     getUnlockedSkills,
     getUnlockedSkillList,
     getEquippedSkills,

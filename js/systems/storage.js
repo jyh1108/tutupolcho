@@ -137,14 +137,23 @@ window.Abyss.Systems.Storage = (function () {
     return true;
   }
 
+  function getMaxBagSize() {
+    return (Config.INVENTORY && Config.INVENTORY.MAX_SLOTS) || 12;
+  }
+
+  function isBagFull() {
+    const s = get();
+    return s.bag.length >= getMaxBagSize();
+  }
+
   function addItem(item) {
     const s = get();
-    s.bag.unshift(item);
-    if (s.bag.length > 48) {
-      const removed = s.bag.pop();
-      s.gold += Config.RARITIES[removed.rarity]?.salvageGold || 20;
+    if (s.bag.length >= getMaxBagSize()) {
+      return { ok: false, reason: "full" };
     }
+    s.bag.unshift(item);
     save();
+    return { ok: true };
   }
 
   function equipItem(uid) {
@@ -199,7 +208,7 @@ window.Abyss.Systems.Storage = (function () {
     let gained = 0;
     let count = 0;
     s.bag = s.bag.filter((item) => {
-      if (item.rarity === "common" || item.rarity === "rare") {
+      if (item.rarity === "common" || item.rarity === "uncommon" || item.rarity === "rare") {
         gained += Config.RARITIES[item.rarity].salvageGold;
         count++;
         return false;
@@ -268,6 +277,8 @@ window.Abyss.Systems.Storage = (function () {
     addExp,
     unlockSkillByPoint,
     equipSkillToSlot,
+    getMaxBagSize,
+    isBagFull,
     addItem,
     equipItem,
     enhanceEquipped,

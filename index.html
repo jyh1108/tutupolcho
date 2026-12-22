@@ -180,11 +180,19 @@
           </div>
         </div>
 
-        <div class="top-center-badge">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5b82e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/>
-          </svg>
-          <span id="top-center-title">로비</span>
+        <div class="top-center-stack">
+          <div class="top-center-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5b82e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/>
+            </svg>
+            <span id="top-center-title">로비</span>
+          </div>
+          <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
+            <span class="patch-pill-icon">📋</span>
+            <span class="patch-pill-label">패치노트</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.1</span>
+            <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
+          </button>
         </div>
 
         <div class="top-right-hud">
@@ -458,6 +466,19 @@
 
         <div id="room-banner" class="hidden">
           <div id="room-banner-title">전투 구역</div>
+
+        <!-- 보물상자 전리품 수동 선택 패널 (전투/이동 유지, 이동·피격 시 로딩 취소) -->
+        <div id="chest-loot-panel" class="chest-loot-panel hidden">
+          <div class="chest-loot-header">
+            <span id="chest-loot-title">📦 보물상자 전리품</span>
+            <div class="chest-loot-head-right">
+              <span id="chest-bag-badge" class="chest-bag-badge">가방 0/12</span>
+              <button type="button" id="btn-close-chest-loot" class="chest-close-btn" title="닫기">✕</button>
+            </div>
+          </div>
+          <div id="chest-loot-status" class="chest-loot-status"></div>
+          <div id="chest-loot-list" class="chest-loot-list"></div>
+        </div>
           <div id="room-banner-sub">모든 몬스터를 처치하면 상자 잠금이 풀립니다</div>
         </div>
 

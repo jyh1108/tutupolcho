@@ -1686,3 +1686,114 @@ body.in-dungeon .attack-btn.holding {
   font-size: 9px;
   color: #ffe8b0;
 }
+
+
+/* =========================================================
+   v11 IN-GAME CONTROLS: RAISED & ENLARGED ATTACK STICK + SUBTLE TRANSLUCENCY
+   ========================================================= */
+body.in-dungeon #hud-bottom {
+  height: 250px;
+}
+
+body.in-dungeon #joystick-zone {
+  left: 18px;
+  bottom: 42px;
+  width: 144px;
+  height: 144px;
+  opacity: 0.78;
+  transition: opacity 0.16s ease;
+}
+
+body.in-dungeon #joystick-zone:active {
+  opacity: 0.98;
+}
+
+body.in-dungeon #skill-cluster {
+  right: 16px;
+  bottom: 44px;
+  width: 244px;
+  height: 188px;
+  opacity: 0.80;
+  transition: opacity 0.16s ease;
+}
+
+body.in-dungeon #skill-cluster:has(.holding),
+body.in-dungeon #skill-cluster:active {
+  opacity: 0.98;
+}
+
+body.in-dungeon #game-viewport.landscape #joystick-zone {
+  left: 20px;
+  bottom: 30px;
+}
+
+body.in-dungeon #game-viewport.landscape #skill-cluster {
+  right: 18px;
+  bottom: 32px;
+}
+
+/* Raised & Enlarged Twin-Stick Attack Pad (comfortable thumb position off bottom bezel!) */
+body.in-dungeon .attack-btn {
+  right: 4px;
+  bottom: 18px;
+  width: 90px;
+  height: 90px;
+  border-width: 2.2px;
+}
+
+body.in-dungeon .attack-joy-knob {
+  width: 60px;
+  height: 60px;
+}
+
+body.in-dungeon .attack-joy-knob .skill-icon {
+  font-size: 24px;
+  margin-bottom: 11px;
+}
+
+/* Enlarged surrounding action buttons in a comfortable radial arc */
+body.in-dungeon .dash-btn {
+  right: 102px;
+  bottom: 12px;
+  width: 60px;
+  height: 60px;
+}
+body.in-dungeon .dash-btn .skill-icon {
+  font-size: 23px;
+  margin-bottom: 8px;
+}
+
+body.in-dungeon .q-btn {
+  right: 170px;
+  bottom: 34px;
+  width: 54px;
+  height: 54px;
+}
+
+body.in-dungeon .e-btn {
+  right: 138px;
+  bottom: 94px;
+  width: 56px;
+  height: 56px;
+}
+
+body.in-dungeon .ult-btn {
+  right: 70px;
+  bottom: 116px;
+  width: 62px;
+  height: 62px;
+}
+body.in-dungeon .ult-btn .skill-icon {
+  font-size: 24px;
+  margin-bottom: 7px;
+}
+
+body.in-dungeon .potion-btn {
+  right: 8px;
+  bottom: 122px;
+  width: 48px;
+  height: 48px;
+}
+body.in-dungeon .potion-btn .skill-icon {
+  font-size: 19px;
+}

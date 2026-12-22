@@ -595,55 +595,90 @@
   transform: translateY(1px);
 }
 
-/* Right Matchmaking & Dungeon Search Card */
+/* Right Renaissance Carved Stone Contract Plaque (Option B Dungeon Entry UI) */
 .match-card {
   position: relative;
   align-self: center;
-  width: clamp(202px, 22vw, 272px);
-  background: var(--panel-bg);
-  border: 2px solid var(--border-main);
-  border-radius: var(--radius-lg);
-  padding: 18px 12px 12px;
-  box-shadow: var(--shadow-arcade);
+  width: clamp(210px, 22.5vw, 276px);
+  background: linear-gradient(180deg, rgba(28, 23, 28, 0.94) 0%, rgba(16, 13, 18, 0.96) 100%);
+  border: 2px solid #7d6239;
+  border-radius: 6px;
+  padding: 20px 13px 13px;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 211, 139, 0.16),
+    inset 0 14px 24px rgba(0, 0, 0, 0.45),
+    0 10px 26px rgba(0, 0, 0, 0.72);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.match-card::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(181, 141, 76, 0.22);
+  border-radius: 3px;
+  pointer-events: none;
 }
 
 .match-card.searching {
-  border-color: var(--accent-gold);
-  box-shadow: 0 0 0 1px rgba(245, 184, 46, 0.35), var(--shadow-arcade);
+  border-color: #d9a64c;
+  box-shadow:
+    0 0 22px rgba(217, 166, 76, 0.28),
+    inset 0 0 0 1px rgba(244, 211, 139, 0.34),
+    0 10px 26px rgba(0, 0, 0, 0.78);
 }
+
+/* Wrought-iron brass corner rivets */
+.plaque-rivet {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f0cb7a 0%, #8f6729 65%, #3d2a10 100%);
+  border: 1px solid #09080c;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  z-index: 3;
+  pointer-events: none;
+}
+.plaque-rivet.tl { top: 6px; left: 6px; }
+.plaque-rivet.tr { top: 6px; right: 6px; }
+.plaque-rivet.bl { bottom: 6px; left: 6px; }
+.plaque-rivet.br { bottom: 6px; right: 6px; }
 
 .match-card-ribbon {
   position: absolute;
   top: -13px;
   left: 50%;
   transform: translateX(-50%);
-  background: var(--panel-solid);
-  border: 2px solid var(--border-light);
+  background: linear-gradient(180deg, #2b2329 0%, #171319 100%);
+  border: 1.8px solid #a88246;
   padding: 3px 16px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffffff;
+  border-radius: 3px;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #f4dfb2;
   white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.72);
+  z-index: 4;
 }
 
 .match-card.searching .match-card-ribbon {
-  border-color: var(--accent-gold);
-  color: var(--accent-gold);
+  border-color: #f0cb7a;
+  color: #fde68a;
 }
 
 .search-pulse-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-gold);
+  background: #ebb960;
   display: none;
   animation: radarPing 1s infinite;
 }
@@ -660,29 +695,31 @@
 .match-dungeon-preview {
   position: relative;
   width: 100%;
-  background: #0d0b10;
-  border: 2px solid #334155;
-  border-radius: var(--radius-md);
+  background: #0c0a0f;
+  border: 1.8px solid #594735;
+  border-radius: 4px;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.14s ease;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65);
+  transition: border-color 0.16s ease, transform 0.14s ease;
 }
 
 .match-dungeon-preview:hover {
-  border-color: var(--accent-gold);
+  border-color: #d9a64c;
 }
 
 .match-dungeon-thumb {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+  filter: contrast(1.06) brightness(0.92);
 }
 
 .match-diff-tag {
   position: absolute;
   top: 6px;
   right: 6px;
-  background: rgba(12, 16, 23, 0.88);
+  background: rgba(12, 10, 14, 0.88);
   border: 1.5px solid var(--accent-green);
   color: var(--accent-green);
   font-size: 10px;
@@ -693,33 +730,36 @@
 
 .match-change-hint {
   position: absolute;
-  bottom: 6px;
+  bottom: 48px;
   right: 6px;
-  background: rgba(12, 16, 23, 0.82);
-  color: #cbd5e1;
+  background: rgba(14, 11, 16, 0.84);
+  border: 1px solid rgba(217, 166, 76, 0.45);
+  color: #e8d5ae;
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 3px;
 }
 
 .match-dungeon-info {
   text-align: center;
-  padding: 8px 6px 9px;
-  background: #141219;
-  border-top: 1.5px solid #2b3749;
+  padding: 8px 8px 9px;
+  background: linear-gradient(180deg, #1b171d 0%, #120f15 100%);
+  border-top: 1.5px solid #594735;
 }
 
 .match-dungeon-name {
   font-size: clamp(14px, 1.45vw, 17px);
   font-weight: 900;
-  color: #ffffff;
+  color: #f8eed8;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
 }
 
 .match-dungeon-mode {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
-  color: var(--text-sub);
+  color: #b5a795;
   margin-top: 2px;
 }
 
@@ -728,9 +768,9 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  background: rgba(12, 17, 25, 0.9);
-  border: 1.5px solid rgba(245, 184, 46, 0.55);
-  border-radius: var(--radius-md);
+  background: rgba(14, 11, 16, 0.92);
+  border: 1.5px solid rgba(217, 166, 76, 0.58);
+  border-radius: 4px;
   padding: 7px 10px;
 }
 
@@ -739,23 +779,23 @@
 }
 
 .search-status-text {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
-  color: #fde68a;
+  color: #f3d796;
 }
 
 .search-timer-big {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
-  color: var(--accent-gold);
-  letter-spacing: 0.05em;
+  color: #ebb960;
+  letter-spacing: 0.06em;
 }
 
 .search-progress-rail {
   width: 100%;
   height: 4px;
-  background: #1e293b;
+  background: #241d26;
   border-radius: 2px;
   overflow: hidden;
 }
@@ -763,7 +803,7 @@
 .search-progress-scan {
   width: 42%;
   height: 100%;
-  background: var(--accent-gold);
+  background: linear-gradient(90deg, #8f6420, #f4d38b);
   animation: scanSlide 1.3s ease-in-out infinite;
 }
 
@@ -778,6 +818,29 @@
   flex-direction: column;
   gap: 1px;
   padding: 6px 10px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+
+#dnd-lobby-app .btn-match-action.btn-gold {
+  background: linear-gradient(180deg, #8c232d 0%, #571219 100%);
+  border: 2px solid #d4a34c;
+  color: #fdf2d6;
+  box-shadow: 0 3px 0 #26070a, inset 0 1px 0 rgba(255, 224, 150, 0.34);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+#dnd-lobby-app .btn-match-action.btn-gold:hover {
+  background: linear-gradient(180deg, #a62b37 0%, #6b1720 100%);
+  border-color: #f4d38b;
+  box-shadow: 0 3px 0 #26070a, 0 0 16px rgba(212, 163, 76, 0.36);
+}
+
+#dnd-lobby-app .btn-match-action.btn-danger {
+  background: linear-gradient(180deg, #382c32 0%, #1f181c 100%);
+  border: 2px solid #a8424d;
+  color: #ffd5da;
+  box-shadow: 0 3px 0 #0d0a0c;
 }
 
 .btn-match-action .main-lbl {
@@ -787,10 +850,111 @@
 }
 
 .btn-match-action .sub-lbl {
-  font-size: 11.5px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  opacity: 0.88;
+  color: #e6c687;
+  opacity: 0.92;
+}
+
+/* ===== MATCH FOUND CINEMATIC SEAL OVERLAY ===== */
+.match-found-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 460;
+  background: rgba(7, 5, 10, 0.78);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: mfFadeIn 0.2s ease;
+}
+
+@keyframes mfFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.match-found-plaque {
+  position: relative;
+  width: min(390px, 88vw);
+  background: linear-gradient(180deg, #211a22 0%, #120e14 100%);
+  border: 2.5px solid #d4a34c;
+  border-radius: 6px;
+  padding: 24px 22px 20px;
+  text-align: center;
+  box-shadow:
+    0 0 42px rgba(212, 163, 76, 0.35),
+    inset 0 0 0 1px rgba(244, 211, 139, 0.24),
+    0 14px 34px rgba(0, 0, 0, 0.85);
+  animation: mfStamp 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes mfStamp {
+  0% { opacity: 0; transform: scale(1.16); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.mf-crest {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #8f1d28 0%, #3d0b11 80%);
+  border: 2px solid #e6ba6a;
+  box-shadow: 0 0 18px rgba(217, 166, 76, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #fdf2d6;
+}
+
+.mf-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #c79a4b;
+  margin-bottom: 4px;
+}
+
+.mf-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff3d4;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 10px rgba(217, 166, 76, 0.45);
+  margin-bottom: 8px;
+}
+
+.mf-dungeon-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f4d38b;
+  margin-bottom: 4px;
+}
+
+.mf-dungeon-sub {
+  font-size: 12px;
+  color: #b8aa99;
+  margin-bottom: 14px;
+}
+
+.mf-bar-track {
+  width: 100%;
+  height: 6px;
+  background: #0d0a0f;
+  border: 1px solid #6b5230;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.mf-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #9c2b35 0%, #e6ba6a 100%);
+  transition: width 1.3s linear;
 }
 
 /* ===== BOTTOM NAVIGATION BAR (6 Evenly Aligned Tabs + Right Menu Button) ===== */
@@ -964,5 +1128,186 @@
   .lobby-bottom-bar {
     height: 48px;
     grid-template-columns: 1fr 48px;
+  }
+}
+
+
+/* =========================================================
+   v12 LOBBY REFINEMENTS:
+   - Character switch strictly on Lobby tab only
+   - Non-clipping matchmaking overlay inside dungeon preview
+   - High-visibility Renaissance brass "던전 변경" button
+   ========================================================= */
+#screen-lobby.in-subtab #btn-switch-char {
+  display: none !important;
+}
+
+#screen-lobby.in-subtab .lobby-top-bar {
+  padding-top: 6px;
+}
+
+#screen-lobby.in-subtab .profile-card {
+  padding: 4px 10px 4px 6px;
+  gap: 8px;
+}
+
+#screen-lobby.in-subtab .profile-emblem {
+  width: 32px;
+  height: 34px;
+}
+
+#screen-lobby.in-subtab .profile-meta {
+  min-width: 72px;
+  gap: 1px;
+}
+
+#screen-lobby.in-subtab .profile-lvl {
+  font-size: 9.5px;
+}
+
+#screen-lobby.in-subtab .profile-nick {
+  font-size: 13px;
+}
+
+/* Match Card: Never clip vertically when searching (overlay inside preview!) */
+.match-card {
+  max-height: calc(100% - 4px);
+  padding: 16px 11px 10px;
+  gap: 7px;
+}
+
+.match-dungeon-preview {
+  position: relative;
+}
+
+.match-dungeon-thumb {
+  display: block;
+  width: 100%;
+  height: clamp(64px, 16vh, 118px);
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+/* Search status overlays directly on top of dungeon preview -> 0px height growth! */
+.match-dungeon-preview .search-status-box {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(11, 9, 15, 0.90);
+  backdrop-filter: blur(2px);
+  border: 1.5px solid #d9a64c;
+  border-radius: 3px;
+  padding: 8px 10px;
+}
+
+.match-card.searching .match-dungeon-preview .search-status-box {
+  display: flex;
+}
+
+/* High-Visibility Clickable "던전 변경" Button */
+.btn-change-dungeon {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #2d2529 0%, #1b161c 100%);
+  border: 1.8px solid #c99a4b;
+  border-radius: 4px;
+  color: #f6dfa8;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0a080d, inset 0 1px 0 rgba(255, 228, 168, 0.2);
+  transition: all 0.14s ease;
+}
+
+.btn-change-dungeon:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3c3032 0%, #241d23 100%);
+  border-color: #f4d38b;
+  color: #fff6dc;
+  box-shadow: 0 2px 0 #0a080d, 0 0 10px rgba(217, 166, 76, 0.32);
+}
+
+.btn-change-dungeon:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-change-dungeon:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-change-dungeon .chg-arrow {
+  font-size: 11px;
+  color: #e6ba6a;
+  margin-left: 2px;
+}
+
+@media (max-height: 460px) {
+  .lobby-middle {
+    padding: 4px 10px 6px;
+  }
+  .match-card {
+    width: 198px;
+    padding: 12px 8px 8px;
+    gap: 5px;
+  }
+  .match-dungeon-thumb {
+    height: clamp(50px, 14vh, 72px);
+  }
+  .match-dungeon-info {
+    padding: 4px 5px 5px;
+  }
+  .match-dungeon-name {
+    font-size: 13px;
+  }
+  .match-dungeon-mode {
+    font-size: 9.5px;
+  }
+  .btn-change-dungeon {
+    min-height: 25px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .btn-match-action {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+  .btn-match-action .main-lbl {
+    font-size: 13.5px;
+  }
+  .btn-match-action .sub-lbl {
+    font-size: 10px;
+  }
+  .search-status-text {
+    font-size: 10.5px;
+  }
+  .search-timer-big {
+    font-size: 17px;
+  }
+}
+
+@media (max-height: 360px) {
+  .match-dungeon-thumb {
+    height: 44px;
+  }
+  .match-dungeon-mode {
+    display: none;
+  }
+  .btn-change-dungeon {
+    min-height: 23px;
+    font-size: 10.5px;
+  }
+  .btn-match-action {
+    min-height: 32px;
   }
 }

@@ -45,7 +45,7 @@
       <div class="login-shell">
         <div class="login-badge-row">
           <span class="virtual-pill"><span class="dot"></span>가상 로그인</span>
-          <span class="build-tag">POLCHO × TUTURU</span>
+          <span class="build-tag">POLCHO × TUTURU <strong id="login-version-badge" class="login-ver-pill">v12</strong></span>
         </div>
 
         <div class="game-title-block">
@@ -80,6 +80,7 @@
 
         <p class="login-footnote">※ 로그인하면 가로 전체화면 모드로 자동 전환됩니다.</p>
       </div>
+      <div id="login-corner-ver" class="login-corner-ver">BUILD v12</div>
     </section>
 
     <!-- SCREEN 2: ARCADE LOADING -->
@@ -94,7 +95,8 @@
             <path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/>
           </svg>
         </div>
-        <div class="loading-title">다크 앤 던전</div>
+        <div id="loading-title" class="loading-title">다크 앤 던전</div>
+        <div id="loading-sub" class="loading-sub">DARK &amp; DUNGEON</div>
         <div class="loading-bar-frame">
           <div id="loading-bar-fill" class="loading-bar-fill"></div>
         </div>
@@ -229,28 +231,39 @@
           </form>
         </section>
 
-        <!-- Right: Selected Dungeon & Matchmaking Card -->
+        <!-- Right: Renaissance Carved Stone Contract Plaque (Dungeon Entry UI) -->
         <aside id="match-card" class="match-card">
+          <span class="plaque-rivet tl" aria-hidden="true"></span>
+          <span class="plaque-rivet tr" aria-hidden="true"></span>
+          <span class="plaque-rivet bl" aria-hidden="true"></span>
+          <span class="plaque-rivet br" aria-hidden="true"></span>
           <div class="match-card-ribbon">
             <span class="search-pulse-dot"></span>
-            <span id="match-ribbon-text">던전 선택</span>
+            <span id="match-ribbon-text">던전 의뢰</span>
           </div>
 
-          <div id="match-dungeon-preview" class="match-dungeon-preview" title="클릭해서 던전 변경">
+          <div id="match-dungeon-preview" class="match-dungeon-preview" title="던전 변경">
             <img id="match-dungeon-thumb" class="match-dungeon-thumb" src="" alt="던전 미리보기" />
             <span id="match-diff-tag" class="match-diff-tag">초급</span>
-            <span class="match-change-hint">변경 ▸</span>
             <div class="match-dungeon-info">
               <div id="match-dungeon-name" class="match-dungeon-name">고블린 동굴</div>
               <div id="match-dungeon-mode" class="match-dungeon-mode">1-1 지하 납골당 · 6×6 던전</div>
             </div>
+            <!-- Overlay inside preview so matchmaking NEVER grows card height or clips UI -->
+            <div class="search-status-box">
+              <div id="search-status-text" class="search-status-text">던전 탐색 중...</div>
+              <div id="search-timer-big" class="search-timer-big">+00:00</div>
+              <div class="search-progress-rail"><div class="search-progress-scan"></div></div>
+            </div>
           </div>
 
-          <div class="search-status-box">
-            <div id="search-status-text" class="search-status-text">던전 탐색 중...</div>
-            <div id="search-timer-big" class="search-timer-big">+00:00</div>
-            <div class="search-progress-rail"><div class="search-progress-scan"></div></div>
-          </div>
+          <button type="button" id="btn-change-dungeon" class="btn-change-dungeon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>
+            </svg>
+            <span>던전 변경</span>
+            <span class="chg-arrow">▾</span>
+          </button>
 
           <button type="button" id="btn-match-action" class="btn-arcade btn-gold btn-match-action">
             <span id="match-btn-main" class="main-lbl">매치 메이킹</span>
@@ -323,6 +336,22 @@
     </section>
 
     <!-- LOBBY MODAL BACKDROP -->
+    <!-- MATCH FOUND CINEMATIC SEAL OVERLAY (Before Dungeon Loading Screen) -->
+    <div id="match-found-overlay" class="match-found-overlay hidden" role="status" aria-live="assertive">
+      <div class="match-found-plaque">
+        <span class="plaque-rivet tl" aria-hidden="true"></span>
+        <span class="plaque-rivet tr" aria-hidden="true"></span>
+        <span class="plaque-rivet bl" aria-hidden="true"></span>
+        <span class="plaque-rivet br" aria-hidden="true"></span>
+        <div class="mf-crest">⚔</div>
+        <div class="mf-eyebrow">DUNGEON CONTRACT SEALED</div>
+        <h2 class="mf-title">매칭 완료!</h2>
+        <div id="mf-dungeon-name" class="mf-dungeon-name">고블린 동굴</div>
+        <div id="mf-dungeon-sub" class="mf-dungeon-sub">잠시 후 던전 로딩 화면으로 이동합니다...</div>
+        <div class="mf-bar-track"><div id="mf-bar-fill" class="mf-bar-fill"></div></div>
+      </div>
+    </div>
+
     <div id="modal-backdrop" class="modal-backdrop hidden"></div>
   </div>
 

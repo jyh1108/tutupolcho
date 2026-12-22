@@ -548,6 +548,7 @@ window.Abyss.Systems.Combat = (function () {
   // ==================== 로컬 플레이어 이동 & 100% 수동 공격 ====================
   function updateLocalPlayer(p, dt, mv) {
     if (p.invulnTimer > 0) p.invulnTimer -= dt;
+    if (p.contactInvulnTimer > 0) p.contactInvulnTimer = Math.max(0, p.contactInvulnTimer - dt);
     if (p.attackAnim && p.attackAnim.active) {
       p.attackAnim.timer -= dt;
       if (p.attackAnim.timer <= 0) {
@@ -603,50 +604,55 @@ window.Abyss.Systems.Combat = (function () {
   function updateRoomMonsters(room, p, dt) {
     for (const e of room.enemies) {
       if (e.hitFlash > 0) e.hitFlash -= dt;
-      e.animPhase += dt * (e.behavior === "swooper" ? 8.5 : 4.4);
+      e.animPhase += dt * (e.behavior === "swooper" ? 8.2 : 4.2);
 
       const d = Utils.dist(e.x, e.y, p.x, p.y);
       const ang = Utils.angle(e.x, e.y, p.x, p.y);
 
+      // 멈춰서 쏘지 않고 천천히 계속 플레이어 쪽으로 접근 (해골 궁수도 일정 거리까지 접근 후 천천히 횡이동)
       if (e.behavior === "ranged_kiter") {
-        if (d > e.preferredDist + 30) {
+        const keepDist = e.preferredDist || 165;
+        if (d > keepDist) {
           e.x += Math.cos(ang) * e.speed * dt;
           e.y += Math.sin(ang) * e.speed * dt;
-        } else if (d < e.preferredDist - 36) {
-          e.x -= Math.cos(ang) * e.speed * 0.9 * dt;
-          e.y -= Math.sin(ang) * e.speed * 0.9 * dt;
         } else {
-          e.x += Math.cos(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.65 * dt;
-          e.y += Math.sin(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.65 * dt;
+          // 일정 거리 안에 들어오면 멈추지 않고 천천히 측면 이동 (조금씩 거리 유지)
+          const strafeAng = ang + (Math.PI / 2) * e.strafeDir;
+          e.x += Math.cos(strafeAng) * e.speed * 0.65 * dt;
+          e.y += Math.sin(strafeAng) * e.speed * 0.65 * dt;
         }
       } else if (e.behavior === "swooper") {
-        const wobble = Math.sin(e.animPhase) * 0.85;
-        e.x += Math.cos(ang + wobble) * e.speed * dt;
-        e.y += Math.sin(ang + wobble) * e.speed * dt;
-      } else if (e.behavior === "skirmisher") {
-        const side = Math.sin(e.animPhase * 0.75) * 0.5;
-        if (d > e.preferredDist) {
-          e.x += Math.cos(ang + side) * e.speed * dt;
-          e.y += Math.sin(ang + side) * e.speed * dt;
-        } else {
-          e.x += Math.cos(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.92 * dt;
-          e.y += Math.sin(ang + Math.PI / 2 * e.strafeDir) * e.speed * 0.92 * dt;
+        // 박쥐: 좌우로 부드럽게 흔들리며 플레이어에게 꾸준히 접근
+        if (d > 4) {
+          const wobble = Math.sin(e.animPhase) * 0.5;
+          e.x += Math.cos(ang + wobble) * e.speed * dt;
+          e.y += Math.sin(ang + wobble) * e.speed * dt;
+        }
+      } else if (e.behavior === "slime_blob") {
+        // 슬라임: 통통 튀는 리듬으로 천천히 계속 접근
+        if (d > 4) {
+          const hop = 0.82 + Math.abs(Math.sin(e.animPhase)) * 0.3;
+          e.x += Math.cos(ang) * e.speed * hop * dt;
+          e.y += Math.sin(ang) * e.speed * hop * dt;
         }
       } else {
-        if (d > e.preferredDist) {
+        // 해골 검사, 좀비: 플레이어 쪽으로 꾸준히 접근
+        if (d > 4) {
           e.x += Math.cos(ang) * e.speed * dt;
           e.y += Math.sin(ang) * e.speed * dt;
         }
       }
       clampToArena(e);
 
+      // 몸통 접촉 데미지 (피격 쿨다운/무적 시간 적용)
       if (d < e.radius + p.radius - 2) {
-        damagePlayer(p, e.contactDmg, e.x, e.y);
+        damagePlayer(p, e.contactDmg, e.x, e.y, { isContact: true });
       }
 
+      // 5종 모두 느린 탄막 발사 (긴 발사 간격 2.8~3.6초)
       e.fireTimer -= dt;
-      if (e.fireTimer <= 0 && d < 540) {
-        e.fireTimer = e.fireCd * Utils.rand(0.86, 1.16);
+      if (e.fireTimer <= 0 && d < 620) {
+        e.fireTimer = e.fireCd * Utils.rand(0.92, 1.08);
         executeMonsterAttack(e, p, ang, d);
       }
     }
@@ -654,7 +660,7 @@ window.Abyss.Systems.Combat = (function () {
 
   function executeMonsterAttack(e, p, aim, distToPlayer) {
     if (e.isElite) {
-      // 엘리트 강화 패턴 (체력과 패턴 강화, 확정 레어 드랍 없음)
+      // 엘리트 강화 패턴 유지 (체력과 패턴 강화, 확정 레어 드랍 없음)
       if (e.behavior === "ranged_kiter") {
         [-0.28, -0.14, 0, 0.14, 0.28].forEach((off) => {
           spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed * 1.15, e.atk, e.bulletColor, 8);
@@ -668,6 +674,7 @@ window.Abyss.Systems.Combat = (function () {
           spawnEnemyBullet(e.x, e.y, aim + (Math.PI * 2 * i) / 8, e.bulletSpeed * 0.95, e.atk * 0.9, e.bulletColor, 8);
         }
       } else {
+        // 엘리트 슬라임 / 엘리트 박쥐
         [-0.3, -0.1, 0.1, 0.3].forEach((off) => {
           spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed * 1.1, e.atk, e.bulletColor, 8);
         });
@@ -679,39 +686,35 @@ window.Abyss.Systems.Combat = (function () {
       return;
     }
 
-    // 일반 몬스터 공격 (위협적인 탄속/패턴)
-    if (e.behavior === "ranged_kiter") {
-      [-0.08, 0.08].forEach((off) => {
+    // 일반 5종 탄막 패턴 (느린 탄속 120~170, 충분히 회피 가능)
+    if (e.behavior === "slime_blob") {
+      // 슬라임: 3갈래 느린 점액 탄막
+      [-0.28, 0, 0.28].forEach((off) => {
+        spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk, e.bulletColor, 8);
+      });
+    } else if (e.behavior === "ranged_kiter") {
+      // 해골 궁수: 2갈래 느린 조준 화살탄
+      [-0.09, 0.09].forEach((off) => {
         spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk, e.bulletColor, 7);
       });
     } else if (e.behavior === "melee_cleave") {
-      if (distToPlayer < 160) {
+      // 해골 검사: 2갈래 검기 탄막 + 근접 부채꼴 베기 예고
+      if (distToPlayer < 140) {
         world.telegraphs.push({
-          type: "cone", x: e.x, y: e.y, angle: aim, spread: 0.85, radius: 125,
-          elapsed: 0, duration: 0.68, damage: e.atk * 1.1
+          type: "cone", x: e.x, y: e.y, angle: aim, spread: 0.85, radius: 120,
+          elapsed: 0, duration: 0.72, damage: e.atk * 1.05
         });
       }
-      [-0.14, 0.14].forEach((off) => {
+      [-0.18, 0.18].forEach((off) => {
         spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk * 0.9, e.bulletColor, 7);
       });
     } else if (e.behavior === "tank_shambler") {
-      world.telegraphs.push({
-        type: "circle", x: p.x, y: p.y, radius: 44,
-        elapsed: 0, duration: 0.85, damage: e.atk * 1.05
-      });
+      // 좀비: 4방향 느린 독구슬 탄막
       for (let i = 0; i < 4; i++) {
         spawnEnemyBullet(e.x, e.y, aim + (Math.PI * 2 * i) / 4, e.bulletSpeed, e.atk * 0.85, e.bulletColor, 8);
       }
-    } else if (e.behavior === "curse_caster") {
-      [-0.22, 0, 0.22].forEach((off) => {
-        spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk, e.bulletColor, 8);
-      });
-    } else if (e.behavior === "skirmisher") {
-      [-0.12, 0.12].forEach((off) => {
-        spawnEnemyBullet(e.x, e.y, aim + off, e.bulletSpeed, e.atk, e.bulletColor, 7);
-      });
     } else {
-      // bat swooper
+      // 박쥐: 조준 음파탄
       spawnEnemyBullet(e.x, e.y, aim, e.bulletSpeed, e.atk, e.bulletColor, 7);
     }
   }
@@ -740,7 +743,7 @@ window.Abyss.Systems.Combat = (function () {
     }
 
     if (d < b.radius + p.radius - 4) {
-      damagePlayer(p, b.contactDmg, b.x, b.y);
+      damagePlayer(p, b.contactDmg, b.x, b.y, { isContact: true });
     }
 
     b.attackTimer -= dt;
@@ -806,7 +809,7 @@ window.Abyss.Systems.Combat = (function () {
   function spawnEnemyBullet(x, y, angle, speed, damage, color, radius = 7) {
     world.enemyBullets.push({
       x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      damage, color, radius, life: 5.2
+      damage, color, radius, life: 7.0
     });
   }
 
@@ -909,8 +912,10 @@ window.Abyss.Systems.Combat = (function () {
     Systems.CharacterAdapter.grantExp(24 + world.stage.index * 10);
   }
 
-  function damagePlayer(p, rawDmg, srcX = null, srcY = null) {
-    if (p.invulnTimer > 0 || p.hp <= 0) return;
+  function damagePlayer(p, rawDmg, srcX = null, srcY = null, opts = null) {
+    const isContact = !!(opts && opts.isContact);
+    if (p.hp <= 0 || p.invulnTimer > 0) return;
+    if (isContact && (p.contactInvulnTimer || 0) > 0) return;
 
     // 포탈 채널링은 Config.PORTAL.CANCEL_ON_HIT === false 이므로 피격 시 끊기지 않음
     if (Config.PORTAL.CANCEL_ON_HIT) {
@@ -920,7 +925,10 @@ window.Abyss.Systems.Combat = (function () {
     }
 
     let dmg = Math.max(18, Math.round(rawDmg - p.def * 0.45));
-    p.invulnTimer = 0.52;
+    p.invulnTimer = isContact ? 0.68 : 0.55;
+    if (isContact) {
+      p.contactInvulnTimer = 0.85;
+    }
 
     if (p.shield > 0) {
       const absorbed = Math.min(p.shield, dmg);

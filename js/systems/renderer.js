@@ -1089,15 +1089,20 @@ window.Abyss.Systems.Renderer = (function () {
 
     const curWorld = Systems.Combat.getWorld();
     const frozenIntro = !!(curWorld && curWorld.intro && curWorld.intro.active);
-    const bob = frozenIntro ? 0 : Math.sin(e.animPhase) * (e.typeKey === "bat" ? 6 : 2.5);
+    const isSlime = e.typeKey === "slime";
+    const bounce = frozenIntro ? 0 : Math.sin(e.animPhase);
+    const bob = frozenIntro ? 0 : (isSlime ? -Math.max(0, -bounce) * 5.5 : bounce * (e.typeKey === "bat" ? 6 : 2.5));
     ctx.save();
     ctx.translate(0, bob);
+    if (isSlime && !frozenIntro) {
+      ctx.scale(1 + bounce * 0.08, 1 - bounce * 0.08);
+    }
 
-    const customSprite = Systems.Assets.get("monster_" + e.typeKey);
+    const customSprite = (e.spriteKey && Systems.Assets.get(e.spriteKey)) || Systems.Assets.get("monster_" + e.typeKey);
     if (customSprite) {
       if (e.hitFlash > 0) ctx.filter = "brightness(2.3)";
-      const sz = e.radius * 2.6;
-      ctx.drawImage(customSprite, -sz / 2, -sz / 2, sz, sz);
+      const sz = e.radius * (isSlime ? 2.85 : 2.6);
+      ctx.drawImage(customSprite, -sz / 2, -sz / 2 - (isSlime ? 4 : 0), sz, sz);
     } else {
       drawFantasyMonsterVector(e, time);
     }
@@ -1129,7 +1134,21 @@ window.Abyss.Systems.Renderer = (function () {
     const main = flash ? "#ffffff" : e.primaryColor;
     const acc = flash ? "#ffffff" : e.accentColor;
 
-    if (e.typeKey === "skeleton_warrior" || e.typeKey === "skeleton_archer") {
+    if (e.typeKey === "slime") {
+      ctx.fillStyle = main;
+      ctx.strokeStyle = "#162918";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 2, r * 0.88, Math.PI, 0);
+      ctx.quadraticCurveTo(r * 0.95, r * 0.82, 0, r * 0.82);
+      ctx.quadraticCurveTo(-r * 0.95, r * 0.82, -r * 0.88, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffe86b";
+      ctx.beginPath(); ctx.arc(-r * 0.28, -r * 0.08, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.28, -r * 0.08, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else if (e.typeKey === "skeleton_warrior" || e.typeKey === "skeleton_archer") {
       ctx.fillStyle = "#2b2538";
       ctx.beginPath(); ctx.arc(0, 3, r * 0.65, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = main;

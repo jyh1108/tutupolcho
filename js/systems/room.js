@@ -115,9 +115,21 @@ window.Abyss.Systems.Room = (function () {
     const cdMult = isElite ? mod.fireCdMult : 1;
     const goldMult = isElite ? mod.goldMult : 1;
 
+    let spriteKey = base.spriteKey || null;
+    let bulletColor = base.bulletColor;
+    if (Array.isArray(base.spriteKeys) && base.spriteKeys.length > 0) {
+      spriteKey = isElite ? "slime_lava" : Utils.pick(base.spriteKeys);
+      if (spriteKey === "slime_green") bulletColor = "#63ff6b";
+      else if (spriteKey === "slime_purple") bulletColor = "#c85cff";
+      else if (spriteKey === "slime_lava") bulletColor = "#ff6a2b";
+    }
+
+    const finalFireCd = base.fireCd * cdMult;
+
     return {
       id: Utils.uid(),
       typeKey: base.id,
+      spriteKey,
       name: isElite ? mod.prefix + base.name : base.name,
       behavior: base.behavior,
       isElite: !!isElite,
@@ -130,9 +142,9 @@ window.Abyss.Systems.Room = (function () {
       speed: base.speed * spMult,
       radius: Math.round(base.radius * radMult),
       preferredDist: base.preferredDist,
-      fireCd: base.fireCd * cdMult,
-      fireTimer: Utils.rand(0.75, base.fireCd * cdMult + 0.6),
-      bulletColor: base.bulletColor,
+      fireCd: finalFireCd,
+      fireTimer: Utils.rand(1.2, finalFireCd),
+      bulletColor,
       bulletSpeed: base.bulletSpeed,
       primaryColor: base.primaryColor,
       accentColor: base.accentColor,

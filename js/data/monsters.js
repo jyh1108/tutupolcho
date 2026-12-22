@@ -1,78 +1,81 @@
 /**
- * 다크 판타지 던전 몬스터 & 엘리트 & 보스 데이터베이스 (v3.1 밸런스 상향)
- * - 기본 몬스터 6종: 해골 전사, 고블린, 좀비, 해골 궁수, 박쥐, 미라
- * - 엘리트: 비네임드 중간보스 (체력/패턴 대폭 강화, 고급 아이템 확정 드랍 없음)
- * - 보스: 리치 / 미노타우로스
+ * 다크 판타지 던전 몬스터 & 엘리트 & 보스 데이터베이스
+ * - 기본 몬스터 5종: 슬라임, 해골 검사, 해골 궁수, 좀비, 박쥐
+ * - 느린 이동속도(36~75), 느린 탄막(120~170), 긴 발사 간격(2.8~3.6초)
+ * - 엘리트: 비네임드 중간보스 (체력/패턴 강화, 고급 아이템 확정 드랍 없음)
+ * - 보스: 리치 / 미노타우로스 유지
  */
 window.Abyss.Data.Monsters = {
   TYPES: {
+    slime: {
+      id: "slime",
+      name: "슬라임",
+      behavior: "slime_blob",
+      spriteKey: "slime_green",
+      spriteKeys: ["slime_green", "slime_purple", "slime_lava"],
+      hp: 720,
+      atk: 95,
+      contactDmg: 105,
+      speed: 38,
+      radius: 21,
+      preferredDist: 0,
+      fireCd: 3.2,
+      bulletColor: "#63ff6b",
+      bulletSpeed: 132,
+      primaryColor: "#58c963",
+      accentColor: "#b8ff7a",
+      gold: 22
+    },
     skeleton_warrior: {
       id: "skeleton_warrior",
-      name: "해골 전사",
+      name: "해골 검사",
       behavior: "melee_cleave",
       hp: 940,
-      atk: 120,
+      atk: 118,
       contactDmg: 125,
-      speed: 102,
+      speed: 55,
       radius: 22,
-      preferredDist: 44,
-      fireCd: 1.75,
+      preferredDist: 0,
+      fireCd: 3.1,
       bulletColor: "#e6e0c8",
-      bulletSpeed: 215,
+      bulletSpeed: 145,
       primaryColor: "#d9d4c7",
       accentColor: "#8f3434",
       gold: 26
-    },
-    goblin: {
-      id: "goblin",
-      name: "고블린",
-      behavior: "skirmisher",
-      hp: 690,
-      atk: 102,
-      contactDmg: 98,
-      speed: 136,
-      radius: 18,
-      preferredDist: 82,
-      fireCd: 1.55,
-      bulletColor: "#9ee861",
-      bulletSpeed: 255,
-      primaryColor: "#5e9c46",
-      accentColor: "#c99749",
-      gold: 24
-    },
-    zombie: {
-      id: "zombie",
-      name: "좀비",
-      behavior: "tank_shambler",
-      hp: 1480,
-      atk: 138,
-      contactDmg: 148,
-      speed: 66,
-      radius: 25,
-      preferredDist: 34,
-      fireCd: 2.25,
-      bulletColor: "#78c95b",
-      bulletSpeed: 165,
-      primaryColor: "#5c7557",
-      accentColor: "#7f3548",
-      gold: 30
     },
     skeleton_archer: {
       id: "skeleton_archer",
       name: "해골 궁수",
       behavior: "ranged_kiter",
       hp: 760,
-      atk: 124,
-      contactDmg: 82,
-      speed: 88,
+      atk: 120,
+      contactDmg: 85,
+      speed: 48,
       radius: 20,
-      preferredDist: 210,
-      fireCd: 1.55,
+      preferredDist: 165,
+      fireCd: 2.85,
       bulletColor: "#f0d48a",
-      bulletSpeed: 305,
+      bulletSpeed: 168,
       primaryColor: "#cfc9b8",
       accentColor: "#597d4d",
       gold: 28
+    },
+    zombie: {
+      id: "zombie",
+      name: "좀비",
+      behavior: "tank_shambler",
+      hp: 1480,
+      atk: 132,
+      contactDmg: 148,
+      speed: 36,
+      radius: 25,
+      preferredDist: 0,
+      fireCd: 3.55,
+      bulletColor: "#78c95b",
+      bulletSpeed: 122,
+      primaryColor: "#5c7557",
+      accentColor: "#7f3548",
+      gold: 30
     },
     bat: {
       id: "bat",
@@ -81,50 +84,32 @@ window.Abyss.Data.Monsters = {
       hp: 580,
       atk: 92,
       contactDmg: 96,
-      speed: 150,
+      speed: 75,
       radius: 16,
-      preferredDist: 48,
-      fireCd: 1.75,
+      preferredDist: 0,
+      fireCd: 2.95,
       bulletColor: "#c96eff",
-      bulletSpeed: 245,
+      bulletSpeed: 156,
       primaryColor: "#462f59",
       accentColor: "#ff5c7a",
       gold: 20
-    },
-    mummy: {
-      id: "mummy",
-      name: "미라",
-      behavior: "curse_caster",
-      hp: 1260,
-      atk: 132,
-      contactDmg: 128,
-      speed: 74,
-      radius: 23,
-      preferredDist: 145,
-      fireCd: 1.9,
-      bulletColor: "#d9b968",
-      bulletSpeed: 190,
-      primaryColor: "#c9ba93",
-      accentColor: "#8a5bd6",
-      gold: 32
     }
   },
 
   BASIC_POOL: [
+    "slime",
     "skeleton_warrior",
-    "goblin",
-    "zombie",
     "skeleton_archer",
-    "bat",
-    "mummy"
+    "zombie",
+    "bat"
   ],
 
   ELITE_CANDIDATES: [
+    "slime",
     "skeleton_warrior",
-    "goblin",
-    "zombie",
     "skeleton_archer",
-    "mummy"
+    "zombie",
+    "bat"
   ],
 
   // 엘리트는 네임드가 아니며 좋은 템 확정 드랍 없음 (체력과 패턴만 강하게)

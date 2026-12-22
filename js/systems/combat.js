@@ -39,12 +39,13 @@ window.Abyss.Systems.Combat = (function () {
 
       intro: {
         active: true,
-        phase: "countdown", // "countdown" | "opening" | "done"
-        timer: 3.18,
+        phase: "hold", // "hold" (dark stillness) -> "countdown" (3-2-1) -> "opening" -> "done"
+        holdTimer: 1.15,
+        holdDuration: 1.15,
+        timer: 3.05,
         lastCount: 4,
         beatElapsed: 0,
         gateOpenProgress: 0,
-        openBannerTimer: 0,
         roomId: localPlayer ? localPlayer.roomId : null,
         cageX: localPlayer ? localPlayer.x : Config.ARENA.CX,
         cageY: localPlayer ? localPlayer.y : Config.ARENA.CY + 80,
@@ -420,19 +421,9 @@ window.Abyss.Systems.Combat = (function () {
 
     const mv = Systems.Input.getMoveVector();
 
-    // === 던전 입장 철창 대기 & 3·2·1 르네상스 카운트다운 (몬스터 완전 정지) ===
-    if (world.intro && world.intro.phase === "countdown") {
+    // === 던전 입장 철창 대기 (어두운 정적 hold -> 순수 3·2·1 카운트다운 -> 말 없이 철창 개방) ===
+    if (world.intro && (world.intro.phase === "hold" || world.intro.phase === "countdown")) {
       const intro = world.intro;
-      intro.timer -= dt;
-      intro.beatElapsed += dt;
-
-      const curNum = Math.min(3, Math.max(1, Math.ceil(intro.timer)));
-      if (intro.timer > 0 && curNum < intro.lastCount) {
-        intro.lastCount = curNum;
-        intro.beatElapsed = 0;
-        if (Systems.Audio.playCountdownBell) Systems.Audio.playCountdownBell(curNum);
-        addShake(0.09, 2.5);
-      }
 
       // 플레이어는 철창 내부에서 살짝 이동/시선 전환만 가능 (공격·스킬·대시·이탈 불가)
       p.isMoving = !!(mv && mv.active);
@@ -448,14 +439,38 @@ window.Abyss.Systems.Combat = (function () {
       p.y = Utils.clamp(p.y, intro.cageY - padY, intro.cageY + padY);
       Systems.Input.consumeAttackTap();
 
+      if (intro.phase === "hold") {
+        intro.holdTimer -= dt;
+        if (intro.holdTimer <= 0) {
+          intro.holdTimer = 0;
+          intro.phase = "countdown";
+          intro.timer = 3.05;
+          intro.lastCount = 4;
+          intro.beatElapsed = 0;
+        }
+        updateEffects(dt);
+        return null;
+      }
+
+      // phase === "countdown"
+      intro.timer -= dt;
+      intro.beatElapsed += dt;
+
+      const curNum = Math.min(3, Math.max(1, Math.ceil(intro.timer)));
+      if (intro.timer > 0 && curNum < intro.lastCount) {
+        intro.lastCount = curNum;
+        intro.beatElapsed = 0;
+        if (Systems.Audio.playCountdownBell) Systems.Audio.playCountdownBell(curNum);
+        addShake(0.08, 2.2);
+      }
+
       if (intro.timer <= 0) {
         intro.timer = 0;
         intro.active = false;
         intro.phase = "opening";
         intro.gateOpenProgress = 0;
-        intro.openBannerTimer = 1.05;
         if (Systems.Audio.playGateOpen) Systems.Audio.playGateOpen();
-        addShake(0.26, 6.0);
+        addShake(0.24, 5.5);
         for (let i = 0; i < 4; i++) {
           const sx = intro.cageX + (i % 2 === 0 ? -intro.cageHalfW : intro.cageHalfW);
           const sy = intro.cageY + (i < 2 ? -intro.cageHalfH : intro.cageHalfH);
@@ -468,12 +483,11 @@ window.Abyss.Systems.Combat = (function () {
       return null;
     }
 
-    // 철창이 위로 열리며 사라지는 전환 애니메이션 (전투는 즉시 개시)
+    // 철창이 위로 열리며 사라지는 전환 애니메이션 (아무 문구 없이 즉시 전투 개시)
     if (world.intro && world.intro.phase === "opening") {
       const intro = world.intro;
-      intro.gateOpenProgress = Math.min(1, intro.gateOpenProgress + dt / 0.54);
-      intro.openBannerTimer = Math.max(0, intro.openBannerTimer - dt);
-      if (intro.gateOpenProgress >= 1 && intro.openBannerTimer <= 0) {
+      intro.gateOpenProgress = Math.min(1, intro.gateOpenProgress + dt / 0.52);
+      if (intro.gateOpenProgress >= 1) {
         intro.phase = "done";
       }
     }

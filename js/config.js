@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v11",
+  APP_VERSION: "v12",
   CANVAS_WIDTH: 540,
   CANVAS_HEIGHT: 960,
 

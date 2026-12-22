@@ -1130,3 +1130,184 @@
     grid-template-columns: 1fr 48px;
   }
 }
+
+
+/* =========================================================
+   v12 LOBBY REFINEMENTS:
+   - Character switch strictly on Lobby tab only
+   - Non-clipping matchmaking overlay inside dungeon preview
+   - High-visibility Renaissance brass "던전 변경" button
+   ========================================================= */
+#screen-lobby.in-subtab #btn-switch-char {
+  display: none !important;
+}
+
+#screen-lobby.in-subtab .lobby-top-bar {
+  padding-top: 6px;
+}
+
+#screen-lobby.in-subtab .profile-card {
+  padding: 4px 10px 4px 6px;
+  gap: 8px;
+}
+
+#screen-lobby.in-subtab .profile-emblem {
+  width: 32px;
+  height: 34px;
+}
+
+#screen-lobby.in-subtab .profile-meta {
+  min-width: 72px;
+  gap: 1px;
+}
+
+#screen-lobby.in-subtab .profile-lvl {
+  font-size: 9.5px;
+}
+
+#screen-lobby.in-subtab .profile-nick {
+  font-size: 13px;
+}
+
+/* Match Card: Never clip vertically when searching (overlay inside preview!) */
+.match-card {
+  max-height: calc(100% - 4px);
+  padding: 16px 11px 10px;
+  gap: 7px;
+}
+
+.match-dungeon-preview {
+  position: relative;
+}
+
+.match-dungeon-thumb {
+  display: block;
+  width: 100%;
+  height: clamp(64px, 16vh, 118px);
+  aspect-ratio: auto;
+  object-fit: cover;
+}
+
+/* Search status overlays directly on top of dungeon preview -> 0px height growth! */
+.match-dungeon-preview .search-status-box {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(11, 9, 15, 0.90);
+  backdrop-filter: blur(2px);
+  border: 1.5px solid #d9a64c;
+  border-radius: 3px;
+  padding: 8px 10px;
+}
+
+.match-card.searching .match-dungeon-preview .search-status-box {
+  display: flex;
+}
+
+/* High-Visibility Clickable "던전 변경" Button */
+.btn-change-dungeon {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #2d2529 0%, #1b161c 100%);
+  border: 1.8px solid #c99a4b;
+  border-radius: 4px;
+  color: #f6dfa8;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #0a080d, inset 0 1px 0 rgba(255, 228, 168, 0.2);
+  transition: all 0.14s ease;
+}
+
+.btn-change-dungeon:hover:not(:disabled) {
+  background: linear-gradient(180deg, #3c3032 0%, #241d23 100%);
+  border-color: #f4d38b;
+  color: #fff6dc;
+  box-shadow: 0 2px 0 #0a080d, 0 0 10px rgba(217, 166, 76, 0.32);
+}
+
+.btn-change-dungeon:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-change-dungeon:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-change-dungeon .chg-arrow {
+  font-size: 11px;
+  color: #e6ba6a;
+  margin-left: 2px;
+}
+
+@media (max-height: 460px) {
+  .lobby-middle {
+    padding: 4px 10px 6px;
+  }
+  .match-card {
+    width: 198px;
+    padding: 12px 8px 8px;
+    gap: 5px;
+  }
+  .match-dungeon-thumb {
+    height: clamp(50px, 14vh, 72px);
+  }
+  .match-dungeon-info {
+    padding: 4px 5px 5px;
+  }
+  .match-dungeon-name {
+    font-size: 13px;
+  }
+  .match-dungeon-mode {
+    font-size: 9.5px;
+  }
+  .btn-change-dungeon {
+    min-height: 25px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+  .btn-match-action {
+    min-height: 36px;
+    padding: 3px 8px;
+  }
+  .btn-match-action .main-lbl {
+    font-size: 13.5px;
+  }
+  .btn-match-action .sub-lbl {
+    font-size: 10px;
+  }
+  .search-status-text {
+    font-size: 10.5px;
+  }
+  .search-timer-big {
+    font-size: 17px;
+  }
+}
+
+@media (max-height: 360px) {
+  .match-dungeon-thumb {
+    height: 44px;
+  }
+  .match-dungeon-mode {
+    display: none;
+  }
+  .btn-change-dungeon {
+    min-height: 23px;
+    font-size: 10.5px;
+  }
+  .btn-match-action {
+    min-height: 32px;
+  }
+}

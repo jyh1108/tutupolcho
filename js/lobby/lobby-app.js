@@ -181,7 +181,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v11';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -905,6 +905,9 @@ window.Abyss.Lobby.App = (function () {
 
     const timeStr = formatElapsed(state.searchSeconds);
 
+    const changeBtn = document.getElementById('btn-change-dungeon');
+    if (changeBtn) changeBtn.disabled = !!state.isSearching;
+
     if (state.isSearching) {
       card.classList.add('searching');
       ribbon.textContent = matchFound ? '매칭 완료!' : '던전 탐색 중';
@@ -1092,15 +1095,19 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function updateNavTabs() {
+    const isSubtab = state.activeTab !== 'lobby';
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.classList.toggle('active', tab.dataset.tab === state.activeTab);
     });
     document.getElementById('top-center-title').textContent = TAB_TITLES[state.activeTab] || '로비';
-    document.getElementById('lobby-main-controls').classList.toggle('hidden', state.activeTab !== 'lobby');
+    document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
+    const lobbyScreen = document.getElementById('screen-lobby');
+    if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
   }
 
   const panelActions = {
     openCharSwitch() {
+      if (state.activeTab !== 'lobby') return;
       if (state.isSearching) {
         cancelSearch(true);
         showToast('캐릭터 교체를 위해 탐색을 중단했습니다.');
@@ -1182,10 +1189,14 @@ window.Abyss.Lobby.App = (function () {
       panelActions.openCharSwitch();
     });
 
-    document.getElementById('match-dungeon-preview').addEventListener('click', () => {
+    const openDungeonSelector = () => {
+      if (state.isSearching || state.isEnteringDungeon) return;
       sfx.click();
       Panels.openDungeonModal(state, panelActions);
-    });
+    };
+    document.getElementById('match-dungeon-preview').addEventListener('click', openDungeonSelector);
+    const changeDungeonBtn = document.getElementById('btn-change-dungeon');
+    if (changeDungeonBtn) changeDungeonBtn.addEventListener('click', openDungeonSelector);
 
     document.getElementById('btn-match-action').addEventListener('click', () => {
       if (state.isSearching) {

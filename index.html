@@ -190,7 +190,7 @@
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
             <span class="patch-pill-icon">📋</span>
             <span class="patch-pill-label">패치노트</span>
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.2</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.3</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
         </div>
@@ -475,17 +475,32 @@
           <span id="open-chest-label">상자 열기</span>
         </button>
 
-        <!-- 보물상자 전리품 수동 선택 패널 (전투/이동 유지, 이동·피격 시 로딩 취소) -->
+        <!-- 보물상자 전리품 & 내 가방 좌우 비교 패널 -->
         <div id="chest-loot-panel" class="chest-loot-panel hidden">
           <div class="chest-loot-header">
             <span id="chest-loot-title">📦 보물상자 전리품</span>
             <div class="chest-loot-head-right">
-              <span id="chest-bag-badge" class="chest-bag-badge">가방 0/12</span>
+              <span id="chest-reveal-summary" class="chest-reveal-summary">탐색 중 (0/0)</span>
               <button type="button" id="btn-close-chest-loot" class="chest-close-btn" title="닫기">✕</button>
             </div>
           </div>
           <div id="chest-loot-status" class="chest-loot-status"></div>
-          <div id="chest-loot-list" class="chest-loot-list"></div>
+          <div class="chest-split-body">
+            <div class="chest-col chest-col-left">
+              <div class="chest-col-head">
+                <span>📦 상자 전리품</span>
+                <small>순차 탐색 · 즉시 넣기</small>
+              </div>
+              <div id="chest-loot-list" class="chest-loot-list"></div>
+            </div>
+            <div class="chest-col chest-col-right">
+              <div class="chest-col-head">
+                <span id="chest-bag-badge" class="chest-bag-badge">내 가방 0/12</span>
+                <small>장착 / 상자로 빼기</small>
+              </div>
+              <div id="chest-bag-list" class="chest-loot-list"></div>
+            </div>
+          </div>
         </div>
 
         <div id="hud-bottom">

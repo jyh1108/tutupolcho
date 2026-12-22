@@ -869,31 +869,31 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawLootChannelOverlay(p, world) {
-    const lc = world && world.lootChannel;
-    if (!lc || !lc.active) return;
-    const prog = Math.min(1, lc.elapsed / Math.max(0.01, lc.duration));
-    const rem = Math.max(0, lc.duration - lc.elapsed);
+    const rev = Systems.Combat.getActiveRevealState ? Systems.Combat.getActiveRevealState() : null;
+    if (!rev) return;
+    const prog = Math.min(1, rev.progress);
+    const rem = Math.max(0, rev.duration - rev.elapsed);
     const yOff = (p.channeling && p.channeling.active) ? -106 : -78;
 
     ctx.save();
     ctx.translate(p.x, p.y + yOff);
-    const bw = 112, bh = 11;
+    const bw = 112, bh = 10;
     ctx.fillStyle = "rgba(10, 8, 22, 0.92)";
-    ctx.strokeStyle = lc.color || "#f4c96b";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "#f4c96b";
+    ctx.lineWidth = 1.5;
     ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
     ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
 
-    ctx.fillStyle = lc.color || "#f4c96b";
+    ctx.fillStyle = "#f4c96b";
     ctx.fillRect(-bw / 2 + 1.5, -bh / 2 + 1.5, (bw - 3) * prog, bh - 3);
 
     ctx.font = "bold 11px sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 3;
     ctx.strokeStyle = "#000";
-    const text = `[${lc.rarityName || "전리품"}] 넣는 중 ${rem.toFixed(1)}s`;
+    const text = `상자 탐색 중... ${rem.toFixed(1)}s`;
     ctx.strokeText(text, 0, -10);
-    ctx.fillStyle = lc.color || "#ffe785";
+    ctx.fillStyle = "#ffe785";
     ctx.fillText(text, 0, -10);
     ctx.restore();
   }

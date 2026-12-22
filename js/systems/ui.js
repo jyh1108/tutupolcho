@@ -29,7 +29,7 @@ window.Abyss.Systems.UI = (function () {
       "equipped-skill-grid", "skill-codex-list",
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
       "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
-      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-status", "chest-loot-list", "btn-close-chest-loot", "btn-open-chest", "open-chest-label"
+      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-status", "chest-loot-list", "chest-bag-list", "chest-reveal-summary", "btn-close-chest-loot", "btn-open-chest", "open-chest-label"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
 
@@ -334,6 +334,19 @@ window.Abyss.Systems.UI = (function () {
 
   let lastChestRenderKey = "";
 
+  function getEquipCompareTag(item) {
+    if (!item || !item.slot) return "";
+    const eq = Systems.CharacterAdapter.getEquipment ? Systems.CharacterAdapter.getEquipment() : null;
+    const cur = eq ? eq[item.slot] : null;
+    const newScore = Data.Items.getPowerScore(item);
+    const curScore = Data.Items.getPowerScore(cur);
+    const diff = newScore - curScore;
+    if (!cur) return `<span class="cmp-tag up">빈 슬롯 ▲</span>`;
+    if (diff > 0) return `<span class="cmp-tag up">+${diff} ▲</span>`;
+    if (diff < 0) return `<span class="cmp-tag down">${diff} ▼</span>`;
+    return `<span class="cmp-tag eq">동일</span>`;
+  }
+
   function updateChestLootPanel() {
     const panel = el["chest-loot-panel"];
     const openBtn = el["btn-open-chest"];
@@ -369,73 +382,120 @@ window.Abyss.Systems.UI = (function () {
     panel.classList.remove("hidden");
 
     const cap = Systems.CharacterAdapter.getInventoryCapacity();
-    const lc = world.lootChannel && world.lootChannel.active ? world.lootChannel : null;
+    const bagItems = Systems.CharacterAdapter.getInventory ? Systems.CharacterAdapter.getInventory() : [];
+    const eqMap = Systems.CharacterAdapter.getEquipment ? Systems.CharacterAdapter.getEquipment() : {};
+    const rev = Systems.Combat.getActiveRevealState ? Systems.Combat.getActiveRevealState() : null;
     const p = Systems.PlayerManager.getLocalPlayer();
     const potionsFull = !!(p && p.potions >= Config.POTION_CHARGES);
 
+    const revealedCount = ch.lootItems.filter((it) => it.revealed).length;
+
     if (el["chest-loot-title"]) {
       el["chest-loot-title"].textContent = ch.tier === "boss"
-        ? `👑 보스 상자 전리품 (${ch.lootItems.length})`
-        : `📦 보물상자 전리품 (${ch.lootItems.length})`;
+        ? `👑 보스 상자 (${ch.lootItems.length})`
+        : `📦 보물상자 (${ch.lootItems.length})`;
+    }
+
+    if (el["chest-reveal-summary"]) {
+      el["chest-reveal-summary"].textContent = rev
+        ? `탐색 중 (${revealedCount}/${ch.lootItems.length})`
+        : `확인 완료 (${revealedCount}/${ch.lootItems.length})`;
     }
 
     if (el["chest-bag-badge"]) {
       el["chest-bag-badge"].textContent = cap.full
-        ? `가방 ${cap.used}/${cap.max} (가득 참)`
-        : `가방 ${cap.used}/${cap.max}`;
+        ? `내 가방 ${cap.used}/${cap.max} (가득 참)`
+        : `내 가방 ${cap.used}/${cap.max}`;
       el["chest-bag-badge"].classList.toggle("is-full", cap.full);
     }
 
     if (el["chest-loot-status"]) {
-      const msg = world.chestStatusMsg || (cap.full ? "인벤토리가 가득 차서 장비를 넣을 수 없습니다!" : "");
+      const msg = world.chestStatusMsg || (cap.full ? "인벤토리가 가득 찼습니다! 오른쪽 가방에서 아이템을 빼서 공간을 확보하세요." : "");
       const stType = world.chestStatusMsg ? (world.chestStatusType || "info") : (cap.full ? "error" : "info");
       el["chest-loot-status"].textContent = msg;
       el["chest-loot-status"].className = `chest-loot-status ${msg ? "show" : ""} type-${stType}`;
     }
 
+    const eqSig = ["weapon", "armor", "ring", "relic"].map((k) => eqMap[k] ? `${eqMap[k].uid}:${eqMap[k].enhance || 0}` : "-").join(",");
     const sig = [
       ch.id,
-      ch.lootItems.map((it) => it.id).join(","),
+      ch.lootItems.map((it) => `${it.id}:${it.revealed ? 1 : 0}`).join(","),
+      bagItems.map((it) => `${it.uid}:${it.enhance || 0}`).join(","),
+      eqSig,
       cap.used, cap.max, cap.full ? 1 : 0,
       potionsFull ? 1 : 0,
-      lc ? lc.lootId : ""
+      rev ? rev.lootId : ""
     ].join("|");
 
     if (sig !== lastChestRenderKey) {
       lastChestRenderKey = sig;
+
+      // === 왼쪽: 상자 전리품 목록 (미확인 '?' 순차 로딩 → 확인 완료 시 즉시 넣기) ===
       el["chest-loot-list"].innerHTML = ch.lootItems.map((entry) => {
+        if (!entry.revealed) {
+          const isSearching = !!(rev && rev.lootId === entry.id);
+          const durSec = Number(entry.revealDuration || entry.channelTime || 0.8).toFixed(1);
+          if (isSearching) {
+            return `
+              <div class="chest-loot-row is-searching" data-loot-row="${entry.id}">
+                <div class="chest-loot-row-top">
+                  <div class="chest-loot-meta">
+                    <div class="chest-loot-name unknown-name">
+                      <span class="chest-q-badge">?</span>
+                      <span>미확인 전리품</span>
+                    </div>
+                    <div class="chest-loot-stat">차례대로 확인 중...</div>
+                  </div>
+                  <span class="chest-wait-pill searching">탐색 중</span>
+                </div>
+                <div class="chest-chan-track" data-rev-track="${entry.id}">
+                  <div class="chest-chan-fill reveal-fill" data-rev-fill="${entry.id}" style="width:0%"></div>
+                  <span class="chest-chan-txt" data-rev-txt="${entry.id}">0.0 / ${durSec}s</span>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="chest-loot-row is-queued" data-loot-row="${entry.id}">
+              <div class="chest-loot-row-top">
+                <div class="chest-loot-meta">
+                  <div class="chest-loot-name unknown-name">
+                    <span class="chest-q-badge">?</span>
+                    <span>미확인 전리품</span>
+                  </div>
+                  <div class="chest-loot-stat">이전 전리품 확인 후 탐색</div>
+                </div>
+                <span class="chest-wait-pill">대기 중</span>
+              </div>
+            </div>
+          `;
+        }
+
         const rInfo = Config.RARITIES[entry.rarity] || Config.RARITIES.common;
-        const isChan = !!(lc && lc.lootId === entry.id);
         const blockedFull = entry.kind === "item" && cap.full;
         const blockedPotion = entry.kind === "potion" && potionsFull;
-        const timeSec = Number(entry.channelTime || 0.8).toFixed(1);
+        const cmpHtml = entry.kind === "item" ? getEquipCompareTag(entry.item) : "";
 
         let btnHtml = "";
-        if (isChan) {
-          btnHtml = `<button type="button" class="chest-take-btn is-channeling" data-cancel-loot="1">취소</button>`;
-        } else if (blockedFull) {
+        if (blockedFull) {
           btnHtml = `<button type="button" class="chest-take-btn is-full" data-take-loot="${entry.id}">가득 참</button>`;
         } else if (blockedPotion) {
           btnHtml = `<button type="button" class="chest-take-btn is-disabled" disabled>최대</button>`;
         } else {
-          btnHtml = `<button type="button" class="chest-take-btn" data-take-loot="${entry.id}">넣기 (${timeSec}s)</button>`;
+          btnHtml = `<button type="button" class="chest-take-btn" data-take-loot="${entry.id}">넣기</button>`;
         }
 
         return `
-          <div class="chest-loot-row rarity-${entry.rarity} ${isChan ? "channeling" : ""}" data-loot-row="${entry.id}">
+          <div class="chest-loot-row rarity-${entry.rarity}" data-loot-row="${entry.id}">
             <div class="chest-loot-row-top">
               <div class="chest-loot-meta">
                 <div class="chest-loot-name" style="color:${rInfo.color}">
                   <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
-                  ${entry.icon} ${entry.name}
+                  <span>${entry.icon} ${entry.name}</span>
                 </div>
-                <div class="chest-loot-stat">${entry.statLine}</div>
+                <div class="chest-loot-stat">${entry.statLine} ${cmpHtml}</div>
               </div>
               ${btnHtml}
-            </div>
-            <div class="chest-chan-track ${isChan ? "" : "hidden"}" data-chan-track="${entry.id}">
-              <div class="chest-chan-fill" data-chan-fill="${entry.id}" style="background:${rInfo.color};width:0%"></div>
-              <span class="chest-chan-txt" data-chan-txt="${entry.id}">0.0 / ${timeSec}s</span>
             </div>
           </div>
         `;
@@ -445,27 +505,67 @@ window.Abyss.Systems.UI = (function () {
         btn.addEventListener("pointerdown", (e) => e.stopPropagation());
         btn.addEventListener("click", (e) => {
           e.stopPropagation();
-          Systems.Combat.startLootChannel(ch.id, btn.dataset.takeLoot);
+          Systems.Combat.takeChestLoot(ch.id, btn.dataset.takeLoot);
           updateChestLootPanel();
         });
       });
 
-      el["chest-loot-list"].querySelectorAll("[data-cancel-loot]").forEach((btn) => {
-        btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          Systems.Combat.cancelLootChannel("직접 취소");
-          updateChestLootPanel();
-        });
-      });
+      // === 오른쪽: 내 가방 (비교 · 즉시 장착 · 상자로 빼기) ===
+      if (el["chest-bag-list"]) {
+        if (bagItems.length === 0) {
+          el["chest-bag-list"].innerHTML = `<div class="chest-bag-empty">가방이 비어 있습니다 (0/${cap.max})<br/>왼쪽에서 확인된 전리품을 넣어보세요.</div>`;
+        } else {
+          el["chest-bag-list"].innerHTML = bagItems.map((item) => {
+            const rInfo = Config.RARITIES[item.rarity] || Config.RARITIES.common;
+            const st = Data.Items.getItemStats(item);
+            const cmpHtml = getEquipCompareTag(item);
+            return `
+              <div class="chest-loot-row rarity-${item.rarity}">
+                <div class="chest-loot-row-top">
+                  <div class="chest-loot-meta">
+                    <div class="chest-loot-name" style="color:${rInfo.color}">
+                      <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
+                      <span>${item.icon} ${item.name}</span>
+                    </div>
+                    <div class="chest-loot-stat">${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${st.atk} 체+${st.hp} 방+${st.def} ${cmpHtml}</div>
+                  </div>
+                  <div class="chest-bag-btns">
+                    <button type="button" class="chest-mini-equip-btn" data-bag-equip="${item.uid}">장착</button>
+                    <button type="button" class="chest-mini-drop-btn" data-bag-drop="${item.uid}">빼기</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          el["chest-bag-list"].querySelectorAll("[data-bag-equip]").forEach((btn) => {
+            btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              Systems.Combat.equipBagItemFromChest(btn.dataset.bagEquip);
+              updateChestLootPanel();
+            });
+          });
+
+          el["chest-bag-list"].querySelectorAll("[data-bag-drop]").forEach((btn) => {
+            btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              Systems.Combat.putBagItemToChest(ch.id, btn.dataset.bagDrop);
+              updateChestLootPanel();
+            });
+          });
+        }
+      }
     }
 
-    if (lc) {
-      const fill = el["chest-loot-list"].querySelector(`[data-chan-fill="${lc.lootId}"]`);
-      const txt = el["chest-loot-list"].querySelector(`[data-chan-txt="${lc.lootId}"]`);
-      const pct = Math.min(100, (lc.elapsed / Math.max(0.01, lc.duration)) * 100);
+    // 매 프레임 현재 탐색 중인 1개 슬롯의 진행 바만 부드럽게 갱신
+    if (rev) {
+      const fill = el["chest-loot-list"].querySelector(`[data-rev-fill="${rev.lootId}"]`);
+      const txt = el["chest-loot-list"].querySelector(`[data-rev-txt="${rev.lootId}"]`);
+      const pct = Math.min(100, rev.progress * 100);
       if (fill) fill.style.width = `${pct.toFixed(1)}%`;
-      if (txt) txt.textContent = `인벤토리에 넣는 중... ${Math.min(lc.elapsed, lc.duration).toFixed(1)}s / ${lc.duration.toFixed(1)}s`;
+      if (txt) txt.textContent = `탐색 중... ${Math.min(rev.elapsed, rev.duration).toFixed(1)}s / ${rev.duration.toFixed(1)}s`;
     }
   }
 

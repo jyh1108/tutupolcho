@@ -107,6 +107,14 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         return Systems.Storage.addItem(item);
       },
 
+      removeLoot(uid) {
+        return Systems.Storage.removeItem(uid);
+      },
+
+      clearInventory() {
+        Systems.Storage.clearBag();
+      },
+
       onDungeonBossDefeated(stageIndex) {
         Systems.Storage.markStageCleared(stageIndex);
       }
@@ -177,6 +185,16 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     return res && typeof res === "object" ? res : { ok: true };
   }
 
+  function removeLoot(uid) {
+    const prov = getProvider();
+    return prov.removeLoot ? prov.removeLoot(uid) : null;
+  }
+
+  function clearInventory() {
+    const prov = getProvider();
+    if (prov.clearInventory) prov.clearInventory();
+  }
+
   function onDungeonBossDefeated(stageIndex) {
     getProvider().onDungeonBossDefeated(stageIndex);
   }
@@ -195,6 +213,8 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     grantGold,
     grantExp,
     grantLoot,
+    removeLoot,
+    clearInventory,
     onDungeonBossDefeated
   };
 })();

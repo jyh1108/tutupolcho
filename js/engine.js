@@ -150,6 +150,11 @@ window.Abyss.Engine = (function () {
     bossVictoryShown = false;
     const stageData = Data.Stages.STAGES[currentStageIndex];
 
+    // 던전 시작 시 가방을 비워 0/12 빈 인벤토리로 출발
+    if (Systems.CharacterAdapter && Systems.CharacterAdapter.clearInventory) {
+      Systems.CharacterAdapter.clearInventory();
+    }
+
     // 6x6 독립 방 던전 생성 + 플레이어 배열(로컬 + 다른 방 더미) 초기화
     Systems.Dungeon.generate(stageData);
     Systems.Combat.createWorld(stageData);

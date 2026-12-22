@@ -2074,3 +2074,177 @@ body.in-dungeon .potion-btn .skill-icon {
     box-shadow: 0 6px 22px rgba(0, 0, 0, 0.75), 0 0 24px rgba(255, 224, 130, 0.85);
   }
 }
+
+
+/* =========================================================
+   v12.3 SPLIT CHEST LOOT (LEFT) + MY BAG (RIGHT) & SEQUENTIAL REVEAL
+   ========================================================= */
+.chest-loot-panel {
+  top: 46px;
+  width: 576px;
+  max-width: calc(100% - 28px);
+  max-height: 292px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.chest-reveal-summary {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(44, 34, 66, 0.92);
+  border: 1px solid rgba(244, 201, 107, 0.5);
+  color: #ffe39c;
+  white-space: nowrap;
+}
+
+.chest-split-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+
+.chest-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  max-height: 212px;
+  background: rgba(9, 7, 15, 0.62);
+  border: 1px solid rgba(197, 155, 72, 0.28);
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.chest-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #f4c96b;
+  flex-shrink: 0;
+}
+
+.chest-col-head small {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #9e93b8;
+  white-space: nowrap;
+}
+
+.chest-col .chest-loot-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 176px;
+  overflow-y: auto;
+}
+
+.chest-loot-row.is-searching {
+  border-color: #f4c96b !important;
+  background: rgba(28, 22, 42, 0.94);
+  box-shadow: 0 0 10px rgba(244, 201, 107, 0.2);
+}
+
+.chest-loot-row.is-queued {
+  border-color: #362e4b !important;
+  opacity: 0.72;
+}
+
+.chest-loot-name.unknown-name {
+  color: #c8bfe0;
+}
+
+.chest-q-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: rgba(244, 201, 107, 0.16);
+  border: 1px solid rgba(244, 201, 107, 0.65);
+  color: #ffe394;
+  font-size: 10.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.chest-wait-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #231d33;
+  border: 1px solid #493e66;
+  color: #9e93b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chest-wait-pill.searching {
+  background: rgba(88, 62, 18, 0.85);
+  border-color: #f4c96b;
+  color: #ffe69c;
+}
+
+.chest-chan-fill.reveal-fill {
+  background: linear-gradient(90deg, #c98a26, #ffe078);
+}
+
+.chest-bag-empty {
+  font-size: 10px;
+  color: #998eb5;
+  text-align: center;
+  padding: 24px 8px;
+  line-height: 1.5;
+}
+
+.chest-bag-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.chest-mini-equip-btn,
+.chest-mini-drop-btn {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chest-mini-equip-btn {
+  border: 1px solid #59c98d;
+  background: rgba(24, 72, 48, 0.92);
+  color: #9effc7;
+}
+
+.chest-mini-drop-btn {
+  border: 1px solid #d97a4a;
+  background: rgba(78, 34, 22, 0.92);
+  color: #ffd0b5;
+}
+
+.chest-mini-equip-btn:active,
+.chest-mini-drop-btn:active {
+  transform: scale(0.94);
+}
+
+.cmp-tag {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+}
+.cmp-tag.up { color: #5ef28f; }
+.cmp-tag.down { color: #ff7082; }
+.cmp-tag.eq { color: #a89ec0; }

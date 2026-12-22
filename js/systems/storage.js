@@ -27,6 +27,7 @@ window.Abyss.Systems.Storage = (function () {
       lastSeenPatch: "",
       equipped: Data.Items.createStarterGear(),
       bag: [],
+      bagClearedV123: true,
       unlockedSkills,
       equippedSkills: { ...cls.starterSkills }
     };
@@ -41,6 +42,11 @@ window.Abyss.Systems.Storage = (function () {
         if (!Data.Classes[state.selectedClass]) state.selectedClass = "swordsman";
         if (!state.equipped) state.equipped = Data.Items.createStarterGear();
         if (!Array.isArray(state.bag)) state.bag = [];
+        if (!state.bagClearedV123) {
+          state.bag = [];
+          state.bagClearedV123 = true;
+          save();
+        }
         if (!Array.isArray(state.clearedStages)) state.clearedStages = [];
         if (typeof state.skillPoints !== "number") state.skillPoints = 2;
         if (!state.unlockedSkills) state.unlockedSkills = createDefaultSave().unlockedSkills;
@@ -154,6 +160,22 @@ window.Abyss.Systems.Storage = (function () {
     s.bag.unshift(item);
     save();
     return { ok: true };
+  }
+
+  function removeItem(uid) {
+    const s = get();
+    const idx = s.bag.findIndex((i) => i.uid === uid);
+    if (idx === -1) return null;
+    const removed = s.bag.splice(idx, 1)[0];
+    save();
+    return removed;
+  }
+
+  function clearBag() {
+    const s = get();
+    s.bag = [];
+    s.bagClearedV123 = true;
+    save();
   }
 
   function equipItem(uid) {
@@ -280,6 +302,8 @@ window.Abyss.Systems.Storage = (function () {
     getMaxBagSize,
     isBagFull,
     addItem,
+    removeItem,
+    clearBag,
     equipItem,
     enhanceEquipped,
     autoEquipBest,

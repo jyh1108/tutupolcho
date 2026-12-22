@@ -388,8 +388,8 @@ window.Abyss.Systems.Combat = (function () {
   function useDash() {
     const p = Systems.PlayerManager.getLocalPlayer();
     if (!world || !p || p.cooldowns.dash > 0 || (world.intro && world.intro.active)) return;
-    if (world.lootChannel && world.lootChannel.active) {
-      cancelLootChannel("이동");
+    if (world.activeChest) {
+      resetCurrentChestReveal("이동");
     }
 
     const dCfg = Config.DASH;
@@ -932,9 +932,9 @@ window.Abyss.Systems.Combat = (function () {
     if (p.hp <= 0 || p.invulnTimer > 0) return;
     if (isContact && (p.contactInvulnTimer || 0) > 0) return;
 
-    // 전리품 인벤토리 넣기 로딩 중 피격되면 즉시 취소 (아이템은 상자에 그대로 유지)
-    if (world && world.lootChannel && world.lootChannel.active) {
-      cancelLootChannel("피격");
+    // 상자 탐색 로딩 중 피격되면 현재 탐색 중인 칸 진행도 초기화
+    if (world && world.activeChest) {
+      resetCurrentChestReveal("피격");
     }
 
     // 포탈 채널링은 Config.PORTAL.CANCEL_ON_HIT === false 이므로 피격 시 끊기지 않음
@@ -984,32 +984,40 @@ window.Abyss.Systems.Combat = (function () {
     world.chestStatusTimer = msg ? duration : 0;
   }
 
+  function makeChestLootEntryFromItem(item, revealed = false) {
+    const st = Data.Items.getItemStats(item);
+    const time = Data.Items.getLootChannelTime
+      ? Data.Items.getLootChannelTime(item.rarity)
+      : 0.8;
+    return {
+      id: "cloot_" + Utils.uid(),
+      kind: "item",
+      item,
+      name: item.name,
+      icon: item.icon,
+      rarity: item.rarity,
+      statLine: `${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${st.atk} 체+${st.hp} 방+${st.def}`,
+      channelTime: time,
+      revealed: !!revealed,
+      revealElapsed: revealed ? time : 0,
+      revealDuration: time
+    };
+  }
+
   function generateChestLoot(ch, stageIndex, p) {
     const isBossChest = ch.tier === "boss";
     const entries = [];
 
-    // 1. 장비 전리품 2~3개 (보스 상자는 3~4개, 등급별 로딩 시간 부여)
+    // 1. 장비 전리품 2~3개 (보스 상자는 3~4개, 등급별 순차 탐색 로딩 시간 부여)
     const itemCount = isBossChest ? Utils.randInt(3, 4) : Utils.randInt(2, 3);
     for (let i = 0; i < itemCount; i++) {
       const item = Data.Items.generateItem(stageIndex, isBossChest);
-      const st = Data.Items.getItemStats(item);
-      const time = Data.Items.getLootChannelTime
-        ? Data.Items.getLootChannelTime(item.rarity)
-        : 0.8;
-      entries.push({
-        id: "cloot_" + Utils.uid(),
-        kind: "item",
-        item,
-        name: item.name,
-        icon: item.icon,
-        rarity: item.rarity,
-        statLine: `${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${st.atk} 체+${st.hp} 방+${st.def}`,
-        channelTime: time
-      });
+      entries.push(makeChestLootEntryFromItem(item, false));
     }
 
     // 2. 골드 주머니 (일반 0.8초)
     const goldAmt = (isBossChest ? 180 : 80) + stageIndex * 50;
+    const goldTime = Data.Items.getLootChannelTime("common");
     entries.push({
       id: "cloot_" + Utils.uid(),
       kind: "gold",
@@ -1018,11 +1026,15 @@ window.Abyss.Systems.Combat = (function () {
       icon: "💰",
       rarity: "common",
       statLine: `획득 시 +${goldAmt} 골드`,
-      channelTime: Data.Items.getLootChannelTime("common")
+      channelTime: goldTime,
+      revealed: false,
+      revealElapsed: 0,
+      revealDuration: goldTime
     });
 
     // 3. 회복 포션 (고급 1.5초)
     if ((p && p.potions < Config.POTION_CHARGES) || Math.random() < 0.45) {
+      const potTime = Data.Items.getLootChannelTime("uncommon");
       entries.push({
         id: "cloot_" + Utils.uid(),
         kind: "potion",
@@ -1031,7 +1043,10 @@ window.Abyss.Systems.Combat = (function () {
         icon: "🧪",
         rarity: "uncommon",
         statLine: "즉시 사용 가능한 회복 포션 +1",
-        channelTime: Data.Items.getLootChannelTime("uncommon")
+        channelTime: potTime,
+        revealed: false,
+        revealElapsed: 0,
+        revealDuration: potTime
       });
     }
 
@@ -1051,6 +1066,38 @@ window.Abyss.Systems.Combat = (function () {
     const room = Systems.Dungeon.getRoom(world.nearbyChest.roomId);
     if (!room) return null;
     return room.chests.find((c) => c.id === world.nearbyChest.chestId) || null;
+  }
+
+  // 현재 상자에서 순차적으로 탐색(로딩) 중인 첫 번째 미확인 아이템 반환
+  function getActiveRevealState() {
+    const ch = getActiveChestObject();
+    if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return null;
+    const idx = ch.lootItems.findIndex((it) => !it.revealed);
+    if (idx === -1) return null;
+    const entry = ch.lootItems[idx];
+    const dur = Math.max(0.1, entry.revealDuration || entry.channelTime || 0.8);
+    return {
+      chestId: ch.id,
+      lootId: entry.id,
+      index: idx,
+      elapsed: entry.revealElapsed || 0,
+      duration: dur,
+      progress: Math.min(1, (entry.revealElapsed || 0) / dur)
+    };
+  }
+
+  function resetCurrentChestReveal(reason = null) {
+    const ch = getActiveChestObject();
+    if (!ch || !Array.isArray(ch.lootItems)) return false;
+    const target = ch.lootItems.find((it) => !it.revealed);
+    if (!target || (target.revealElapsed || 0) <= 0.05) return false;
+    target.revealElapsed = 0;
+    if (reason === "피격") {
+      const p = Systems.PlayerManager.getLocalPlayer();
+      if (p) addFloatText(p.x, p.y - 36, "탐색 중단 (피격)", "#ff7a6b", 13, true);
+      setChestStatus("피격되어 현재 전리품 탐색이 초기화되었습니다.", "warn", 2.0);
+    }
+    return true;
   }
 
   function openChestLoot(chestId = null) {
@@ -1074,7 +1121,7 @@ window.Abyss.Systems.Combat = (function () {
       return { ok: false, reason: "too_far" };
     }
 
-    // 최초 개봉 시 전리품 생성 (자동 획득 없음)
+    // 최초 개봉 시 전리품 생성 (모두 미확인 상태로 시작 → 하나씩 차례대로 탐색 로딩)
     if (!ch.opened) {
       ch.opened = true;
       generateChestLoot(ch, world.stage.index, p);
@@ -1088,11 +1135,19 @@ window.Abyss.Systems.Combat = (function () {
     }
 
     world.activeChest = { roomId: room.id, chestId: ch.id };
-    setChestStatus("원하는 전리품을 선택해 인벤토리에 넣으세요.", "info", 3.0);
+    const hasUnrevealed = ch.lootItems.some((it) => !it.revealed);
+    setChestStatus(
+      hasUnrevealed
+        ? "전리품을 차례대로 탐색 중입니다... 확인된 아이템은 즉시 넣을 수 있습니다."
+        : "왼쪽 상자와 오른쪽 내 가방을 비교하며 바로 넣고 뺄 수 있습니다.",
+      hasUnrevealed ? "channeling" : "info",
+      3.0
+    );
     return { ok: true, chest: ch };
   }
 
-  function startLootChannel(chestId, lootId) {
+  // 확인 완료된 상자 전리품을 즉시 인벤토리에 넣기 (로딩 없음)
+  function takeChestLoot(chestId, lootId) {
     if (!world) return { ok: false, reason: "no_world" };
     const p = Systems.PlayerManager.getLocalPlayer();
     const room = getActiveRoom();
@@ -1100,136 +1155,27 @@ window.Abyss.Systems.Combat = (function () {
 
     const ch = room.chests.find((c) => c.id === chestId);
     if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return { ok: false, reason: "no_chest" };
-    const entry = ch.lootItems.find((it) => it.id === lootId);
-    if (!entry) return { ok: false, reason: "no_item" };
+    const idx = ch.lootItems.findIndex((it) => it.id === lootId);
+    if (idx === -1) return { ok: false, reason: "no_item" };
 
-    // 인벤토리 가득 참 검사
+    const entry = ch.lootItems[idx];
+    if (!entry.revealed) {
+      setChestStatus("아직 탐색 중인 전리품입니다. 로딩이 끝나면 넣을 수 있습니다.", "warn", 1.8);
+      return { ok: false, reason: "unrevealed" };
+    }
+
     if (entry.kind === "item") {
       const cap = Systems.CharacterAdapter.getInventoryCapacity();
       if (cap.full) {
         Systems.Audio.playHurt();
-        setChestStatus(`인벤토리가 가득 차서 넣을 수 없습니다! (${cap.used}/${cap.max})`, "error", 3.0);
+        setChestStatus(`인벤토리가 가득 차서 넣을 수 없습니다! (${cap.used}/${cap.max}) 오른쪽 가방에서 아이템을 빼보세요.`, "error", 3.2);
         addFloatText(p.x, p.y - 34, "인벤토리 가득 참!", "#ff5c72", 14, true);
         return { ok: false, reason: "full" };
-      }
-    } else if (entry.kind === "potion" && p.potions >= Config.POTION_CHARGES) {
-      setChestStatus("포션이 이미 최대 개수입니다.", "warn", 2.2);
-      return { ok: false, reason: "potion_full" };
-    }
-
-    // 이동 중이면 멈춘 뒤 넣도록 안내
-    const mv = Systems.Input.getMoveVector();
-    if (mv.active || p.dashTimer > 0) {
-      setChestStatus("이동 중에는 전리품을 넣을 수 없습니다. 멈춘 상태에서 시도하세요.", "warn", 2.2);
-      return { ok: false, reason: "moving" };
-    }
-
-    const rInfo = Config.RARITIES[entry.rarity] || Config.RARITIES.common;
-    world.lootChannel = {
-      active: true,
-      roomId: room.id,
-      chestId: ch.id,
-      lootId: entry.id,
-      name: entry.name,
-      rarity: entry.rarity,
-      rarityName: rInfo.name,
-      color: rInfo.color,
-      elapsed: 0,
-      duration: entry.channelTime || 0.8
-    };
-    setChestStatus(`[${rInfo.name}] ${entry.name} 넣는 중... (이동·피격 시 취소)`, "channeling", 0);
-    return { ok: true };
-  }
-
-  function cancelLootChannel(reason = "취소") {
-    if (!world || !world.lootChannel || !world.lootChannel.active) return false;
-    const p = Systems.PlayerManager.getLocalPlayer();
-    const name = world.lootChannel.name;
-    world.lootChannel = null;
-    if (p) {
-      addFloatText(p.x, p.y - 36, `넣기 취소 (${reason})`, "#ff7a6b", 13, true);
-    }
-    setChestStatus(`${reason}으로 인해 '${name}' 넣기가 취소되었습니다. (아이템 유지)`, "warn", 2.6);
-    return true;
-  }
-
-  function closeChestLoot() {
-    if (!world) return;
-    if (world.lootChannel && world.lootChannel.active) {
-      world.lootChannel = null;
-    }
-    world.activeChest = null;
-    world.chestStatusMsg = "";
-    world.chestStatusTimer = 0;
-  }
-
-  function updateLootChannel(room, p, dt, isMoving) {
-    if (!world) return;
-    if (world.chestStatusTimer > 0) {
-      world.chestStatusTimer -= dt;
-      if (world.chestStatusTimer <= 0 && !(world.lootChannel && world.lootChannel.active)) {
-        world.chestStatusMsg = "";
-      }
-    }
-
-    // 열려있는 상자가 현재 방에 없거나 너무 멀어지면 자동 닫기
-    if (world.activeChest) {
-      if (world.activeChest.roomId !== room.id) {
-        closeChestLoot();
-        return;
-      }
-      const openCh = room.chests.find((c) => c.id === world.activeChest.chestId);
-      const closeRange = (Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.CLOSE_RANGE) || 138;
-      if (!openCh || Utils.dist(p.x, p.y, openCh.x, openCh.y) > closeRange) {
-        if (world.lootChannel && world.lootChannel.active) {
-          cancelLootChannel("이동");
-        }
-        world.activeChest = null;
-        world.chestStatusMsg = "";
-        world.chestStatusTimer = 0;
-        return;
-      }
-    }
-
-    const lc = world.lootChannel;
-    if (!lc || !lc.active) return;
-
-    // 로딩 중 움직이거나 대시하면 즉시 취소 (아이템은 상자에 그대로 남음)
-    if (isMoving || p.dashTimer > 0) {
-      cancelLootChannel("이동");
-      return;
-    }
-
-    const ch = room.chests.find((c) => c.id === lc.chestId);
-    if (!ch || !Array.isArray(ch.lootItems)) {
-      world.lootChannel = null;
-      return;
-    }
-    const idx = ch.lootItems.findIndex((it) => it.id === lc.lootId);
-    if (idx === -1) {
-      world.lootChannel = null;
-      return;
-    }
-
-    lc.elapsed += dt;
-    if (lc.elapsed < lc.duration) return;
-
-    // 채널링 완료 → 인벤토리에 넣기
-    const entry = ch.lootItems[idx];
-    world.lootChannel = null;
-
-    if (entry.kind === "item") {
-      const cap = Systems.CharacterAdapter.getInventoryCapacity();
-      if (cap.full) {
-        Systems.Audio.playHurt();
-        setChestStatus(`인벤토리가 가득 차서 넣을 수 없습니다! (${cap.used}/${cap.max})`, "error", 3.0);
-        addFloatText(p.x, p.y - 34, "인벤토리 가득 참!", "#ff5c72", 14, true);
-        return;
       }
       const res = Systems.CharacterAdapter.grantLoot(entry.item);
       if (!res || !res.ok) {
         setChestStatus("인벤토리가 가득 차서 넣을 수 없습니다!", "error", 3.0);
-        return;
+        return { ok: false, reason: "full" };
       }
       ch.lootItems.splice(idx, 1);
       world.stageLoot.push(entry.item);
@@ -1237,24 +1183,24 @@ window.Abyss.Systems.Combat = (function () {
       const rc = Config.RARITIES[entry.rarity] || Config.RARITIES.common;
       addFloatText(p.x, p.y - 30, `[${rc.name}] ${entry.name} 획득!`, rc.color, 13, true);
       Systems.UI.showBagNotif(true);
-      setChestStatus(`[${rc.name}] ${entry.name}을(를) 인벤토리에 넣었습니다.`, "success", 2.2);
+      setChestStatus(`[${rc.name}] ${entry.name}을(를) 가방에 넣었습니다.`, "success", 2.0);
     } else if (entry.kind === "gold") {
       ch.lootItems.splice(idx, 1);
       Systems.CharacterAdapter.grantGold(entry.amount);
       world.stageGoldEarned += entry.amount;
       Systems.Audio.playLoot();
       addFloatText(p.x, p.y - 28, `+${entry.amount}G`, "#ffd866", 14, true);
-      setChestStatus(`+${entry.amount} 골드를 획득했습니다.`, "success", 2.0);
+      setChestStatus(`+${entry.amount} 골드를 획득했습니다.`, "success", 1.8);
     } else if (entry.kind === "potion") {
       if (p.potions >= Config.POTION_CHARGES) {
         setChestStatus("포션이 이미 최대 개수입니다.", "warn", 2.0);
-        return;
+        return { ok: false, reason: "potion_full" };
       }
       ch.lootItems.splice(idx, 1);
       p.potions = Math.min(Config.POTION_CHARGES, p.potions + (entry.amount || 1));
       Systems.Audio.playHeal();
       addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
-      setChestStatus("회복 포션을 챙겼습니다.", "success", 2.0);
+      setChestStatus("회복 포션을 챙겼습니다.", "success", 1.8);
     }
 
     if (ch.lootItems.length === 0) {
@@ -1263,6 +1209,102 @@ window.Abyss.Systems.Combat = (function () {
         world.nearbyChest = null;
       }
       world.chestStatusMsg = "";
+    }
+    return { ok: true };
+  }
+
+  // 오른쪽 내 가방에서 아이템을 빼서 열려있는 상자로 옮기기 (즉시 자리 확보 & 비교 교체)
+  function putBagItemToChest(chestId, uid) {
+    if (!world) return { ok: false, reason: "no_world" };
+    const room = getActiveRoom();
+    if (!room) return { ok: false, reason: "no_room" };
+    const ch = room.chests.find((c) => c.id === chestId) || getActiveChestObject();
+    if (!ch || !ch.opened) return { ok: false, reason: "no_chest" };
+
+    const removed = Systems.CharacterAdapter.removeLoot(uid);
+    if (!removed) return { ok: false, reason: "no_item" };
+
+    // 던전 탈출 요약(stageLoot)에서도 제거하여 중복 귀환 방지
+    const sIdx = world.stageLoot.findIndex((it) => it && it.uid === uid);
+    if (sIdx !== -1) world.stageLoot.splice(sIdx, 1);
+
+    if (!Array.isArray(ch.lootItems)) ch.lootItems = [];
+    // 상자로 뺀 아이템은 이미 확인된(revealed: true) 상태로 상자 목록 맨 아래에 보관
+    ch.lootItems.push(makeChestLootEntryFromItem(removed, true));
+    Systems.Audio.playHit();
+    const rc = Config.RARITIES[removed.rarity] || Config.RARITIES.common;
+    setChestStatus(`[${rc.name}] ${removed.name}을(를) 가방에서 상자로 뺐습니다.`, "info", 2.0);
+    return { ok: true };
+  }
+
+  // 오른쪽 내 가방에서 바로 장비 장착 (기존 장착 장비와 교체)
+  function equipBagItemFromChest(uid) {
+    if (!world) return { ok: false };
+    const ok = Systems.Storage.equipItem(uid);
+    if (!ok) return { ok: false };
+    Systems.Audio.playLoot();
+    syncHeroStatsFromStorage();
+    setChestStatus("장비를 교체 장착했습니다.", "success", 1.8);
+    return { ok: true };
+  }
+
+  function closeChestLoot() {
+    if (!world) return;
+    resetCurrentChestReveal(null);
+    world.lootChannel = null;
+    world.activeChest = null;
+    world.chestStatusMsg = "";
+    world.chestStatusTimer = 0;
+  }
+
+  function updateChestReveal(room, p, dt) {
+    if (!world) return;
+    if (world.chestStatusTimer > 0) {
+      world.chestStatusTimer -= dt;
+      if (world.chestStatusTimer <= 0) {
+        world.chestStatusMsg = "";
+      }
+    }
+
+    if (!world.activeChest) return;
+
+    if (world.activeChest.roomId !== room.id) {
+      closeChestLoot();
+      return;
+    }
+
+    const openCh = room.chests.find((c) => c.id === world.activeChest.chestId);
+    const closeRange = (Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.CLOSE_RANGE) || 155;
+    if (!openCh || Utils.dist(p.x, p.y, openCh.x, openCh.y) > closeRange) {
+      closeChestLoot();
+      return;
+    }
+
+    if (!Array.isArray(openCh.lootItems) || openCh.lootItems.length === 0) {
+      closeChestLoot();
+      return;
+    }
+
+    // 차례대로 첫 번째 미확인 전리품 1개만 로딩 진행 (등급이 높을수록 오래 걸림)
+    const nextEntry = openCh.lootItems.find((it) => !it.revealed);
+    if (!nextEntry) return;
+
+    const dur = Math.max(0.1, nextEntry.revealDuration || nextEntry.channelTime || 0.8);
+    nextEntry.revealElapsed = (nextEntry.revealElapsed || 0) + dt;
+
+    if (nextEntry.revealElapsed >= dur) {
+      nextEntry.revealElapsed = dur;
+      nextEntry.revealed = true;
+      Systems.Audio.playLoot();
+      const rc = Config.RARITIES[nextEntry.rarity] || Config.RARITIES.common;
+      const stillMore = openCh.lootItems.some((it) => !it.revealed);
+      setChestStatus(
+        stillMore
+          ? `[${rc.name}] ${nextEntry.name} 발견! 다음 전리품 탐색 중...`
+          : `[${rc.name}] ${nextEntry.name} 발견! 모든 전리품 탐색 완료.`,
+        "success",
+        2.2
+      );
     }
   }
 
@@ -1290,7 +1332,7 @@ window.Abyss.Systems.Combat = (function () {
     // 자동으로 열지 않고 근처 상자만 기록 → UI의 '상자 열기' 버튼 클릭 시에만 열림
     world.nearbyChest = closestChest ? { roomId: room.id, chestId: closestChest.id } : null;
 
-    updateLootChannel(room, p, dt, isMoving);
+    updateChestReveal(room, p, dt);
 
     // 몬스터 바닥 드롭 처리 (인벤토리 가득 찼을 때 장비 드롭은 바닥에 남기고 안내)
     room.drops = room.drops.filter((d) => {
@@ -1387,9 +1429,11 @@ window.Abyss.Systems.Combat = (function () {
     getActiveRoom,
     getActiveChestObject,
     getNearbyChestObject,
+    getActiveRevealState,
     openChestLoot,
-    startLootChannel,
-    cancelLootChannel,
+    takeChestLoot,
+    putBagItemToChest,
+    equipBagItemFromChest,
     closeChestLoot,
     syncHeroStatsFromStorage,
     onEnterRoom,

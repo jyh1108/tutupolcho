@@ -73,8 +73,8 @@ window.Abyss.Systems.Portal = (function () {
 
   function getEntrySpawnPoint(enteredFromDir) {
     const { CX, CY, PORTAL_X, PORTAL_Y, PORTAL_DIST } = Config.ARENA;
-    const px = (PORTAL_X || PORTAL_DIST) - 88;
-    const py = (PORTAL_Y || PORTAL_DIST) - 84;
+    const px = (PORTAL_X || PORTAL_DIST) - 102;
+    const py = (PORTAL_Y || PORTAL_DIST) - 98;
     if (enteredFromDir === "N") return { x: CX, y: CY - py };
     if (enteredFromDir === "S") return { x: CX, y: CY + py };
     if (enteredFromDir === "W") return { x: CX - px, y: CY };
@@ -97,7 +97,7 @@ window.Abyss.Systems.Portal = (function () {
 
     const portals = getPortalsForRoom(room);
     const touching = portals.find(
-      (p) => Utils.dist(player.x, player.y, p.x, p.y) <= p.radius + player.radius * 0.65
+      (p) => Utils.dist(player.x, player.y, p.x, p.y) <= p.radius + player.radius * 0.45
     );
 
     if (ch.active) {

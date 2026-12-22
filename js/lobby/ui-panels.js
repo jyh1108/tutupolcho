@@ -24,9 +24,9 @@ window.Abyss.Lobby.Panels = (function () {
 
   function renderMiniStat(label, val) {
     return `
-      <div class="stat-row" style="font-size:11px;">
+      <div class="stat-row compact-stat-row">
         <span class="stat-label">${label}</span>
-        <div class="stat-track" style="height:7px;"><div class="stat-fill" style="width:${val}%;"></div></div>
+        <div class="stat-track"><div class="stat-fill" style="width:${val}%;"></div></div>
         <span class="stat-val">${val}</span>
       </div>
     `;
@@ -45,13 +45,13 @@ window.Abyss.Lobby.Panels = (function () {
 
   function gradeColor(g) {
     return {
-      common: '#64748b',
+      common: '#78716c',
       uncommon: '#22c55e',
       rare: '#38bdf8',
       epic: '#a855f7',
-      legendary: '#f5b82e',
+      legendary: '#d9a64c',
       mythic: '#ff4769'
-    }[g] || '#64748b';
+    }[g] || '#78716c';
   }
 
   function renderSubTab(tabId, state, actions) {
@@ -68,10 +68,10 @@ window.Abyss.Lobby.Panels = (function () {
     if (tabId === 'raid') {
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>레이드 <span class="sub-note">보스 토벌 콘텐츠 · 준비 중</span></h3>
+          <h3>레이드 <span class="sub-note">보스 토벌 · 준비 중</span></h3>
           <span class="sub-note">업데이트 예정</span>
         </div>
-        <div class="subtab-body">
+        <div class="subtab-body compact-body">
           <div class="raid-grid">
             <div class="raid-card featured">
               <div class="raid-banner">
@@ -80,9 +80,11 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
               <div class="raid-card-body">
                 <h4>지하 묘지의 대리치</h4>
-                <p>심층 납골당의 영혼 화로를 지키는 불사의 대마도사. 광역 저주와 영혼 탄막을 뚫고 토벌해야 합니다.</p>
-                <div class="raid-reward-line">예정 보상 · 영웅~전설 무기 · 골드 +1,200G</div>
-                <button type="button" class="btn-arcade raid-soon-btn" style="width:100%;padding:7px;font-size:12px;">준비 중</button>
+                <p>영혼 화로를 지키는 불사의 대마도사. 광역 저주와 탄막을 뚫고 토벌하세요.</p>
+                <div class="raid-foot">
+                  <span class="raid-reward-line">영웅~전설 무기 · +1,200G</span>
+                  <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
+                </div>
               </div>
             </div>
             <div class="raid-card">
@@ -92,9 +94,11 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
               <div class="raid-card-body">
                 <h4>붉은 일식의 미노타우로스</h4>
-                <p>고대 폐허 중앙에서 깨어난 거대 괴수. 광폭화 돌진과 부채꼴 강타를 피해 약점을 공략하세요.</p>
-                <div class="raid-reward-line">예정 보상 · 전설~신화 유물 · 골드 +2,000G</div>
-                <button type="button" class="btn-arcade raid-soon-btn" style="width:100%;padding:7px;font-size:12px;">준비 중</button>
+                <p>고대 폐허 중앙의 거대 괴수. 광폭화 돌진과 강타를 피해 약점을 공략하세요.</p>
+                <div class="raid-foot">
+                  <span class="raid-reward-line">전설~신화 유물 · +2,000G</span>
+                  <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
+                </div>
               </div>
             </div>
           </div>
@@ -113,18 +117,22 @@ window.Abyss.Lobby.Panels = (function () {
       const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>클래스 정보 <span class="sub-note">현재 장착 직업 · 던전 전투 연동</span></h3>
-          <button type="button" class="btn-arcade btn-gold" id="sub-open-switch" style="padding:6px 12px;font-size:12px;">캐릭터 교체</button>
+          <h3>클래스 정보 <span class="sub-note">장착 직업 · 던전 전투 연동</span></h3>
+          <span class="sub-note">캐릭터 교체는 로비에서 가능</span>
         </div>
-        <div class="subtab-body">
+        <div class="subtab-body compact-body">
           <div class="class-tab-grid">
             <div class="class-summary-card">
-              <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
-              <div style="text-align:center;">
-                <div style="font-size:16px;font-weight:900;">${cls.name} <span style="font-size:11px;color:#f5b82e;">${cls.eng}</span></div>
-                <div style="font-size:11.5px;color:#94a3b8;margin-top:2px;">${cls.role}</div>
+              <div class="class-summary-top">
+                <div class="class-portrait-frame">
+                  <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
+                </div>
+                <div class="class-summary-meta">
+                  <div class="class-summary-name">${cls.name} <span>${cls.eng}</span></div>
+                  <div class="class-summary-role">${cls.role}</div>
+                </div>
               </div>
-              <div class="stat-list" style="width:100%;">
+              <div class="stat-list compact-stat-list">
                 ${renderMiniStat('체력', cls.stats.hp)}
                 ${renderMiniStat('공격', cls.stats.atk)}
                 ${renderMiniStat('민첩', cls.stats.agi)}
@@ -132,7 +140,6 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
             </div>
             <div class="class-skills-list">
-              <div style="font-size:12.5px;font-weight:800;color:#94a3b8;">던전 전투 핵심 스킬</div>
               ${cls.skills.map(s => `
                 <div class="skill-item">
                   <div class="skill-item-top">
@@ -146,10 +153,6 @@ window.Abyss.Lobby.Panels = (function () {
           </div>
         </div>
       `;
-      layer.querySelector('#sub-open-switch').addEventListener('click', () => {
-        sfx.click();
-        actions.openCharSwitch();
-      });
       return;
     }
 
@@ -159,24 +162,24 @@ window.Abyss.Lobby.Panels = (function () {
       layer.innerHTML = `
         <div class="subtab-head">
           <h3>보관함 <span class="sub-note">착용 장비 · 인벤토리 · 창고</span></h3>
-          <span class="sub-note">던전에서 획득한 전리품도 보관됩니다</span>
+          <span class="sub-note" style="color:#d9a64c;font-weight:800;">${state.gold.toLocaleString()} G</span>
         </div>
-        <div class="subtab-body" style="display:flex;flex-direction:column;">
-          <div class="stash-columns" style="flex:1;">
+        <div class="subtab-body compact-body stash-body-wrap">
+          <div class="stash-columns">
             <div class="stash-col">
-              <div class="stash-col-title"><span>착용 장비</span><span>${state.equipment.length} / 6</span></div>
+              <div class="stash-col-title"><span>착용</span><span>${state.equipment.length}/6</span></div>
               <div class="equip-grid">
                 ${state.equipment.map((it, idx) => `
                   <button type="button" class="item-slot grade-${it.grade}" data-src="equip" data-idx="${idx}">
                     <span class="item-glyph">${it.glyph}</span>
                     <span class="item-name">${escapeHtml(it.name)}</span>
-                    <span class="item-qty" style="color:#94a3b8;">${it.slot}</span>
+                    <span class="item-qty" style="color:#a89b8c;">${it.slot}</span>
                   </button>
                 `).join('')}
               </div>
             </div>
             <div class="stash-col">
-              <div class="stash-col-title"><span>인벤토리</span><span>${state.inventory.length} / 12</span></div>
+              <div class="stash-col-title"><span>인벤토리</span><span>${state.inventory.length}/12</span></div>
               <div class="inv-grid">
                 ${invSlots.map((it, idx) => it ? `
                   <button type="button" class="item-slot grade-${it.grade}" data-src="inv" data-idx="${idx}">
@@ -188,7 +191,7 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
             </div>
             <div class="stash-col">
-              <div class="stash-col-title"><span>보관함 창고</span><span>${state.stash.length} / 12</span></div>
+              <div class="stash-col-title"><span>창고</span><span>${state.stash.length}/12</span></div>
               <div class="inv-grid">
                 ${stashSlots.map((it, idx) => it ? `
                   <button type="button" class="item-slot grade-${it.grade}" data-src="stash" data-idx="${idx}">
@@ -201,8 +204,8 @@ window.Abyss.Lobby.Panels = (function () {
             </div>
           </div>
           <div id="stash-detail-bar" class="stash-detail-bar">
-            <span>슬롯의 아이템을 클릭하면 능력치를 확인할 수 있습니다.</span>
-            <span style="color:#f5b82e;font-weight:800;">보유 골드 ${state.gold.toLocaleString()} G</span>
+            <span>아이템 슬롯을 눌러 상세 능력치를 확인하세요.</span>
+            <span style="color:#d9a64c;font-weight:800;">총 30슬롯</span>
           </div>
         </div>
       `;
@@ -218,7 +221,7 @@ window.Abyss.Lobby.Panels = (function () {
           const bar = layer.querySelector('#stash-detail-bar');
           bar.innerHTML = `
             <span><strong style="color:#ffffff;">${escapeHtml(item.name)}</strong> · ${escapeHtml(item.stat)}</span>
-            <span style="color:#94a3b8;font-size:11px;">등급: ${gradeKorean(item.grade)}</span>
+            <span style="color:${gradeColor(item.grade)};font-weight:800;">${gradeKorean(item.grade)}</span>
           `;
         });
       });
@@ -228,16 +231,16 @@ window.Abyss.Lobby.Panels = (function () {
     if (tabId === 'shop') {
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>선술집 상점 <span class="sub-note">보유 골드로 구매 가능</span></h3>
-          <span style="font-size:13px;font-weight:900;color:#f5b82e;">보유 골드: ${state.gold.toLocaleString()} G</span>
+          <h3>선술집 상점 <span class="sub-note">구매 시 보관함 지급</span></h3>
+          <span style="font-size:12.5px;font-weight:900;color:#d9a64c;">보유 골드: ${state.gold.toLocaleString()} G</span>
         </div>
-        <div class="subtab-body">
+        <div class="subtab-body compact-body">
           <div class="shop-grid">
             ${DATA.SHOP_ITEMS.map(item => `
               <div class="shop-card">
                 <div class="shop-card-top">
                   <div class="shop-glyph-box" style="color:${item.color};border-color:${gradeColor(item.grade)};">${item.glyph}</div>
-                  <div>
+                  <div class="shop-card-meta">
                     <h4>${item.name}</h4>
                     <p>${item.stat}</p>
                   </div>
@@ -272,9 +275,9 @@ window.Abyss.Lobby.Panels = (function () {
       layer.innerHTML = `
         <div class="subtab-head">
           <h3>탐험 랭킹 <span class="sub-note">시즌 1 리더보드</span></h3>
-          <span class="sub-note">던전 처치·탈출 기록 반영</span>
+          <span class="sub-note">처치·탈출 기록 반영</span>
         </div>
-        <div class="subtab-body">
+        <div class="subtab-body compact-body">
           <div class="rank-layout">
             <div class="rank-filters">
               <button type="button" class="rank-filter-btn ${filter === 'score' ? 'active' : ''}" data-rf="score">랭크 점수</button>
@@ -286,14 +289,14 @@ window.Abyss.Lobby.Panels = (function () {
                 <div class="rank-row ${r.rank === 1 ? 'top1' : ''}">
                   <span class="rank-num">#${r.rank}</span>
                   <span>${r.nick}</span>
-                  <span style="color:#94a3b8;font-size:12px;">${r.cls}</span>
+                  <span class="rank-cls">${r.cls}</span>
                   <span class="rank-val">${r.value}</span>
                 </div>
               `).join('')}
-              <div class="rank-row me" style="margin-top:6px;">
+              <div class="rank-row me">
                 <span class="rank-num" style="color:#38bdf8;">내 순위</span>
                 <span>${escapeHtml(state.nickname)} (나)</span>
-                <span style="color:#94a3b8;font-size:12px;">${myClass}</span>
+                <span class="rank-cls">${myClass}</span>
                 <span class="rank-val">${myVal}</span>
               </div>
             </div>
@@ -319,9 +322,9 @@ window.Abyss.Lobby.Panels = (function () {
     function draw() {
       const selected = DATA.DUNGEONS.find(d => d.id === tempId) || DATA.DUNGEONS[0];
       backdrop.innerHTML = `
-        <div class="modal-box">
+        <div class="modal-box dungeon-select-modal">
           <div class="modal-header">
-            <h3>던전 선택 · 탐색할 던전 고르기</h3>
+            <h3>던전 선택</h3>
             <button type="button" class="modal-close" id="modal-close-btn">×</button>
           </div>
           <div class="modal-content">
@@ -336,7 +339,6 @@ window.Abyss.Lobby.Panels = (function () {
                     </div>
                     <div class="dungeon-card-meta">${d.players}</div>
                     <div class="dungeon-card-desc">${d.desc}</div>
-                    <div style="font-size:10.5px;color:#cbd5e1;margin-top:auto;">${d.avgWait}</div>
                   </div>
                 </div>
               `).join('')}
@@ -344,11 +346,10 @@ window.Abyss.Lobby.Panels = (function () {
           </div>
           <div class="dungeon-modal-footer">
             <div class="dungeon-footer-summary">
-              선택됨: <strong>${selected.name}</strong> · ${selected.reward}
+              선택: <strong>${selected.name}</strong> · ${selected.reward}
             </div>
             <div class="dungeon-footer-actions">
-              <button type="button" id="btn-dungeon-select-only" class="btn-arcade">던전만 변경</button>
-              <button type="button" id="btn-dungeon-search-now" class="btn-arcade btn-gold">선택 후 매칭 시작</button>
+              <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold">이 던전 선택</button>
             </div>
           </div>
         </div>
@@ -368,12 +369,6 @@ window.Abyss.Lobby.Panels = (function () {
       backdrop.querySelector('#btn-dungeon-select-only').addEventListener('click', () => {
         sfx.confirm();
         actions.selectDungeon(tempId, false);
-        closeModal();
-      });
-
-      backdrop.querySelector('#btn-dungeon-search-now').addEventListener('click', () => {
-        sfx.searchStart();
-        actions.selectDungeon(tempId, true);
         closeModal();
       });
     }
@@ -405,10 +400,6 @@ window.Abyss.Lobby.Panels = (function () {
               </button>
             </div>
             <div class="setting-row">
-              <span>캐릭터 변경</span>
-              <button type="button" id="btn-set-switch" class="btn-arcade btn-gold" style="padding:5px 12px;font-size:12px;">직업 선택창</button>
-            </div>
-            <div class="setting-row">
               <span>가상 로그인 화면으로</span>
               <button type="button" id="btn-virtual-logout" class="btn-arcade btn-danger" style="padding:5px 12px;font-size:12px;">로그아웃</button>
             </div>
@@ -436,11 +427,6 @@ window.Abyss.Lobby.Panels = (function () {
       }
       closeModal();
     });
-    backdrop.querySelector('#btn-set-switch').addEventListener('click', () => {
-      sfx.click();
-      closeModal();
-      actions.openCharSwitch();
-    });
     backdrop.querySelector('#btn-virtual-logout').addEventListener('click', () => {
       sfx.cancel();
       closeModal();
@@ -460,7 +446,7 @@ window.Abyss.Lobby.Panels = (function () {
           <div class="settings-list">
             <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
               <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
-                <strong style="color:#f5b82e;">겨울 선술집 개장 선물</strong>
+                <strong style="color:#d9a64c;">겨울 선술집 개장 선물</strong>
                 <span style="font-size:11px;color:#94a3b8;">운영자</span>
               </div>
               <p style="font-size:12px;color:#cbd5e1;font-weight:500;">다크 앤 던전 로비에 오신 것을 환영합니다. 따듯한 선술집에서 던전을 준비하세요.</p>

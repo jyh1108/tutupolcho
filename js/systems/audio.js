@@ -71,6 +71,18 @@ window.Abyss.Systems.Audio = (function () {
         setTimeout(() => tone(f, f * 1.02, 0.25, "triangle", 0.09), idx * 110);
       });
     },
-    playHurt: () => tone(170, 75, 0.12, "sawtooth", 0.08, "hurt", 120)
+    playHurt: () => tone(170, 75, 0.12, "sawtooth", 0.08, "hurt", 120),
+    playCountdownBell: (num) => {
+      const base = num === 1 ? 262 : (num === 2 ? 220 : 196);
+      tone(base, base * 0.96, 0.55, "triangle", 0.11);
+      tone(base * 2.02, base * 1.98, 0.36, "sine", 0.05);
+      tone(98, 62, 0.18, "sawtooth", 0.05);
+    },
+    playGateOpen: () => {
+      tone(110, 48, 0.48, "sawtooth", 0.12);
+      tone(165, 92, 0.38, "square", 0.06);
+      setTimeout(() => tone(330, 520, 0.32, "triangle", 0.09), 90);
+      setTimeout(() => tone(440, 660, 0.36, "triangle", 0.08), 170);
+    }
   };
 })();

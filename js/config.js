@@ -1,4 +1,5 @@
 window.Abyss.Config = {
+  APP_VERSION: "v12",
   CANVAS_WIDTH: 540,
   CANVAS_HEIGHT: 960,
 
@@ -9,10 +10,10 @@ window.Abyss.Config = {
     RADIUS: 520,
     HALF_W: 510,
     HALF_H: 350,
-    PORTAL_DIST: 466,
-    PORTAL_X: 466,
-    PORTAL_Y: 304,
-    PORTAL_RADIUS: 38
+    PORTAL_DIST: 454,
+    PORTAL_X: 454,
+    PORTAL_Y: 294,
+    PORTAL_RADIUS: 56
   },
 
   DUNGEON: {
@@ -28,9 +29,9 @@ window.Abyss.Config = {
     MIN_CHANNEL_TIME: 0.45,
     MAX_CHANNEL_TIME: 6.0,
     REENTRY_LOCK: 1.0,
-    CANCEL_ON_MOVE: false,  // 이동해도 포탈 채널링 끊기지 않음
+    CANCEL_ON_MOVE: false,  // 포탈 범위 내에서 움직이거나 공격해도 유지
     CANCEL_ON_HIT: false,   // 피격되어도 포탈 채널링 끊기지 않음
-    CANCEL_ON_LEAVE: false  // 포탈 발동 후 회피 기동해도 끊기지 않음
+    CANCEL_ON_LEAVE: true   // 포탈 원 밖으로 이탈하면 즉시 채널링 취소
   },
 
   DASH: {

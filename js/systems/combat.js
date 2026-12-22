@@ -24,6 +24,7 @@ window.Abyss.Systems.Combat = (function () {
       stageGoldEarned: 0,
       bossDefeated: false,
       activeChest: null,
+      nearbyChest: null,
       lootChannel: null,
       chestStatusMsg: "",
       chestStatusType: "info",
@@ -85,6 +86,7 @@ window.Abyss.Systems.Combat = (function () {
     world.lightningArcs = [];
     world.slashArcs = [];
     world.activeChest = null;
+    world.nearbyChest = null;
     world.lootChannel = null;
     world.chestStatusMsg = "";
     world.chestStatusTimer = 0;
@@ -1044,6 +1046,52 @@ window.Abyss.Systems.Combat = (function () {
     return room.chests.find((c) => c.id === world.activeChest.chestId) || null;
   }
 
+  function getNearbyChestObject() {
+    if (!world || !world.nearbyChest) return null;
+    const room = Systems.Dungeon.getRoom(world.nearbyChest.roomId);
+    if (!room) return null;
+    return room.chests.find((c) => c.id === world.nearbyChest.chestId) || null;
+  }
+
+  function openChestLoot(chestId = null) {
+    if (!world) return { ok: false, reason: "no_world" };
+    if (world.intro && world.intro.active) return { ok: false, reason: "intro" };
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = getActiveRoom();
+    if (!p || !room) return { ok: false, reason: "no_room" };
+
+    let ch = null;
+    if (chestId) {
+      ch = room.chests.find((c) => c.id === chestId) || null;
+    } else {
+      ch = getNearbyChestObject();
+    }
+    if (!ch || ch.locked) return { ok: false, reason: "locked" };
+
+    const interactRange = (Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.INTERACT_RANGE) || 96;
+    const maxDist = Math.max(ch.radius + p.radius + 36, interactRange + 24);
+    if (Utils.dist(p.x, p.y, ch.x, ch.y) > maxDist) {
+      return { ok: false, reason: "too_far" };
+    }
+
+    // 최초 개봉 시 전리품 생성 (자동 획득 없음)
+    if (!ch.opened) {
+      ch.opened = true;
+      generateChestLoot(ch, world.stage.index, p);
+      Systems.Audio.playLoot();
+      spawnParticles(ch.x, ch.y, "#ffd95e", 24, 185, 5);
+    }
+
+    if (!Array.isArray(ch.lootItems) || ch.lootItems.length === 0) {
+      world.activeChest = null;
+      return { ok: false, reason: "empty" };
+    }
+
+    world.activeChest = { roomId: room.id, chestId: ch.id };
+    setChestStatus("원하는 전리품을 선택해 인벤토리에 넣으세요.", "info", 3.0);
+    return { ok: true, chest: ch };
+  }
+
   function startLootChannel(chestId, lootId) {
     if (!world) return { ok: false, reason: "no_world" };
     const p = Systems.PlayerManager.getLocalPlayer();
@@ -1110,13 +1158,6 @@ window.Abyss.Systems.Combat = (function () {
     if (world.lootChannel && world.lootChannel.active) {
       world.lootChannel = null;
     }
-    const ch = getActiveChestObject();
-    if (ch) {
-      ch.autoOpenCooldown = 1.25;
-      if (ch.tier === "boss" && ch.opened) {
-        ch.dismissed = true;
-      }
-    }
     world.activeChest = null;
     world.chestStatusMsg = "";
     world.chestStatusTimer = 0;
@@ -1143,10 +1184,9 @@ window.Abyss.Systems.Combat = (function () {
         if (world.lootChannel && world.lootChannel.active) {
           cancelLootChannel("이동");
         }
-        if (openCh && openCh.tier === "boss" && openCh.opened) {
-          openCh.dismissed = true;
-        }
         world.activeChest = null;
+        world.chestStatusMsg = "";
+        world.chestStatusTimer = 0;
         return;
       }
     }
@@ -1219,6 +1259,9 @@ window.Abyss.Systems.Combat = (function () {
 
     if (ch.lootItems.length === 0) {
       world.activeChest = null;
+      if (world.nearbyChest && world.nearbyChest.chestId === ch.id) {
+        world.nearbyChest = null;
+      }
       world.chestStatusMsg = "";
     }
   }
@@ -1226,29 +1269,26 @@ window.Abyss.Systems.Combat = (function () {
   function updateRoomChestsAndDrops(room, p, dt, isMoving) {
     if (world.fullBagToastCd > 0) world.fullBagToastCd = Math.max(0, world.fullBagToastCd - dt);
 
-    const interactRange = (Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.INTERACT_RANGE) || 76;
-    room.chests.forEach((ch) => {
-      if (ch.autoOpenCooldown > 0) ch.autoOpenCooldown = Math.max(0, ch.autoOpenCooldown - dt);
-      ch.pulse += dt * 3;
-      const dist = Utils.dist(p.x, p.y, ch.x, ch.y);
-      if (dist < Math.max(ch.radius + p.radius + 14, interactRange * 0.72)) {
-        if (ch.locked) return;
+    const interactRange = (Config.LOOT_CHANNEL && Config.LOOT_CHANNEL.INTERACT_RANGE) || 96;
+    let closestChest = null;
+    let closestDist = Infinity;
 
-        if (!ch.opened) {
-          ch.opened = true;
-          generateChestLoot(ch, world.stage.index, p);
-          Systems.Audio.playLoot();
-          spawnParticles(ch.x, ch.y, "#ffd95e", 24, 185, 5);
-          world.activeChest = { roomId: room.id, chestId: ch.id };
-          setChestStatus("원하는 전리품을 선택해 인벤토리에 넣으세요.", "info", 3.0);
-        } else if (
-          ch.lootItems && ch.lootItems.length > 0 &&
-          !world.activeChest && ch.autoOpenCooldown <= 0
-        ) {
-          world.activeChest = { roomId: room.id, chestId: ch.id };
-        }
+    room.chests.forEach((ch) => {
+      ch.pulse += dt * 3;
+      if (ch.locked) return;
+      const hasRemainingLoot = !ch.opened || (Array.isArray(ch.lootItems) && ch.lootItems.length > 0);
+      if (!hasRemainingLoot) return;
+
+      const dist = Utils.dist(p.x, p.y, ch.x, ch.y);
+      const triggerRange = Math.max(ch.radius + p.radius + 28, interactRange);
+      if (dist <= triggerRange && dist < closestDist) {
+        closestDist = dist;
+        closestChest = ch;
       }
     });
+
+    // 자동으로 열지 않고 근처 상자만 기록 → UI의 '상자 열기' 버튼 클릭 시에만 열림
+    world.nearbyChest = closestChest ? { roomId: room.id, chestId: closestChest.id } : null;
 
     updateLootChannel(room, p, dt, isMoving);
 
@@ -1346,6 +1386,8 @@ window.Abyss.Systems.Combat = (function () {
     getWorld,
     getActiveRoom,
     getActiveChestObject,
+    getNearbyChestObject,
+    openChestLoot,
     startLootChannel,
     cancelLootChannel,
     closeChestLoot,

@@ -29,7 +29,7 @@ window.Abyss.Systems.UI = (function () {
       "equipped-skill-grid", "skill-codex-list",
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
       "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
-      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-status", "chest-loot-list", "btn-close-chest-loot"
+      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-status", "chest-loot-list", "btn-close-chest-loot", "btn-open-chest", "open-chest-label"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
 
@@ -52,7 +52,20 @@ window.Abyss.Systems.UI = (function () {
     on("btn-skills", "click", () => cb.onOpenSkills());
     on("btn-escape", "click", () => cb.onOpenEscape && cb.onOpenEscape());
     on("btn-boss-reward-preview", "click", () => openRewardPreviewModal());
-    on("btn-close-chest-loot", "click", () => { if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot(); updateChestLootPanel(); });
+    on("btn-close-chest-loot", "pointerdown", (e) => e.stopPropagation());
+    on("btn-close-chest-loot", "click", (e) => {
+      e.stopPropagation();
+      if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
+      updateChestLootPanel();
+    });
+    on("btn-open-chest", "pointerdown", (e) => e.stopPropagation());
+    on("btn-open-chest", "click", (e) => {
+      e.stopPropagation();
+      if (Systems.Combat.openChestLoot) {
+        Systems.Combat.openChestLoot();
+        updateChestLootPanel();
+      }
+    });
 
     // 일시정지 모달
     on("btn-resume", "click", () => cb.onResume());
@@ -107,6 +120,7 @@ window.Abyss.Systems.UI = (function () {
     if (el["lobby-screen"]) el["lobby-screen"].classList.add("hidden");
     if (el["game-hud"]) el["game-hud"].classList.toggle("hidden", show);
     if (show && el["chest-loot-panel"]) el["chest-loot-panel"].classList.add("hidden");
+    if (show && el["btn-open-chest"]) el["btn-open-chest"].classList.add("hidden");
   }
 
   function renderLobby() {
@@ -322,11 +336,29 @@ window.Abyss.Systems.UI = (function () {
 
   function updateChestLootPanel() {
     const panel = el["chest-loot-panel"];
+    const openBtn = el["btn-open-chest"];
     if (!panel) return;
 
     const world = Systems.Combat.getWorld();
     const ch = Systems.Combat.getActiveChestObject ? Systems.Combat.getActiveChestObject() : null;
-    if (!world || !ch || !ch.opened || !Array.isArray(ch.lootItems) || ch.lootItems.length === 0) {
+    const nearbyCh = Systems.Combat.getNearbyChestObject ? Systems.Combat.getNearbyChestObject() : null;
+    const isPanelOpen = !!(world && ch && ch.opened && Array.isArray(ch.lootItems) && ch.lootItems.length > 0);
+    const introFrozen = !!(world && world.intro && world.intro.active);
+
+    // 상자 근처에 있고 패널이 닫혀 있을 때만 '상자 열기' 버튼 표시
+    if (openBtn) {
+      const canShowOpenBtn = !introFrozen && !isPanelOpen && !!nearbyCh && !nearbyCh.locked &&
+        (!nearbyCh.opened || (Array.isArray(nearbyCh.lootItems) && nearbyCh.lootItems.length > 0));
+      openBtn.classList.toggle("hidden", !canShowOpenBtn);
+      if (canShowOpenBtn && el["open-chest-label"]) {
+        const baseLabel = nearbyCh.tier === "boss" ? "보스 상자 열기" : "상자 열기";
+        el["open-chest-label"].textContent = nearbyCh.opened
+          ? `${baseLabel} (${nearbyCh.lootItems.length})`
+          : baseLabel;
+      }
+    }
+
+    if (!isPanelOpen) {
       if (!panel.classList.contains("hidden")) {
         panel.classList.add("hidden");
         lastChestRenderKey = "";

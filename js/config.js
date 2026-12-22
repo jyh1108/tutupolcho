@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v12.1",
+  APP_VERSION: "v12.2",
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
@@ -67,8 +67,8 @@ window.Abyss.Config = {
       legendary: 6.0,
       mythic: 6.0
     },
-    INTERACT_RANGE: 76,
-    CLOSE_RANGE: 138
+    INTERACT_RANGE: 96,
+    CLOSE_RANGE: 155
   },
 
   RARITIES: {

@@ -190,7 +190,7 @@
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
             <span class="patch-pill-icon">📋</span>
             <span class="patch-pill-label">패치노트</span>
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.1</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.2</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
         </div>
@@ -466,6 +466,14 @@
 
         <div id="room-banner" class="hidden">
           <div id="room-banner-title">전투 구역</div>
+          <div id="room-banner-sub">모든 몬스터를 처치하면 상자 잠금이 풀립니다</div>
+        </div>
+
+        <!-- 상자 근처 접근 시 표시되는 수동 '상자 열기' 버튼 -->
+        <button type="button" id="btn-open-chest" class="open-chest-btn hidden">
+          <span class="open-chest-icon">📦</span>
+          <span id="open-chest-label">상자 열기</span>
+        </button>
 
         <!-- 보물상자 전리품 수동 선택 패널 (전투/이동 유지, 이동·피격 시 로딩 취소) -->
         <div id="chest-loot-panel" class="chest-loot-panel hidden">
@@ -478,8 +486,6 @@
           </div>
           <div id="chest-loot-status" class="chest-loot-status"></div>
           <div id="chest-loot-list" class="chest-loot-list"></div>
-        </div>
-          <div id="room-banner-sub">모든 몬스터를 처치하면 상자 잠금이 풀립니다</div>
         </div>
 
         <div id="hud-bottom">

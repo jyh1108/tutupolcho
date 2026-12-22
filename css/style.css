@@ -2027,3 +2027,50 @@ body.in-dungeon .potion-btn .skill-icon {
   color: #fff;
   text-shadow: 0 1px 2px #000;
 }
+
+
+/* =========================================================
+   v12.2 MANUAL '상자 열기' INTERACT BUTTON
+   ========================================================= */
+.open-chest-btn {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid #ffe49c;
+  background: linear-gradient(180deg, #e5b34b 0%, #a8711c 100%);
+  color: #1a1003;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), 0 0 18px rgba(244, 201, 107, 0.52);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 24;
+  white-space: nowrap;
+  animation: chestBtnPulse 1.5s ease-in-out infinite;
+}
+
+.open-chest-btn:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+.open-chest-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+@keyframes chestBtnPulse {
+  0%, 100% {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), 0 0 14px rgba(244, 201, 107, 0.45);
+  }
+  50% {
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.75), 0 0 24px rgba(255, 224, 130, 0.85);
+  }
+}

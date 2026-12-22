@@ -263,7 +263,7 @@ window.Abyss.Engine = (function () {
         if (
           world && world.bossDefeated && !bossVictoryShown &&
           room && room.type === "boss" && room.chests.length > 0 &&
-          room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0 || c.dismissed))
+          room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0))
         ) {
           bossVictoryShown = true;
           gameState = "VICTORY";

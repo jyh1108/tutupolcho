@@ -2248,3 +2248,114 @@ body.in-dungeon .potion-btn .skill-icon {
 .cmp-tag.up { color: #5ef28f; }
 .cmp-tag.down { color: #ff7082; }
 .cmp-tag.eq { color: #a89ec0; }
+
+
+/* =========================================================
+   v12.4 FIXED-LAYOUT CHEST PANEL (ZERO JITTER) & POTION USE BUTTON
+   ========================================================= */
+.chest-loot-panel {
+  top: 48px;
+  width: 576px;
+  max-width: calc(100% - 28px);
+  height: 276px;
+  min-height: 276px;
+  max-height: 276px;
+  padding: 8px 10px;
+  gap: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.chest-loot-header {
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.chest-split-body {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.chest-col {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px;
+  gap: 6px;
+}
+
+.chest-col-head {
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.chest-col .chest-loot-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  height: 0;
+  overflow-y: auto;
+  gap: 5px;
+}
+
+/* 모든 상자/가방 칸을 동일한 고정 높이(52px)로 맞춰 탐색 중 흔들림 완전 차단 */
+.chest-loot-row {
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  flex-shrink: 0;
+  padding: 6px 8px;
+  gap: 0;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.chest-loot-row-top {
+  height: 100%;
+  align-items: center;
+}
+
+.chest-loot-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* 숫자 없이 깔끔하게 차오르는 인라인 탐색 게이지 */
+.chest-chan-track.inline-gauge {
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(14, 10, 24, 0.95);
+  border: 1px solid rgba(244, 201, 107, 0.42);
+}
+
+.chest-mini-use-btn {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid #ff7287;
+  background: rgba(108, 22, 42, 0.92);
+  color: #ffd6dd;
+}
+
+.chest-mini-use-btn:active {
+  transform: scale(0.94);
+}
+
+.bag-item-btn.potion-use-btn {
+  border-color: #ff7287;
+  background: rgba(108, 22, 42, 0.92);
+  color: #ffd6dd;
+}

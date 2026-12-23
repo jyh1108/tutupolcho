@@ -54,14 +54,36 @@ window.Abyss.Data.Items = (function () {
     };
   }
 
+  function createPotionItem() {
+    return {
+      uid: Utils.uid(),
+      code: "consumable_potion",
+      kind: "potion",
+      slot: "consumable",
+      icon: "🧪",
+      name: "회복 포션",
+      rarity: "uncommon",
+      enhance: 0,
+      atk: 0,
+      hp: 0,
+      def: 0,
+      crit: 0,
+      healRatio: Config.POTION_HEAL_RATIO || 0.45
+    };
+  }
+
+  function isPotionItem(item) {
+    return !!(item && (item.kind === "potion" || item.slot === "consumable" || item.code === "consumable_potion"));
+  }
+
   function getItemStats(item) {
-    if (!item) return { atk: 0, hp: 0, def: 0, crit: 0 };
+    if (!item || isPotionItem(item)) return { atk: 0, hp: 0, def: 0, crit: 0 };
     const enhMult = 1 + (item.enhance || 0) * 0.15;
     return {
-      atk: Math.round(item.atk * enhMult),
-      hp: Math.round(item.hp * enhMult),
-      def: Math.round(item.def * enhMult),
-      crit: item.crit
+      atk: Math.round((item.atk || 0) * enhMult),
+      hp: Math.round((item.hp || 0) * enhMult),
+      def: Math.round((item.def || 0) * enhMult),
+      crit: item.crit || 0
     };
   }
 
@@ -85,5 +107,5 @@ window.Abyss.Data.Items = (function () {
     };
   }
 
-  return { BASE_ITEMS, generateItem, getItemStats, getPowerScore, getEnhanceCost, getLootChannelTime, createStarterGear };
+  return { BASE_ITEMS, generateItem, createPotionItem, isPotionItem, getItemStats, getPowerScore, getEnhanceCost, getLootChannelTime, createStarterGear };
 })();

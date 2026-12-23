@@ -409,12 +409,65 @@ window.Abyss.Systems.Combat = (function () {
 
   function usePotion() {
     const p = Systems.PlayerManager.getLocalPlayer();
-    if (!world || !p || p.potions <= 0 || p.cooldowns.potion > 0 || (world.intro && world.intro.active)) return;
+    if (!world || !p || p.cooldowns.potion > 0 || (world.intro && world.intro.active)) return;
     if (p.hp >= p.maxHp) return;
-    p.potions -= 1;
-    p.cooldowns.potion = Config.POTION_COOLDOWN;
-    Systems.Audio.playHeal();
-    healPlayer(p, p.maxHp * Config.POTION_HEAL_RATIO);
+
+    if (p.potions > 0) {
+      p.potions -= 1;
+      p.cooldowns.potion = Config.POTION_COOLDOWN;
+      Systems.Audio.playHeal();
+      healPlayer(p, p.maxHp * Config.POTION_HEAL_RATIO);
+      return;
+    }
+
+    // 퀵슬롯 포션이 비었을 때 가방에 보관된 포션을 자동으로 꺼내 사용
+    const bag = Systems.CharacterAdapter.getInventory ? Systems.CharacterAdapter.getInventory() : [];
+    const bagPot = bag.find((it) => Data.Items.isPotionItem(it));
+    if (!bagPot) return;
+    useBagPotion(bagPot.uid);
+  }
+
+  function useBagPotion(uid) {
+    if (!world) return { ok: false, reason: "no_world" };
+    const p = Systems.PlayerManager.getLocalPlayer();
+    if (!p) return { ok: false, reason: "no_player" };
+
+    const bag = Systems.CharacterAdapter.getInventory ? Systems.CharacterAdapter.getInventory() : [];
+    const item = bag.find((it) => it && it.uid === uid && Data.Items.isPotionItem(it));
+    if (!item) return { ok: false, reason: "no_item" };
+
+    // 체력이 깎여 있으면 바로 마셔서 회복
+    if (p.hp < p.maxHp) {
+      if (p.cooldowns.potion > 0) {
+        addFloatText(p.x, p.y - 28, "포션 재사용 대기", "#ffb07a", 13, true);
+        return { ok: false, reason: "cooldown" };
+      }
+      const removed = Systems.CharacterAdapter.removeLoot(uid);
+      if (!removed) return { ok: false, reason: "remove_fail" };
+      const sIdx = world.stageLoot.findIndex((it) => it && it.uid === uid);
+      if (sIdx !== -1) world.stageLoot.splice(sIdx, 1);
+
+      p.cooldowns.potion = Config.POTION_COOLDOWN;
+      Systems.Audio.playHeal();
+      healPlayer(p, p.maxHp * (item.healRatio || Config.POTION_HEAL_RATIO));
+      return { ok: true, action: "healed" };
+    }
+
+    // 체력이 가득 찼는데 퀵슬롯에 빈 자리가 있으면 퀵슬롯으로 꺼내기
+    if (p.potions < Config.POTION_CHARGES) {
+      const removed = Systems.CharacterAdapter.removeLoot(uid);
+      if (!removed) return { ok: false, reason: "remove_fail" };
+      const sIdx = world.stageLoot.findIndex((it) => it && it.uid === uid);
+      if (sIdx !== -1) world.stageLoot.splice(sIdx, 1);
+
+      p.potions += 1;
+      Systems.Audio.playLoot();
+      addFloatText(p.x, p.y - 28, "포션 퀵슬롯 +1", "#ff7287", 13, true);
+      return { ok: true, action: "refilled" };
+    }
+
+    addFloatText(p.x, p.y - 28, "체력·포션 가득 참", "#c5b9de", 13, true);
+    return { ok: false, reason: "full" };
   }
 
   function healPlayer(p, amount) {
@@ -977,14 +1030,27 @@ window.Abyss.Systems.Combat = (function () {
     room.drops.push({ x, y, kind, payload, bob: Utils.rand(0, Math.PI * 2) });
   }
 
-  function setChestStatus(msg, type = "info", duration = 2.4) {
-    if (!world) return;
-    world.chestStatusMsg = msg || "";
-    world.chestStatusType = type;
-    world.chestStatusTimer = msg ? duration : 0;
+  function setChestStatus() {
+    // 상단 상태 배너 제거됨 (레이아웃 흔들림 방지)
   }
 
   function makeChestLootEntryFromItem(item, revealed = false) {
+    if (Data.Items.isPotionItem(item)) {
+      const potTime = Data.Items.getLootChannelTime("uncommon");
+      return {
+        id: "cloot_" + Utils.uid(),
+        kind: "potion",
+        amount: 1,
+        name: "회복 포션",
+        icon: "🧪",
+        rarity: "uncommon",
+        statLine: "소모품 · HP +45% 회복 (가방 보관 가능)",
+        channelTime: potTime,
+        revealed: !!revealed,
+        revealElapsed: revealed ? potTime : 0,
+        revealDuration: potTime
+      };
+    }
     const st = Data.Items.getItemStats(item);
     const time = Data.Items.getLootChannelTime
       ? Data.Items.getLootChannelTime(item.rarity)
@@ -1042,7 +1108,7 @@ window.Abyss.Systems.Combat = (function () {
         name: "회복 포션",
         icon: "🧪",
         rarity: "uncommon",
-        statLine: "즉시 사용 가능한 회복 포션 +1",
+        statLine: "소모품 · HP +45% 회복 (가방 보관 가능)",
         channelTime: potTime,
         revealed: false,
         revealElapsed: 0,
@@ -1192,15 +1258,28 @@ window.Abyss.Systems.Combat = (function () {
       addFloatText(p.x, p.y - 28, `+${entry.amount}G`, "#ffd866", 14, true);
       setChestStatus(`+${entry.amount} 골드를 획득했습니다.`, "success", 1.8);
     } else if (entry.kind === "potion") {
-      if (p.potions >= Config.POTION_CHARGES) {
-        setChestStatus("포션이 이미 최대 개수입니다.", "warn", 2.0);
-        return { ok: false, reason: "potion_full" };
+      if (p.potions < Config.POTION_CHARGES) {
+        ch.lootItems.splice(idx, 1);
+        p.potions = Math.min(Config.POTION_CHARGES, p.potions + (entry.amount || 1));
+        Systems.Audio.playHeal();
+        addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
+      } else {
+        // 소지 최대치여도 가방에 보관 가능
+        const cap = Systems.CharacterAdapter.getInventoryCapacity();
+        if (cap.full) {
+          Systems.Audio.playHurt();
+          addFloatText(p.x, p.y - 34, "인벤토리 가득 참!", "#ff5c72", 14, true);
+          return { ok: false, reason: "full" };
+        }
+        const potItem = Data.Items.createPotionItem();
+        const res = Systems.CharacterAdapter.grantLoot(potItem);
+        if (!res || !res.ok) return { ok: false, reason: "full" };
+        ch.lootItems.splice(idx, 1);
+        world.stageLoot.push(potItem);
+        Systems.Audio.playLoot();
+        addFloatText(p.x, p.y - 28, "포션 가방 보관!", "#5ef28f", 13, true);
+        Systems.UI.showBagNotif(true);
       }
-      ch.lootItems.splice(idx, 1);
-      p.potions = Math.min(Config.POTION_CHARGES, p.potions + (entry.amount || 1));
-      Systems.Audio.playHeal();
-      addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
-      setChestStatus("회복 포션을 챙겼습니다.", "success", 1.8);
     }
 
     if (ch.lootItems.length === 0) {
@@ -1338,7 +1417,8 @@ window.Abyss.Systems.Combat = (function () {
     room.drops = room.drops.filter((d) => {
       d.bob += dt * 4;
       const dist = Utils.dist(p.x, p.y, d.x, d.y);
-      const canMagnet = d.kind !== "item" || !Systems.CharacterAdapter.getInventoryCapacity().full;
+      const bagFull = Systems.CharacterAdapter.getInventoryCapacity().full;
+      const canMagnet = d.kind === "gold" || (d.kind === "item" && !bagFull) || (d.kind === "potion" && (p.potions < Config.POTION_CHARGES || !bagFull));
       if (canMagnet && dist < 115) {
         const ang = Utils.angle(d.x, d.y, p.x, p.y);
         d.x += Math.cos(ang) * 320 * dt;
@@ -1368,9 +1448,26 @@ window.Abyss.Systems.Combat = (function () {
           Systems.UI.showBagNotif(true);
           return false;
         } else if (d.kind === "potion") {
-          if (p.potions >= Config.POTION_CHARGES) return true;
-          p.potions = Math.min(Config.POTION_CHARGES, p.potions + 1);
-          addFloatText(p.x, p.y - 24, "포션 +1", "#ff7287", 14, true);
+          if (p.potions < Config.POTION_CHARGES) {
+            p.potions = Math.min(Config.POTION_CHARGES, p.potions + 1);
+            addFloatText(p.x, p.y - 24, "포션 +1", "#ff7287", 14, true);
+            return false;
+          }
+          const cap = Systems.CharacterAdapter.getInventoryCapacity();
+          if (cap.full) {
+            if (world.fullBagToastCd <= 0) {
+              world.fullBagToastCd = 1.6;
+              addFloatText(p.x, p.y - 30, `인벤토리 가득 참 (${cap.used}/${cap.max})`, "#ff5c72", 13, true);
+            }
+            return true;
+          }
+          const potItem = Data.Items.createPotionItem();
+          const res = Systems.CharacterAdapter.grantLoot(potItem);
+          if (!res || !res.ok) return true;
+          Systems.Audio.playLoot();
+          world.stageLoot.push(potItem);
+          addFloatText(p.x, p.y - 24, "포션 가방 보관!", "#5ef28f", 13, true);
+          Systems.UI.showBagNotif(true);
           return false;
         }
       }
@@ -1440,6 +1537,7 @@ window.Abyss.Systems.Combat = (function () {
     update,
     useSkillSlot,
     useDash,
-    usePotion
+    usePotion,
+    useBagPotion
   };
 })();

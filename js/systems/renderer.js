@@ -872,12 +872,11 @@ window.Abyss.Systems.Renderer = (function () {
     const rev = Systems.Combat.getActiveRevealState ? Systems.Combat.getActiveRevealState() : null;
     if (!rev) return;
     const prog = Math.min(1, rev.progress);
-    const rem = Math.max(0, rev.duration - rev.elapsed);
-    const yOff = (p.channeling && p.channeling.active) ? -106 : -78;
+    const yOff = (p.channeling && p.channeling.active) ? -104 : -76;
 
     ctx.save();
     ctx.translate(p.x, p.y + yOff);
-    const bw = 112, bh = 10;
+    const bw = 96, bh = 9;
     ctx.fillStyle = "rgba(10, 8, 22, 0.92)";
     ctx.strokeStyle = "#f4c96b";
     ctx.lineWidth = 1.5;
@@ -886,15 +885,6 @@ window.Abyss.Systems.Renderer = (function () {
 
     ctx.fillStyle = "#f4c96b";
     ctx.fillRect(-bw / 2 + 1.5, -bh / 2 + 1.5, (bw - 3) * prog, bh - 3);
-
-    ctx.font = "bold 11px sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#000";
-    const text = `상자 탐색 중... ${rem.toFixed(1)}s`;
-    ctx.strokeText(text, 0, -10);
-    ctx.fillStyle = "#ffe785";
-    ctx.fillText(text, 0, -10);
     ctx.restore();
   }
 

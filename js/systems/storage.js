@@ -182,6 +182,10 @@ window.Abyss.Systems.Storage = (function () {
     const s = get();
     const idx = s.bag.findIndex((i) => i.uid === uid);
     if (idx === -1) return false;
+    const target = s.bag[idx];
+    if (!target || Data.Items.isPotionItem(target) || !["weapon", "armor", "ring", "relic"].includes(target.slot)) {
+      return false;
+    }
     const item = s.bag.splice(idx, 1)[0];
     const prev = s.equipped[item.slot];
     if (prev) s.bag.unshift(prev);
@@ -230,6 +234,7 @@ window.Abyss.Systems.Storage = (function () {
     let gained = 0;
     let count = 0;
     s.bag = s.bag.filter((item) => {
+      if (Data.Items.isPotionItem(item)) return true;
       if (item.rarity === "common" || item.rarity === "uncommon" || item.rarity === "rare") {
         gained += Config.RARITIES[item.rarity].salvageGold;
         count++;

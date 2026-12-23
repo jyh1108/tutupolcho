@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v12.3",
+  APP_VERSION: "v12.4",
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
@@ -84,7 +84,8 @@ window.Abyss.Config = {
     weapon: "무기",
     armor: "방어구",
     ring: "반지",
-    relic: "성유물"
+    relic: "성유물",
+    consumable: "소모품"
   },
 
   STORAGE_KEY: "abyss_dungeon_solo_v2_save"

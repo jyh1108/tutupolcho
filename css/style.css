@@ -2874,3 +2874,339 @@ body.in-dungeon .potion-btn .skill-icon {
   padding: 0 4px;
   margin-right: 2px;
 }
+
+
+/* =========================================================
+   v12.6 DUAL SPATIAL GRID CHEST, DRAG-AND-DROP, ITEM DETAIL & PNG ICONS
+   ========================================================= */
+
+/* 전리품 창: 화면 중앙 안전 영역 안에 완전히 들어오도록 위치·크기 조정 (상단 잘림 해결) */
+.chest-loot-panel {
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 656px !important;
+  max-width: calc(100% - 20px) !important;
+  height: 296px !important;
+  min-height: 296px !important;
+  max-height: calc(100% - 40px) !important;
+  padding: 8px 10px !important;
+  gap: 6px !important;
+  z-index: 36 !important;
+}
+
+.chest-split-body {
+  grid-template-columns: 248px 1fr !important;
+  gap: 8px !important;
+}
+
+.chest-col-foot {
+  height: 20px;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 11, 24, 0.85);
+  border: 1px solid rgba(150, 130, 200, 0.22);
+  border-radius: 5px;
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+/* PNG 아이템 이미지 (페이퍼돌 슬롯 & 격자 타일) */
+.pd-item-png {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+}
+
+.pd-empty-png {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  opacity: 0.22;
+  filter: grayscale(1) brightness(1.35);
+  pointer-events: none;
+}
+
+.grid-item-tile {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.tile-png-img {
+  width: 78%;
+  height: 70%;
+  max-width: calc(100% - 6px);
+  max-height: calc(100% - 14px);
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.82));
+}
+
+.grid-item-tile:not(:has(.tile-name)) .tile-png-img {
+  width: 84%;
+  height: 84%;
+  max-height: calc(100% - 4px);
+}
+
+/* 상자 격자 내 미확인(?) 및 탐색 로딩 타일 */
+.chest-mystery-tile {
+  border-color: #4b4166 !important;
+  background: rgba(17, 14, 28, 0.94) !important;
+  cursor: default;
+}
+
+.chest-mystery-tile.is-searching {
+  border-color: #f4c96b !important;
+  background: radial-gradient(circle, rgba(96, 70, 24, 0.45) 0%, rgba(18, 14, 30, 0.96) 80%) !important;
+  box-shadow: 0 0 12px rgba(244, 201, 107, 0.35);
+}
+
+.chest-mystery-tile.is-queued {
+  opacity: 0.72;
+}
+
+.mystery-q {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffe394;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  line-height: 1;
+}
+
+.tile-reveal-track {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(8, 6, 16, 0.92);
+  border: 1px solid rgba(244, 201, 107, 0.55);
+  overflow: hidden;
+}
+
+.tile-reveal-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d18d22, #ffe588);
+  transition: width 0.05s linear;
+}
+
+.grid-item-tile.cant-fit {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 86, 112, 0.75), 0 3px 8px rgba(0, 0, 0, 0.65);
+}
+
+.tile-nofit-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 7.5px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(155, 22, 42, 0.94);
+  color: #ffe2e7;
+  z-index: 3;
+}
+
+/* 가방 꾹 눌러 드래그 이동 피드백 */
+.grid-item-tile.dragging-origin {
+  opacity: 0.28;
+  filter: grayscale(0.5);
+}
+
+.grid-drag-ghost {
+  opacity: 0.92;
+  transform: scale(1.05);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 224, 130, 0.6) !important;
+  z-index: 30 !important;
+}
+
+.grid-drop-preview {
+  position: absolute;
+  border-radius: 7px;
+  border: 2px dashed #5ef28f;
+  background: rgba(54, 212, 112, 0.22);
+  pointer-events: none;
+  z-index: 20;
+  box-sizing: border-box;
+}
+
+.grid-drop-preview.invalid {
+  border-color: #ff5c72;
+  background: rgba(235, 58, 86, 0.28);
+}
+
+/* 아이템 상세정보 팝업 */
+.item-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 4, 14, 0.66);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 65;
+  pointer-events: auto;
+}
+
+.item-detail-card {
+  width: 286px;
+  max-width: calc(100% - 28px);
+  background: linear-gradient(180deg, #1f1836 0%, #110d20 100%);
+  border: 2px solid #c59b48;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.detail-icon-box {
+  width: 54px;
+  height: 54px;
+  border-radius: 9px;
+  border: 1.8px solid #c59b48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.detail-icon-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8));
+}
+
+.detail-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.detail-rarity-badge,
+.detail-slot-badge,
+.detail-size-badge {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(170, 154, 214, 0.4);
+  background: rgba(28, 22, 46, 0.92);
+  color: #ddd4f5;
+  white-space: nowrap;
+}
+
+.detail-item-name {
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(10, 8, 19, 0.85);
+  border: 1px solid rgba(160, 142, 210, 0.25);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.detail-stat-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #bfb5db;
+}
+.detail-stat-line strong {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.detail-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #a99ec2;
+  background: rgba(18, 14, 32, 0.88);
+  border: 1px solid rgba(160, 142, 210, 0.22);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.detail-btn:active { transform: scale(0.96); }
+
+.detail-btn.primary {
+  border: 1.5px solid #ffe28c;
+  background: linear-gradient(180deg, #e5b34b 0%, #a56e1a 100%);
+  color: #190e02;
+}
+
+.detail-btn.heal {
+  border: 1.5px solid #ff7c92;
+  background: linear-gradient(180deg, #b82542 0%, #731328 100%);
+  color: #ffe6ea;
+}
+
+.detail-btn.warn {
+  border: 1.5px solid #e0834d;
+  background: rgba(88, 38, 22, 0.94);
+  color: #ffd5bc;
+}
+
+.detail-btn.danger {
+  border: 1.5px solid #ff5c72;
+  background: rgba(98, 18, 32, 0.9);
+  color: #ffc2cc;
+  cursor: not-allowed;
+}
+
+.detail-btn.ghost {
+  flex: 0.65;
+  border: 1px solid #564a78;
+  background: rgba(30, 24, 48, 0.92);
+  color: #d6ccef;
+}

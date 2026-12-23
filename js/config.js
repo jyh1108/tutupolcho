@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v12.5",
+  APP_VERSION: "v12.6",
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
@@ -57,7 +57,9 @@ window.Abyss.Config = {
   INVENTORY: {
     GRID_COLS: 8,
     GRID_ROWS: 5,
-    MAX_SLOTS: 40
+    MAX_SLOTS: 40,
+    CHEST_COLS: 6,
+    CHEST_ROWS: 5
   },
 
   EQUIP_SLOTS: [

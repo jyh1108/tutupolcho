@@ -190,7 +190,7 @@
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
             <span class="patch-pill-icon">📋</span>
             <span class="patch-pill-label">패치노트</span>
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.5</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.6</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
         </div>
@@ -475,7 +475,7 @@
           <span id="open-chest-label">상자 열기</span>
         </button>
 
-        <!-- 보물상자 전리품 & 격자형 내 가방 좌우 비교 패널 (고정 크기 / 고정 슬롯 높이) -->
+        <!-- 보물상자 격자 전리품(좌) & 격자 내 가방(우) 비교 패널 -->
         <div id="chest-loot-panel" class="chest-loot-panel hidden">
           <div class="chest-loot-header">
             <span id="chest-loot-title">📦 보물상자</span>
@@ -487,9 +487,14 @@
             <div class="chest-col chest-col-left">
               <div class="chest-col-head">
                 <span>📦 상자 전리품</span>
-                <small>즉시 넣기</small>
+                <small>클릭: 상세 / 넣기</small>
               </div>
-              <div id="chest-loot-list" class="chest-loot-list"></div>
+              <div class="spatial-grid-host">
+                <div id="chest-loot-grid" class="spatial-bag-grid"></div>
+              </div>
+              <div class="chest-col-foot">
+                <span class="bag-action-hint">전리품 클릭 시 상세정보 &amp; 가방 넣기</span>
+              </div>
             </div>
             <div class="chest-col chest-col-right">
               <div class="chest-col-head">
@@ -497,10 +502,10 @@
                 <button type="button" id="btn-chest-sort" class="chest-sort-btn">✨ 자동정리</button>
               </div>
               <div class="spatial-grid-host">
-                <div id="chest-bag-grid" class="spatial-bag-grid chest-grid-size"></div>
+                <div id="chest-bag-grid" class="spatial-bag-grid"></div>
               </div>
-              <div id="chest-bag-action-bar" class="chest-bag-action-bar">
-                <span class="bag-action-hint">가방 아이템 클릭 시 장착·사용·빼기</span>
+              <div class="chest-col-foot">
+                <span class="bag-action-hint">클릭: 상세정보 · 꾹 눌러 드래그: 이동</span>
               </div>
             </div>
           </div>
@@ -602,7 +607,7 @@
           <p class="modal-desc">PC 조작: WASD 이동 · 좌클릭/J 수동공격 · Q/E/R 스킬 · Space 대시 · 1 포션</p>
           <div class="modal-btn-stack">
             <button class="primary-gold-btn" id="btn-resume">계속하기</button>
-            <button class="secondary-btn" id="btn-pause-inv">장비 / 강화</button>
+            <button class="secondary-btn" id="btn-pause-inv">장비 / 가방</button>
             <button class="secondary-btn" id="btn-pause-skills">스킬 설정</button>
             <button class="secondary-btn" id="btn-restart-stage">현재 층 다시 시작</button>
             <button class="danger-btn" id="btn-return-lobby">로비로 돌아가기</button>
@@ -637,7 +642,7 @@
                 <div class="paperdoll-col" id="equip-col-right"></div>
               </div>
               <div class="paperdoll-bottom-row" id="equip-row-bottom"></div>
-              <div class="inv-feedback-bar" id="inv-feedback-bar">장착 슬롯 클릭: 가방으로 해제 · 가방 아이템 클릭: 장착/사용</div>
+              <div class="inv-feedback-bar" id="inv-feedback-bar">아이템 클릭: 상세정보 · 가방 아이템 꾹 눌러 드래그: 이동</div>
             </div>
 
             <!-- 오른쪽: 8×5 격자형 가방 인벤토리 -->
@@ -658,6 +663,30 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+
+      <!-- 아이템 상세정보 팝업 (장착/빼기/사용/넣기 공용) -->
+      <div id="item-detail-overlay" class="item-detail-overlay hidden">
+        <div id="item-detail-card" class="item-detail-card">
+          <div class="detail-head">
+            <div class="detail-icon-box" id="detail-icon-box">
+              <img id="detail-icon-img" src="./assets/items/item_sword.png" alt="아이템" />
+            </div>
+            <div class="detail-title-col">
+              <div class="detail-badges">
+                <span id="detail-rarity-badge" class="detail-rarity-badge">일반</span>
+                <span id="detail-slot-badge" class="detail-slot-badge">무기</span>
+                <span id="detail-size-badge" class="detail-size-badge">1×3 칸</span>
+              </div>
+              <div id="detail-item-name" class="detail-item-name">아이템 이름</div>
+            </div>
+            <button type="button" id="btn-close-item-detail" class="chest-close-btn" title="닫기">✕</button>
+          </div>
+          <div id="detail-stats-body" class="detail-stats-body"></div>
+          <div id="detail-compare-row" class="detail-compare-row hidden"></div>
+          <div id="detail-actions" class="detail-actions"></div>
         </div>
       </div>
 
@@ -728,7 +757,7 @@
           <p class="modal-desc">획득한 골드와 장비는 보관됩니다. 정비 후 다시 도전해보세요!</p>
           <div class="modal-btn-stack">
             <button class="primary-gold-btn" id="btn-retry-stage">다시 도전하기</button>
-            <button class="secondary-btn" id="btn-defeat-inv">장비 / 강화</button>
+            <button class="secondary-btn" id="btn-defeat-inv">장비 / 가방</button>
             <button class="secondary-btn" id="btn-defeat-lobby">로비로 돌아가기</button>
           </div>
         </div>

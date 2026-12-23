@@ -443,16 +443,30 @@ window.Abyss.Systems.Storage = (function () {
     return { ok: true, item };
   }
 
-  function enhanceEquipped(slot) {
+  function canPlaceBagItem(uid, newX, newY) {
     const s = get();
-    const item = s.equipped[slot];
-    if (!item || (item.enhance || 0) >= 15) return { ok: false, reason: "최대 강화" };
-    const cost = Data.Items.getEnhanceCost(item);
-    if (s.gold < cost) return { ok: false, reason: "골드 부족" };
-    s.gold -= cost;
-    item.enhance = (item.enhance || 0) + 1;
+    const item = s.bag.find((i) => i.uid === uid);
+    if (!item) return false;
+    const { cols, rows } = getGridDims();
+    const sz = Data.Items.getItemGridSize(item);
+    const grid = buildOccupancyGrid(s.bag, uid);
+    return canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows);
+  }
+
+  function moveBagItem(uid, newX, newY) {
+    const s = get();
+    const item = s.bag.find((i) => i.uid === uid);
+    if (!item) return { ok: false, reason: "아이템 없음" };
+    const { cols, rows } = getGridDims();
+    const sz = Data.Items.getItemGridSize(item);
+    const grid = buildOccupancyGrid(s.bag, uid);
+    if (!canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows)) {
+      return { ok: false, reason: "겹침" };
+    }
+    item.gridX = newX;
+    item.gridY = newY;
     save();
-    return { ok: true, item };
+    return { ok: true, x: newX, y: newY };
   }
 
   function autoEquipBest() {
@@ -570,7 +584,8 @@ window.Abyss.Systems.Storage = (function () {
     clearBag,
     equipItem,
     unequipItem,
-    enhanceEquipped,
+    canPlaceBagItem,
+    moveBagItem,
     autoEquipBest,
     salvageLowRarity,
     getComputedHeroStats,

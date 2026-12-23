@@ -137,6 +137,14 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         return Systems.Storage.unequipItem ? Systems.Storage.unequipItem(slot) : { ok: false };
       },
 
+      canPlaceLoot(uid, x, y) {
+        return Systems.Storage.canPlaceBagItem ? Systems.Storage.canPlaceBagItem(uid, x, y) : false;
+      },
+
+      moveLoot(uid, x, y) {
+        return Systems.Storage.moveBagItem ? Systems.Storage.moveBagItem(uid, x, y) : { ok: false };
+      },
+
       onDungeonBossDefeated(stageIndex) {
         Systems.Storage.markStageCleared(stageIndex);
       }
@@ -239,6 +247,16 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     return prov.unequipSlot ? prov.unequipSlot(slot) : { ok: false };
   }
 
+  function canPlaceLoot(uid, x, y) {
+    const prov = getProvider();
+    return prov.canPlaceLoot ? prov.canPlaceLoot(uid, x, y) : false;
+  }
+
+  function moveLoot(uid, x, y) {
+    const prov = getProvider();
+    return prov.moveLoot ? prov.moveLoot(uid, x, y) : { ok: false };
+  }
+
   function onDungeonBossDefeated(stageIndex) {
     getProvider().onDungeonBossDefeated(stageIndex);
   }
@@ -253,6 +271,8 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     canFitLoot,
     sortInventory,
     unequipSlot,
+    canPlaceLoot,
+    moveLoot,
     getUnlockedSkills,
     getUnlockedSkillList,
     getEquippedSkills,

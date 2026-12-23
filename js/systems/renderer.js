@@ -670,6 +670,11 @@ window.Abyss.Systems.Renderer = (function () {
         markers.push({ x: ch.x, y: ch.y, color: ch.locked ? "#ff8296" : "#ffd859", label: ch.locked ? "🔒" : "📦" });
       }
     });
+    (room.drops || []).forEach((pile) => {
+      if (pile && pile.isGroundDrop && Array.isArray(pile.lootItems) && pile.lootItems.length > 0) {
+        markers.push({ x: pile.x, y: pile.y, color: "#78e0ff", label: "🎒" });
+      }
+    });
     Systems.Portal.getPortalsForRoom(room).forEach((pt) => {
       markers.push({
         x: pt.x, y: pt.y,
@@ -1320,28 +1325,77 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawDrops(drops) {
-    drops.forEach((d) => {
+    const rarityRank = { mythic: 6, legendary: 5, epic: 4, rare: 3, uncommon: 2, common: 1 };
+    (drops || []).forEach((pile) => {
+      if (!pile || !pile.isGroundDrop || !Array.isArray(pile.lootItems) || pile.lootItems.length === 0) return;
+
+      // 가장 높은 등급 아이템 기준으로 빛기둥과 대표 아이콘 결정
+      let bestEntry = pile.lootItems[0];
+      pile.lootItems.forEach((it) => {
+        if ((rarityRank[it.rarity] || 0) > (rarityRank[bestEntry.rarity] || 0)) {
+          bestEntry = it;
+        }
+      });
+      const rInfo = Config.RARITIES[bestEntry.rarity] || Config.RARITIES.common;
+      const col = bestEntry.kind === "gold" ? "#ffd859" : rInfo.color;
+      const bob = Math.sin(pile.pulse || 0) * 3;
+
       ctx.save();
-      ctx.translate(d.x, d.y + Math.sin(d.bob) * 4);
-      if (d.kind === "gold") {
-        ctx.shadowColor = "#ffd447"; ctx.shadowBlur = 10;
-        ctx.fillStyle = "#ffd84d";
-        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-      } else if (d.kind === "potion") {
-        ctx.shadowColor = "#ff4b64"; ctx.shadowBlur = 12;
-        ctx.fillStyle = "#ff4b64";
-        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
-      } else if (d.kind === "item") {
-        const col = Config.RARITIES[d.payload.rarity]?.color || "#fff";
-        const beam = ctx.createLinearGradient(0, 0, 0, -52);
-        beam.addColorStop(0, col); beam.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = beam; ctx.globalAlpha = 0.55;
-        ctx.fillRect(-7, -52, 14, 52);
-        ctx.globalAlpha = 1;
-        ctx.shadowColor = col; ctx.shadowBlur = 14;
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(pile.x, pile.y);
+
+      // 바닥 발광 원
+      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 20, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 11, 22, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 등급 빛기둥
+      const beam = ctx.createLinearGradient(0, 6, 0, -56);
+      beam.addColorStop(0, col);
+      beam.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = beam;
+      ctx.globalAlpha = 0.42;
+      ctx.fillRect(-10, -56, 20, 62);
+      ctx.globalAlpha = 1;
+
+      // 대표 전리품/주머니 PNG 아이콘
+      let spriteKey = "item_gold";
+      if (bestEntry.kind === "potion") spriteKey = "item_potion";
+      else if (bestEntry.kind === "item" && bestEntry.iconImg) {
+        const m = bestEntry.iconImg.match(/\/([a-z0-9_]+)\.png$/i);
+        if (m) spriteKey = m[1];
       }
+      const img = Systems.Assets.get(spriteKey) || Systems.Assets.get("item_gold");
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 12;
+      if (img) {
+        ctx.drawImage(img, -18, -22 + bob, 36, 36);
+      } else {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(0, -4 + bob, 11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+
+      // 전리품 개수 라벨
+      const lbl = `전리품 (${pile.lootItems.length})`;
+      ctx.font = "bold 10.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#000";
+      ctx.strokeText(lbl, 0, -26);
+      ctx.fillStyle = col;
+      ctx.fillText(lbl, 0, -26);
+
       ctx.restore();
     });
   }

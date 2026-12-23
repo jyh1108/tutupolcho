@@ -425,22 +425,53 @@ window.Abyss.Systems.Storage = (function () {
     return { ok: true, equipped: target, swapped: prev || null };
   }
 
-  function unequipItem(slot) {
+  function unequipItem(slot, targetX = null, targetY = null) {
     const s = get();
     const item = s.equipped[slot];
     if (!item) return { ok: false, reason: "빈 슬롯" };
     Data.Items.normalizeItem(item);
-    const spot = findFreeSpotInList(s.bag, item);
-    if (!spot) {
-      const sz = Data.Items.getItemGridSize(item);
-      return { ok: false, reason: `가방에 빈 공간이 부족합니다 (${sz.w}×${sz.h} 필요)` };
+    const { cols, rows } = getGridDims();
+    const sz = Data.Items.getItemGridSize(item);
+
+    let spot = null;
+    if (typeof targetX === "number" && typeof targetY === "number") {
+      const grid = buildOccupancyGrid(s.bag, null);
+      if (canPlaceAt(grid, targetX, targetY, sz.w, sz.h, cols, rows)) {
+        spot = { x: targetX, y: targetY };
+      } else {
+        return { ok: false, reason: "해당 칸이 겹쳐 해제할 수 없습니다." };
+      }
+    } else {
+      spot = findFreeSpotInList(s.bag, item);
+      if (!spot) {
+        return { ok: false, reason: `가방에 빈 공간이 부족합니다 (${sz.w}×${sz.h} 필요)` };
+      }
     }
+
     item.gridX = spot.x;
     item.gridY = spot.y;
     s.bag.push(item);
     s.equipped[slot] = null;
     save();
-    return { ok: true, item };
+    return { ok: true, item, x: spot.x, y: spot.y };
+  }
+
+  function removeEquippedItem(slot) {
+    const s = get();
+    const item = s.equipped[slot];
+    if (!item) return null;
+    s.equipped[slot] = null;
+    save();
+    return item;
+  }
+
+  function canPlaceItemAt(item, newX, newY, ignoreUid = null) {
+    if (!item) return false;
+    const s = get();
+    const { cols, rows } = getGridDims();
+    const sz = Data.Items.getItemGridSize(item);
+    const grid = buildOccupancyGrid(s.bag, ignoreUid);
+    return canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows);
   }
 
   function canPlaceBagItem(uid, newX, newY) {
@@ -584,6 +615,8 @@ window.Abyss.Systems.Storage = (function () {
     clearBag,
     equipItem,
     unequipItem,
+    removeEquippedItem,
+    canPlaceItemAt,
     canPlaceBagItem,
     moveBagItem,
     autoEquipBest,

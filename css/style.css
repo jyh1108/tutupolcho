@@ -3210,3 +3210,47 @@ body.in-dungeon .potion-btn .skill-icon {
   background: rgba(30, 24, 48, 0.92);
   color: #d6ccef;
 }
+
+
+/* =========================================================
+   v12.7 INSTANT DRAG GHOST (UNCLIPPED) & PAPER-DOLL DROP ZONES
+   ========================================================= */
+.pd-slot {
+  touch-action: none;
+}
+
+.pd-slot.dragging-origin {
+  opacity: 0.3;
+  filter: grayscale(0.5);
+}
+
+.pd-slot.drop-ready {
+  border-color: #ffe285 !important;
+  box-shadow: 0 0 12px rgba(255, 224, 120, 0.55), inset 0 0 10px rgba(255, 224, 120, 0.22);
+}
+
+.pd-slot.drop-valid,
+.paperdoll-center.drop-valid {
+  border-color: #5ef28f !important;
+  box-shadow: 0 0 16px rgba(94, 242, 143, 0.72), inset 0 0 12px rgba(94, 242, 143, 0.25) !important;
+}
+
+.pd-slot.drop-invalid {
+  border-color: #ff5c72 !important;
+  box-shadow: 0 0 14px rgba(255, 92, 114, 0.72), inset 0 0 10px rgba(255, 92, 114, 0.25) !important;
+}
+
+.inv-bag-pane.drop-zone-hover,
+.spatial-bag-grid.drop-zone-hover {
+  box-shadow: 0 0 0 2px #5ef28f, 0 0 16px rgba(94, 242, 143, 0.45);
+  border-radius: 10px;
+}
+
+.grid-drag-ghost {
+  position: absolute !important;
+  z-index: 95 !important;
+  pointer-events: none !important;
+  opacity: 0.92;
+  transform: scale(1.04);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.85), 0 0 16px rgba(255, 224, 130, 0.65) !important;
+}

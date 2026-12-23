@@ -133,8 +133,16 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         return Systems.Storage.autoSortBag ? Systems.Storage.autoSortBag() : false;
       },
 
-      unequipSlot(slot) {
-        return Systems.Storage.unequipItem ? Systems.Storage.unequipItem(slot) : { ok: false };
+      unequipSlot(slot, x = null, y = null) {
+        return Systems.Storage.unequipItem ? Systems.Storage.unequipItem(slot, x, y) : { ok: false };
+      },
+
+      removeEquippedSlot(slot) {
+        return Systems.Storage.removeEquippedItem ? Systems.Storage.removeEquippedItem(slot) : null;
+      },
+
+      canPlaceItemAt(item, x, y, ignoreUid = null) {
+        return Systems.Storage.canPlaceItemAt ? Systems.Storage.canPlaceItemAt(item, x, y, ignoreUid) : false;
       },
 
       canPlaceLoot(uid, x, y) {
@@ -242,9 +250,19 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     return prov.sortInventory ? prov.sortInventory() : false;
   }
 
-  function unequipSlot(slot) {
+  function unequipSlot(slot, x = null, y = null) {
     const prov = getProvider();
-    return prov.unequipSlot ? prov.unequipSlot(slot) : { ok: false };
+    return prov.unequipSlot ? prov.unequipSlot(slot, x, y) : { ok: false };
+  }
+
+  function removeEquippedSlot(slot) {
+    const prov = getProvider();
+    return prov.removeEquippedSlot ? prov.removeEquippedSlot(slot) : null;
+  }
+
+  function canPlaceItemAt(item, x, y, ignoreUid = null) {
+    const prov = getProvider();
+    return prov.canPlaceItemAt ? prov.canPlaceItemAt(item, x, y, ignoreUid) : false;
   }
 
   function canPlaceLoot(uid, x, y) {
@@ -271,6 +289,8 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     canFitLoot,
     sortInventory,
     unequipSlot,
+    removeEquippedSlot,
+    canPlaceItemAt,
     canPlaceLoot,
     moveLoot,
     getUnlockedSkills,

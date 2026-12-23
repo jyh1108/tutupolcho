@@ -1044,13 +1044,17 @@ window.Abyss.Systems.Combat = (function () {
         name: "회복 포션",
         icon: "🧪",
         rarity: "uncommon",
-        statLine: "소모품 · HP +45% 회복 (가방 보관 가능)",
+        gridW: 1,
+        gridH: 1,
+        statLine: "소모품 · HP +45% 회복",
         channelTime: potTime,
         revealed: !!revealed,
         revealElapsed: revealed ? potTime : 0,
         revealDuration: potTime
       };
     }
+    Data.Items.normalizeItem(item);
+    const sz = Data.Items.getItemGridSize(item);
     const st = Data.Items.getItemStats(item);
     const time = Data.Items.getLootChannelTime
       ? Data.Items.getLootChannelTime(item.rarity)
@@ -1062,6 +1066,8 @@ window.Abyss.Systems.Combat = (function () {
       name: item.name,
       icon: item.icon,
       rarity: item.rarity,
+      gridW: sz.w,
+      gridH: sz.h,
       statLine: `${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${st.atk} 체+${st.hp} 방+${st.def}`,
       channelTime: time,
       revealed: !!revealed,
@@ -1108,7 +1114,9 @@ window.Abyss.Systems.Combat = (function () {
         name: "회복 포션",
         icon: "🧪",
         rarity: "uncommon",
-        statLine: "소모품 · HP +45% 회복 (가방 보관 가능)",
+        gridW: 1,
+        gridH: 1,
+        statLine: "소모품 · HP +45% 회복",
         channelTime: potTime,
         revealed: false,
         revealElapsed: 0,
@@ -1231,17 +1239,17 @@ window.Abyss.Systems.Combat = (function () {
     }
 
     if (entry.kind === "item") {
-      const cap = Systems.CharacterAdapter.getInventoryCapacity();
-      if (cap.full) {
+      const sz = Data.Items.getItemGridSize(entry.item);
+      if (!Systems.CharacterAdapter.canFitLoot(entry.item)) {
         Systems.Audio.playHurt();
-        setChestStatus(`인벤토리가 가득 차서 넣을 수 없습니다! (${cap.used}/${cap.max}) 오른쪽 가방에서 아이템을 빼보세요.`, "error", 3.2);
-        addFloatText(p.x, p.y - 34, "인벤토리 가득 참!", "#ff5c72", 14, true);
-        return { ok: false, reason: "full" };
+        addFloatText(p.x, p.y - 34, `가방 칸 부족! (${sz.w}×${sz.h})`, "#ff5c72", 14, true);
+        return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
       }
       const res = Systems.CharacterAdapter.grantLoot(entry.item);
       if (!res || !res.ok) {
-        setChestStatus("인벤토리가 가득 차서 넣을 수 없습니다!", "error", 3.0);
-        return { ok: false, reason: "full" };
+        Systems.Audio.playHurt();
+        addFloatText(p.x, p.y - 34, `가방 칸 부족! (${sz.w}×${sz.h})`, "#ff5c72", 14, true);
+        return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
       }
       ch.lootItems.splice(idx, 1);
       world.stageLoot.push(entry.item);
@@ -1264,16 +1272,19 @@ window.Abyss.Systems.Combat = (function () {
         Systems.Audio.playHeal();
         addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
       } else {
-        // 소지 최대치여도 가방에 보관 가능
-        const cap = Systems.CharacterAdapter.getInventoryCapacity();
-        if (cap.full) {
+        // 소지 최대치여도 가방에 빈 1x1 칸이 있으면 보관 가능
+        const potItem = Data.Items.createPotionItem();
+        if (!Systems.CharacterAdapter.canFitLoot(potItem)) {
           Systems.Audio.playHurt();
-          addFloatText(p.x, p.y - 34, "인벤토리 가득 참!", "#ff5c72", 14, true);
+          addFloatText(p.x, p.y - 34, "가방 칸 부족! (1×1)", "#ff5c72", 14, true);
+          return { ok: false, reason: "full", neededW: 1, neededH: 1 };
+        }
+        const res = Systems.CharacterAdapter.grantLoot(potItem);
+        if (!res || !res.ok) {
+          Systems.Audio.playHurt();
+          addFloatText(p.x, p.y - 34, "가방 칸 부족!", "#ff5c72", 14, true);
           return { ok: false, reason: "full" };
         }
-        const potItem = Data.Items.createPotionItem();
-        const res = Systems.CharacterAdapter.grantLoot(potItem);
-        if (!res || !res.ok) return { ok: false, reason: "full" };
         ch.lootItems.splice(idx, 1);
         world.stageLoot.push(potItem);
         Systems.Audio.playLoot();
@@ -1316,14 +1327,18 @@ window.Abyss.Systems.Combat = (function () {
     return { ok: true };
   }
 
-  // 오른쪽 내 가방에서 바로 장비 장착 (기존 장착 장비와 교체)
+  // 오른쪽 내 가방에서 바로 장비 장착 (기존 장착 장비와 격자 스왑)
   function equipBagItemFromChest(uid) {
     if (!world) return { ok: false };
-    const ok = Systems.Storage.equipItem(uid);
-    if (!ok) return { ok: false };
+    const res = Systems.Storage.equipItem(uid);
+    if (!res || !res.ok) {
+      const p = Systems.PlayerManager.getLocalPlayer();
+      Systems.Audio.playHurt();
+      if (p) addFloatText(p.x, p.y - 32, (res && res.reason) || "교체 공간 부족!", "#ff5c72", 13, true);
+      return res || { ok: false };
+    }
     Systems.Audio.playLoot();
     syncHeroStatsFromStorage();
-    setChestStatus("장비를 교체 장착했습니다.", "success", 1.8);
     return { ok: true };
   }
 
@@ -1417,9 +1432,11 @@ window.Abyss.Systems.Combat = (function () {
     room.drops = room.drops.filter((d) => {
       d.bob += dt * 4;
       const dist = Utils.dist(p.x, p.y, d.x, d.y);
-      const bagFull = Systems.CharacterAdapter.getInventoryCapacity().full;
-      const canMagnet = d.kind === "gold" || (d.kind === "item" && !bagFull) || (d.kind === "potion" && (p.potions < Config.POTION_CHARGES || !bagFull));
-      if (canMagnet && dist < 115) {
+      const potionProbe = { slot: "consumable", gridW: 1, gridH: 1 };
+      const canFitThis = d.kind === "gold"
+        || (d.kind === "item" && Systems.CharacterAdapter.canFitLoot(d.payload))
+        || (d.kind === "potion" && (p.potions < Config.POTION_CHARGES || Systems.CharacterAdapter.canFitLoot(potionProbe)));
+      if (canFitThis && dist < 115) {
         const ang = Utils.angle(d.x, d.y, p.x, p.y);
         d.x += Math.cos(ang) * 320 * dt;
         d.y += Math.sin(ang) * 320 * dt;
@@ -1431,11 +1448,11 @@ window.Abyss.Systems.Combat = (function () {
           addFloatText(p.x, p.y - 24, `+${d.payload}G`, "#ffd866", 13, true);
           return false;
         } else if (d.kind === "item") {
-          const cap = Systems.CharacterAdapter.getInventoryCapacity();
-          if (cap.full) {
+          const sz = Data.Items.getItemGridSize(d.payload);
+          if (!Systems.CharacterAdapter.canFitLoot(d.payload)) {
             if (world.fullBagToastCd <= 0) {
               world.fullBagToastCd = 1.6;
-              addFloatText(p.x, p.y - 30, `인벤토리 가득 참 (${cap.used}/${cap.max})`, "#ff5c72", 13, true);
+              addFloatText(p.x, p.y - 30, `가방 칸 부족 (${sz.w}×${sz.h})`, "#ff5c72", 13, true);
             }
             return true;
           }
@@ -1453,15 +1470,14 @@ window.Abyss.Systems.Combat = (function () {
             addFloatText(p.x, p.y - 24, "포션 +1", "#ff7287", 14, true);
             return false;
           }
-          const cap = Systems.CharacterAdapter.getInventoryCapacity();
-          if (cap.full) {
+          const potItem = Data.Items.createPotionItem();
+          if (!Systems.CharacterAdapter.canFitLoot(potItem)) {
             if (world.fullBagToastCd <= 0) {
               world.fullBagToastCd = 1.6;
-              addFloatText(p.x, p.y - 30, `인벤토리 가득 참 (${cap.used}/${cap.max})`, "#ff5c72", 13, true);
+              addFloatText(p.x, p.y - 30, "가방 칸 부족 (1×1)", "#ff5c72", 13, true);
             }
             return true;
           }
-          const potItem = Data.Items.createPotionItem();
           const res = Systems.CharacterAdapter.grantLoot(potItem);
           if (!res || !res.ok) return true;
           Systems.Audio.playLoot();

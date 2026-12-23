@@ -190,7 +190,7 @@
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
             <span class="patch-pill-icon">📋</span>
             <span class="patch-pill-label">패치노트</span>
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.4</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.5</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
         </div>
@@ -475,7 +475,7 @@
           <span id="open-chest-label">상자 열기</span>
         </button>
 
-        <!-- 보물상자 전리품 & 내 가방 좌우 비교 패널 (고정 크기 / 고정 슬롯 높이) -->
+        <!-- 보물상자 전리품 & 격자형 내 가방 좌우 비교 패널 (고정 크기 / 고정 슬롯 높이) -->
         <div id="chest-loot-panel" class="chest-loot-panel hidden">
           <div class="chest-loot-header">
             <span id="chest-loot-title">📦 보물상자</span>
@@ -493,10 +493,15 @@
             </div>
             <div class="chest-col chest-col-right">
               <div class="chest-col-head">
-                <span id="chest-bag-badge" class="chest-bag-badge">내 가방 0/12</span>
-                <small>장착 · 사용 · 빼기</small>
+                <span id="chest-bag-badge" class="chest-bag-badge">🎒 가방 0/40</span>
+                <button type="button" id="btn-chest-sort" class="chest-sort-btn">✨ 자동정리</button>
               </div>
-              <div id="chest-bag-list" class="chest-loot-list"></div>
+              <div class="spatial-grid-host">
+                <div id="chest-bag-grid" class="spatial-bag-grid chest-grid-size"></div>
+              </div>
+              <div id="chest-bag-action-bar" class="chest-bag-action-bar">
+                <span class="bag-action-hint">가방 아이템 클릭 시 장착·사용·빼기</span>
+              </div>
             </div>
           </div>
         </div>
@@ -606,22 +611,53 @@
       </div>
 
       <div id="modal-inventory" class="overlay-modal hidden">
-        <div class="modal-card wide-card">
-          <div class="modal-header-row">
-            <h2 class="modal-title">⚔ 장비 &amp; 강화</h2>
+        <div class="modal-card inv-split-modal">
+          <div class="inv-top-header">
+            <div class="inv-char-title">
+              <span class="inv-char-name" id="inv-char-name">검술사 · 루온</span>
+              <span class="inv-char-lv" id="inv-char-lv">Lv.1</span>
+              <span class="inv-gold-pill" id="inv-gold">💰 0 G</span>
+            </div>
             <button class="close-x-btn" data-close-modal="modal-inventory">✕</button>
           </div>
-          <div class="stats-summary-bar" id="inv-stats-bar"></div>
-          <div class="section-label">장착 중인 장비 <span class="gold-inline" id="inv-gold">💰 0 G</span></div>
-          <div class="equipped-grid" id="equipped-grid"></div>
-          <div class="bag-header-row">
-            <div class="section-label">보유 가방 (<span id="bag-count">0</span>)</div>
-            <div class="bag-actions">
-              <button class="mini-gold-btn" id="btn-auto-equip">자동 장착</button>
-              <button class="mini-dark-btn" id="btn-salvage-low">하급 분해</button>
+
+          <div class="inv-split-body">
+            <!-- 왼쪽: 캐릭터 페이퍼돌 & 부위별 장비 슬롯 -->
+            <div class="inv-paperdoll-pane">
+              <div class="paperdoll-main">
+                <div class="paperdoll-col" id="equip-col-left"></div>
+                <div class="paperdoll-center">
+                  <div class="paperdoll-cp-pill">⚔ 전투력 <strong id="inv-combat-power">0</strong></div>
+                  <div class="paperdoll-stage">
+                    <div class="paperdoll-pedestal"></div>
+                    <img id="inv-char-img" src="./assets/sprites/hero_swordsman.png" alt="캐릭터" />
+                  </div>
+                  <div class="paperdoll-stats-mini" id="inv-stats-bar"></div>
+                </div>
+                <div class="paperdoll-col" id="equip-col-right"></div>
+              </div>
+              <div class="paperdoll-bottom-row" id="equip-row-bottom"></div>
+              <div class="inv-feedback-bar" id="inv-feedback-bar">장착 슬롯 클릭: 가방으로 해제 · 가방 아이템 클릭: 장착/사용</div>
+            </div>
+
+            <!-- 오른쪽: 8×5 격자형 가방 인벤토리 -->
+            <div class="inv-bag-pane">
+              <div class="inv-bag-head">
+                <div class="inv-bag-title">🎒 가방 <span id="bag-count" class="inv-bag-cap">0/40</span></div>
+                <div class="bag-actions">
+                  <button type="button" class="mini-dark-btn" id="btn-sort-bag">✨ 자동정리</button>
+                  <button type="button" class="mini-gold-btn" id="btn-auto-equip">자동 장착</button>
+                  <button type="button" class="mini-dark-btn" id="btn-salvage-low">하급 분해</button>
+                </div>
+              </div>
+              <div class="spatial-grid-host inv-grid-host">
+                <div id="inv-bag-grid" class="spatial-bag-grid inv-grid-size"></div>
+              </div>
+              <div id="inv-bag-footer" class="inv-bag-footer">
+                <span class="bag-action-hint">가방 아이템을 클릭하면 장착하거나 사용할 수 있습니다.</span>
+              </div>
             </div>
           </div>
-          <div class="bag-list" id="bag-list"></div>
         </div>
       </div>
 

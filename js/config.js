@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v12.4",
+  APP_VERSION: "v12.5",
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
@@ -55,8 +55,21 @@ window.Abyss.Config = {
   POTION_COOLDOWN: 3.0,
 
   INVENTORY: {
-    MAX_SLOTS: 12
+    GRID_COLS: 8,
+    GRID_ROWS: 5,
+    MAX_SLOTS: 40
   },
+
+  EQUIP_SLOTS: [
+    "helmet",
+    "armor",
+    "pants",
+    "necklace",
+    "ring",
+    "boots",
+    "weapon",
+    "cloak"
+  ],
 
   LOOT_CHANNEL: {
     TIMES: {
@@ -82,10 +95,27 @@ window.Abyss.Config = {
 
   SLOT_NAMES: {
     weapon: "무기",
-    armor: "방어구",
+    helmet: "투구",
+    armor: "갑옷",
+    pants: "바지",
+    boots: "신발",
+    necklace: "목걸이",
     ring: "반지",
-    relic: "성유물",
+    cloak: "망토",
+    relic: "망토",
     consumable: "소모품"
+  },
+
+  SLOT_ICONS: {
+    weapon: "⚔️",
+    helmet: "🪖",
+    armor: "🛡️",
+    pants: "👖",
+    boots: "🥾",
+    necklace: "📿",
+    ring: "💍",
+    cloak: "🧥",
+    consumable: "🧪"
   },
 
   STORAGE_KEY: "abyss_dungeon_solo_v2_save"

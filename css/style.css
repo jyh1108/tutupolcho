@@ -2359,3 +2359,518 @@ body.in-dungeon .potion-btn .skill-icon {
   background: rgba(108, 22, 42, 0.92);
   color: #ffd6dd;
 }
+
+
+/* =========================================================
+   v12.5 CHARACTER PAPER-DOLL EQUIPMENT & 8x5 SPATIAL GRID BAG
+   ========================================================= */
+.inv-split-modal {
+  width: 704px !important;
+  max-width: 704px !important;
+  height: 392px !important;
+  max-height: 392px !important;
+  padding: 10px 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, #1d1633 0%, #100c1f 100%);
+}
+
+.inv-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.inv-char-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.inv-char-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.inv-char-lv {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e5a93c;
+  color: #1a0f02;
+}
+
+.inv-gold-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f4c96b;
+  background: rgba(14, 10, 26, 0.85);
+  border: 1px solid rgba(244, 201, 107, 0.45);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.inv-split-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 306px 1fr;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* === Left: Character Paper-Doll Pane === */
+.inv-paperdoll-pane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(11, 8, 22, 0.72);
+  border: 1.5px solid rgba(197, 155, 72, 0.4);
+  border-radius: 12px;
+  padding: 8px;
+  min-height: 0;
+}
+
+.paperdoll-main {
+  display: grid;
+  grid-template-columns: 58px 1fr 58px;
+  gap: 6px;
+  height: 204px;
+  flex-shrink: 0;
+}
+
+.paperdoll-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.paperdoll-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: radial-gradient(circle at 50% 52%, rgba(92, 52, 168, 0.34) 0%, rgba(16, 12, 28, 0.9) 76%);
+  border: 1px solid rgba(185, 118, 255, 0.28);
+  border-radius: 10px;
+  padding: 5px 4px;
+  overflow: hidden;
+}
+
+.paperdoll-cp-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe294;
+  background: rgba(16, 11, 30, 0.86);
+  border: 1px solid rgba(244, 201, 107, 0.45);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.paperdoll-cp-pill strong {
+  color: #fff3c2;
+  font-size: 11px;
+}
+
+.paperdoll-stage {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.paperdoll-pedestal {
+  position: absolute;
+  bottom: 8px;
+  width: 96px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(195, 110, 255, 0.72);
+  background: radial-gradient(circle, rgba(165, 80, 255, 0.35), transparent 72%);
+  box-shadow: 0 0 16px rgba(185, 86, 255, 0.55);
+}
+
+#inv-char-img {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.75));
+}
+
+.paperdoll-stats-mini {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px 4px;
+  background: rgba(10, 7, 20, 0.82);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-size: 9px;
+  color: #bfb5db;
+  text-align: center;
+}
+.paperdoll-stats-mini strong {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.paperdoll-bottom-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+/* Paper-doll individual equipment slot */
+.pd-slot {
+  position: relative;
+  height: 64px;
+  border-radius: 9px;
+  border: 1.8px solid rgba(110, 96, 150, 0.45);
+  background: rgba(18, 14, 30, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+
+.pd-slot.empty {
+  border-style: dashed;
+  border-color: rgba(120, 108, 158, 0.42);
+  background: rgba(13, 10, 22, 0.68);
+  cursor: default;
+}
+
+.pd-slot.filled:hover {
+  box-shadow: 0 0 12px rgba(244, 201, 107, 0.35);
+}
+.pd-slot.filled:active {
+  transform: scale(0.95);
+}
+
+.pd-empty-icon {
+  font-size: 20px;
+  opacity: 0.25;
+  filter: grayscale(0.8);
+}
+
+.pd-item-icon {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+}
+
+.pd-slot-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #8b80a8;
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-slot-label.filled {
+  background: rgba(10, 7, 18, 0.72);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.pd-enh-badge {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #ffe285;
+  text-shadow: 0 1px 2px #000;
+}
+
+.pd-up-mini {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1px solid #f4c96b;
+  background: rgba(58, 42, 16, 0.92);
+  color: #ffe38f;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 3;
+}
+.pd-up-mini:active { transform: scale(0.9); }
+
+.inv-feedback-bar {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  border-radius: 6px;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(24, 19, 40, 0.9);
+  color: #c8bfe2;
+  border: 1px solid rgba(150, 130, 200, 0.28);
+}
+.inv-feedback-bar.type-success {
+  background: rgba(18, 66, 40, 0.9);
+  color: #8effb4;
+  border-color: rgba(74, 224, 132, 0.55);
+}
+.inv-feedback-bar.type-error {
+  background: rgba(112, 20, 36, 0.92);
+  color: #ffd0d8;
+  border-color: #ff5c72;
+}
+
+/* === Right: 8x5 Spatial Grid Backpack Pane === */
+.inv-bag-pane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(11, 8, 22, 0.72);
+  border: 1.5px solid rgba(197, 155, 72, 0.4);
+  border-radius: 12px;
+  padding: 8px 9px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.inv-bag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.inv-bag-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f4c96b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.inv-bag-cap {
+  font-size: 10px;
+  font-weight: 800;
+  color: #d8cef2;
+  background: rgba(28, 22, 46, 0.95);
+  border: 1px solid rgba(197, 155, 72, 0.45);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.inv-bag-cap.is-full {
+  background: rgba(120, 20, 36, 0.95);
+  border-color: #ff5c72;
+  color: #ffd6dd;
+}
+
+.spatial-grid-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.spatial-bag-grid {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.grid-bg-cell {
+  position: absolute;
+  border-radius: 6px;
+  background: rgba(18, 15, 30, 0.92);
+  border: 1px solid rgba(116, 102, 156, 0.34);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.grid-item-tile {
+  position: absolute;
+  border-radius: 7px;
+  border: 1.8px solid #8a7cb0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+  z-index: 2;
+}
+
+.grid-item-tile:active {
+  transform: scale(0.96);
+}
+
+.grid-item-tile.selected {
+  box-shadow: 0 0 0 2px #fff2a8, 0 0 14px rgba(255, 214, 96, 0.65);
+  z-index: 4;
+}
+
+.tile-icon {
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.78));
+}
+
+.tile-name {
+  margin-top: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  max-width: 96%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+
+.tile-size {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  font-weight: 900;
+  color: rgba(242, 236, 255, 0.82);
+  background: rgba(8, 6, 16, 0.62);
+  padding: 0 3px;
+  border-radius: 3px;
+  line-height: 1.25;
+}
+
+.tile-enh {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8px;
+  font-weight: 900;
+  color: #ffe27a;
+  text-shadow: 0 1px 2px #000;
+}
+
+.inv-bag-footer {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 12, 26, 0.85);
+  border: 1px solid rgba(150, 130, 200, 0.25);
+  border-radius: 6px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.bag-action-hint {
+  font-size: 9.5px;
+  color: #a89ec0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* === Chest Loot Panel (Left Loot List + Right 8x5 Spatial Grid) === */
+.chest-loot-panel {
+  top: 42px;
+  width: 656px;
+  max-width: calc(100% - 20px);
+  height: 294px;
+  min-height: 294px;
+  max-height: 294px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.chest-split-body {
+  grid-template-columns: 292px 1fr;
+  gap: 8px;
+}
+
+.chest-sort-btn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(197, 155, 72, 0.65);
+  background: rgba(36, 28, 56, 0.92);
+  color: #ffe39c;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chest-sort-btn:active { transform: scale(0.95); }
+
+.chest-bag-action-bar {
+  height: 26px;
+  min-height: 26px;
+  max-height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px;
+  background: rgba(16, 12, 28, 0.92);
+  border: 1px solid rgba(197, 155, 72, 0.35);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bag-sel-info {
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bag-sel-info small {
+  color: #b7accf;
+  font-weight: 700;
+}
+
+.loot-size-pill {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #e6ddf5;
+  background: rgba(44, 36, 68, 0.95);
+  border: 1px solid rgba(165, 148, 212, 0.45);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 2px;
+}

@@ -98,9 +98,23 @@ window.Abyss.Systems.CharacterAdapter = (function () {
 
       getInventoryCapacity() {
         const s = Systems.Storage.get();
-        const max = Systems.Storage.getMaxBagSize ? Systems.Storage.getMaxBagSize() : 12;
-        const used = Array.isArray(s.bag) ? s.bag.length : 0;
-        return { used, max, full: used >= max };
+        const dims = Systems.Storage.getGridDims ? Systems.Storage.getGridDims() : { cols: 8, rows: 5, totalCells: 40 };
+        const usedCells = Systems.Storage.getUsedCells ? Systems.Storage.getUsedCells() : 0;
+        const itemCount = Array.isArray(s.bag) ? s.bag.length : 0;
+        return {
+          used: usedCells,
+          max: dims.totalCells,
+          usedCells,
+          totalCells: dims.totalCells,
+          cols: dims.cols,
+          rows: dims.rows,
+          itemCount,
+          full: usedCells >= dims.totalCells
+        };
+      },
+
+      canFitLoot(item) {
+        return Systems.Storage.canFitItem ? Systems.Storage.canFitItem(item) : true;
       },
 
       grantLoot(item) {
@@ -113,6 +127,14 @@ window.Abyss.Systems.CharacterAdapter = (function () {
 
       clearInventory() {
         Systems.Storage.clearBag();
+      },
+
+      sortInventory() {
+        return Systems.Storage.autoSortBag ? Systems.Storage.autoSortBag() : false;
+      },
+
+      unequipSlot(slot) {
+        return Systems.Storage.unequipItem ? Systems.Storage.unequipItem(slot) : { ok: false };
       },
 
       onDungeonBossDefeated(stageIndex) {
@@ -176,8 +198,20 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     const prov = getProvider();
     if (prov.getInventoryCapacity) return prov.getInventoryCapacity();
     const inv = prov.getInventory ? prov.getInventory() : [];
-    const max = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.MAX_SLOTS) || 12;
-    return { used: inv.length, max, full: inv.length >= max };
+    const cols = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.GRID_COLS) || 8;
+    const rows = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.GRID_ROWS) || 5;
+    const totalCells = cols * rows;
+    const usedCells = inv.reduce((sum, it) => {
+      const sz = Data.Items.getItemGridSize(it);
+      return sum + sz.w * sz.h;
+    }, 0);
+    return { used: usedCells, max: totalCells, usedCells, totalCells, cols, rows, itemCount: inv.length, full: usedCells >= totalCells };
+  }
+
+  function canFitLoot(item) {
+    const prov = getProvider();
+    if (prov.canFitLoot) return prov.canFitLoot(item);
+    return !getInventoryCapacity().full;
   }
 
   function grantLoot(item) {
@@ -195,6 +229,16 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     if (prov.clearInventory) prov.clearInventory();
   }
 
+  function sortInventory() {
+    const prov = getProvider();
+    return prov.sortInventory ? prov.sortInventory() : false;
+  }
+
+  function unequipSlot(slot) {
+    const prov = getProvider();
+    return prov.unequipSlot ? prov.unequipSlot(slot) : { ok: false };
+  }
+
   function onDungeonBossDefeated(stageIndex) {
     getProvider().onDungeonBossDefeated(stageIndex);
   }
@@ -206,6 +250,9 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getEquipment,
     getInventory,
     getInventoryCapacity,
+    canFitLoot,
+    sortInventory,
+    unequipSlot,
     getUnlockedSkills,
     getUnlockedSkillList,
     getEquippedSkills,

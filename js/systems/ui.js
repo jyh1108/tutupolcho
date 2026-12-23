@@ -25,11 +25,14 @@ window.Abyss.Systems.UI = (function () {
       "sound-icon", "bag-notif", "skill-notif",
       "room-banner", "room-banner-title", "room-banner-sub", "potion-count",
       "icon-slotQ", "lvl-slotQ", "icon-slotE", "lvl-slotE", "icon-slotR", "tag-slotR",
-      "inv-stats-bar", "inv-gold", "equipped-grid", "bag-list", "bag-count",
+      "inv-char-name", "inv-char-lv", "inv-combat-power", "inv-char-img",
+      "inv-stats-bar", "inv-gold", "equip-col-left", "equip-col-right", "equip-row-bottom",
+      "inv-feedback-bar", "inv-bag-grid", "inv-bag-footer", "bag-count",
       "equipped-skill-grid", "skill-codex-list",
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
       "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
-      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge", "chest-loot-list", "chest-bag-list", "btn-close-chest-loot", "btn-open-chest", "open-chest-label"
+      "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge",
+      "chest-loot-list", "chest-bag-grid", "chest-bag-action-bar", "btn-close-chest-loot", "btn-open-chest", "open-chest-label"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
 
@@ -77,6 +80,25 @@ window.Abyss.Systems.UI = (function () {
     // 탈출 확인 모달
     on("btn-confirm-escape", "click", () => cb.onReturnLobby("escape"));
     on("btn-cancel-escape", "click", () => cb.onResume());
+
+    // 인벤토리 & 상자 격자 자동정리 액션
+    on("btn-sort-bag", "click", () => {
+      if (Systems.CharacterAdapter.sortInventory && Systems.CharacterAdapter.sortInventory()) {
+        Systems.Audio.playLoot();
+        setInvFeedback("가방을 빈 공간에 맞춰 자동정리했습니다.", "success");
+        renderInventoryModal();
+      }
+    });
+    on("btn-chest-sort", "pointerdown", (e) => e.stopPropagation());
+    on("btn-chest-sort", "click", (e) => {
+      e.stopPropagation();
+      if (Systems.CharacterAdapter.sortInventory && Systems.CharacterAdapter.sortInventory()) {
+        Systems.Audio.playLoot();
+        selectedChestBagUid = null;
+        lastChestRenderKey = "";
+        updateChestLootPanel();
+      }
+    });
 
     // 인벤토리 액션
     on("btn-auto-equip", "click", () => {
@@ -335,6 +357,18 @@ window.Abyss.Systems.UI = (function () {
   }
 
   let lastChestRenderKey = "";
+  let selectedChestBagUid = null;
+  let invFeedbackMsg = "장착 슬롯 클릭: 가방으로 해제 · 가방 아이템 클릭: 장착/사용";
+  let invFeedbackType = "info";
+
+  function setInvFeedback(msg, type = "info") {
+    invFeedbackMsg = msg;
+    invFeedbackType = type;
+    if (el["inv-feedback-bar"]) {
+      el["inv-feedback-bar"].textContent = msg;
+      el["inv-feedback-bar"].className = `inv-feedback-bar type-${type}`;
+    }
+  }
 
   function getEquipCompareTag(item) {
     if (!item || !item.slot || Data.Items.isPotionItem(item)) return "";
@@ -349,6 +383,75 @@ window.Abyss.Systems.UI = (function () {
     return `<span class="cmp-tag eq">동일</span>`;
   }
 
+  // 공용 8x5 격자 가방 렌더러 (장비창 모달 & 상자 전리품 우측 가방 공용)
+  function renderSpatialBagGrid(container, bagItems, opts = {}) {
+    if (!container) return;
+    const dims = Systems.Storage.getGridDims ? Systems.Storage.getGridDims() : { cols: 8, rows: 5 };
+    const cell = opts.cellSize || 38;
+    const gap = opts.gap || 3;
+    const selectedUid = opts.selectedUid || null;
+
+    const totalW = dims.cols * cell + (dims.cols - 1) * gap;
+    const totalH = dims.rows * cell + (dims.rows - 1) * gap;
+    container.style.width = `${totalW}px`;
+    container.style.height = `${totalH}px`;
+
+    // 1. 배경 격자 칸 40개
+    let htmlStr = "";
+    for (let y = 0; y < dims.rows; y++) {
+      for (let x = 0; x < dims.cols; x++) {
+        const left = x * (cell + gap);
+        const top = y * (cell + gap);
+        htmlStr += `<div class="grid-bg-cell" style="left:${left}px;top:${top}px;width:${cell}px;height:${cell}px;"></div>`;
+      }
+    }
+
+    // 2. 차지하는 칸 수(gridW x gridH)만큼 크기를 갖는 아이템 타일
+    (bagItems || []).forEach((item) => {
+      if (!item) return;
+      const sz = Data.Items.getItemGridSize(item);
+      const gx = typeof item.gridX === "number" ? item.gridX : 0;
+      const gy = typeof item.gridY === "number" ? item.gridY : 0;
+      const left = gx * (cell + gap);
+      const top = gy * (cell + gap);
+      const width = sz.w * cell + (sz.w - 1) * gap;
+      const height = sz.h * cell + (sz.h - 1) * gap;
+      const rInfo = Config.RARITIES[item.rarity] || Config.RARITIES.common;
+      const isPot = Data.Items.isPotionItem(item);
+      const isSel = selectedUid && item.uid === selectedUid;
+      const enhTag = (!isPot && item.enhance > 0) ? `<span class="tile-enh">+${item.enhance}</span>` : "";
+      const sizeTag = (sz.w > 1 || sz.h > 1) ? `<span class="tile-size">${sz.w}×${sz.h}</span>` : "";
+      const showLabel = sz.w >= 2 || sz.h >= 2;
+      const shortName = item.name.length > 7 ? item.name.slice(0, 7) + "…" : item.name;
+      const iconPx = (sz.w >= 2 && sz.h >= 2) ? Math.round(cell * 0.78) : (sz.h >= 3 ? Math.round(cell * 0.62) : Math.round(cell * 0.56));
+
+      htmlStr += `
+        <button type="button"
+          class="grid-item-tile rarity-${item.rarity} ${isSel ? "selected" : ""} ${isPot ? "is-potion" : ""}"
+          data-grid-uid="${item.uid}"
+          style="left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-color:${rInfo.color};background:linear-gradient(180deg, ${rInfo.color}28 0%, rgba(16,13,26,0.95) 100%);"
+          title="[${rInfo.name}] ${item.name} (${sz.w}×${sz.h})">
+          ${enhTag}
+          ${sizeTag}
+          <span class="tile-icon" style="font-size:${iconPx}px">${item.icon}</span>
+          ${showLabel ? `<span class="tile-name" style="color:${rInfo.color}">${shortName}</span>` : ""}
+        </button>
+      `;
+    });
+
+    container.innerHTML = htmlStr;
+
+    if (opts.onItemClick) {
+      container.querySelectorAll("[data-grid-uid]").forEach((tile) => {
+        tile.addEventListener("pointerdown", (e) => e.stopPropagation());
+        tile.addEventListener("click", (e) => {
+          e.stopPropagation();
+          opts.onItemClick(tile.dataset.gridUid);
+        });
+      });
+    }
+  }
+
   function updateChestLootPanel() {
     const panel = el["chest-loot-panel"];
     const openBtn = el["btn-open-chest"];
@@ -360,7 +463,6 @@ window.Abyss.Systems.UI = (function () {
     const isPanelOpen = !!(world && ch && ch.opened && Array.isArray(ch.lootItems) && ch.lootItems.length > 0);
     const introFrozen = !!(world && world.intro && world.intro.active);
 
-    // 상자 근처에 있고 패널이 닫혀 있을 때만 '상자 열기' 버튼 표시
     if (openBtn) {
       const canShowOpenBtn = !introFrozen && !isPanelOpen && !!nearbyCh && !nearbyCh.locked &&
         (!nearbyCh.opened || (Array.isArray(nearbyCh.lootItems) && nearbyCh.lootItems.length > 0));
@@ -377,6 +479,7 @@ window.Abyss.Systems.UI = (function () {
       if (!panel.classList.contains("hidden")) {
         panel.classList.add("hidden");
         lastChestRenderKey = "";
+        selectedChestBagUid = null;
       }
       return;
     }
@@ -390,6 +493,10 @@ window.Abyss.Systems.UI = (function () {
     const p = Systems.PlayerManager.getLocalPlayer();
     const quickPotionsFull = !!(p && p.potions >= Config.POTION_CHARGES);
 
+    if (selectedChestBagUid && !bagItems.some((it) => it.uid === selectedChestBagUid)) {
+      selectedChestBagUid = null;
+    }
+
     if (el["chest-loot-title"]) {
       el["chest-loot-title"].textContent = ch.tier === "boss"
         ? `👑 보스 상자 (${ch.lootItems.length})`
@@ -398,26 +505,36 @@ window.Abyss.Systems.UI = (function () {
 
     if (el["chest-bag-badge"]) {
       el["chest-bag-badge"].textContent = cap.full
-        ? `내 가방 ${cap.used}/${cap.max} (가득 참)`
-        : `내 가방 ${cap.used}/${cap.max}`;
+        ? `🎒 가방 ${cap.used}/${cap.max} (가득 참)`
+        : `🎒 가방 ${cap.used}/${cap.max}`;
       el["chest-bag-badge"].classList.toggle("is-full", cap.full);
     }
 
-    const eqSig = ["weapon", "armor", "ring", "relic"].map((k) => eqMap[k] ? `${eqMap[k].uid}:${eqMap[k].enhance || 0}` : "-").join(",");
+    const eqSig = (Systems.Storage.getEquipSlotKeys ? Systems.Storage.getEquipSlotKeys() : [])
+      .map((k) => eqMap[k] ? `${eqMap[k].uid}:${eqMap[k].enhance || 0}` : "-").join(",");
+    const fitSig = ch.lootItems.map((entry) => {
+      if (!entry.revealed) return "?";
+      if (entry.kind === "item") return Systems.CharacterAdapter.canFitLoot(entry.item) ? "1" : "0";
+      if (entry.kind === "potion" && quickPotionsFull) return Systems.CharacterAdapter.canFitLoot({ slot: "consumable", gridW: 1, gridH: 1 }) ? "1" : "0";
+      return "1";
+    }).join("");
+
     const sig = [
       ch.id,
       ch.lootItems.map((it) => `${it.id}:${it.revealed ? 1 : 0}`).join(","),
-      bagItems.map((it) => `${it.uid}:${it.enhance || 0}`).join(","),
+      fitSig,
+      bagItems.map((it) => `${it.uid}:${it.gridX},${it.gridY}:${it.enhance || 0}`).join(","),
       eqSig,
-      cap.used, cap.max, cap.full ? 1 : 0,
+      cap.used, cap.max,
       quickPotionsFull ? 1 : 0,
+      selectedChestBagUid || "",
       rev ? rev.lootId : ""
     ].join("|");
 
     if (sig !== lastChestRenderKey) {
       lastChestRenderKey = sig;
 
-      // === 왼쪽: 상자 전리품 목록 (고정 높이 슬롯, 숫자 없이 게이지만 표시) ===
+      // === 왼쪽: 상자 전리품 목록 (고정 높이, 숫자 없는 탐색 게이지, 칸 크기별 공간 부족 판정) ===
       el["chest-loot-list"].innerHTML = ch.lootItems.map((entry) => {
         if (!entry.revealed) {
           const isSearching = !!(rev && rev.lootId === entry.id);
@@ -456,16 +573,22 @@ window.Abyss.Systems.UI = (function () {
         }
 
         const rInfo = Config.RARITIES[entry.rarity] || Config.RARITIES.common;
-        const needsBagSlot = entry.kind === "item" || (entry.kind === "potion" && quickPotionsFull);
-        const blockedFull = needsBagSlot && cap.full;
-        const cmpHtml = entry.kind === "item" ? getEquipCompareTag(entry.item) : "";
-
-        let btnHtml = "";
-        if (blockedFull) {
-          btnHtml = `<button type="button" class="chest-take-btn is-full" data-take-loot="${entry.id}">가득 참</button>`;
-        } else {
-          btnHtml = `<button type="button" class="chest-take-btn" data-take-loot="${entry.id}">넣기</button>`;
+        let blockedSpace = false;
+        let sizeBadge = "";
+        if (entry.kind === "item") {
+          const sz = Data.Items.getItemGridSize(entry.item);
+          sizeBadge = `<span class="loot-size-pill">${sz.w}×${sz.h}</span>`;
+          blockedSpace = !Systems.CharacterAdapter.canFitLoot(entry.item);
+        } else if (entry.kind === "potion") {
+          sizeBadge = `<span class="loot-size-pill">1×1</span>`;
+          if (quickPotionsFull) {
+            blockedSpace = !Systems.CharacterAdapter.canFitLoot({ slot: "consumable", gridW: 1, gridH: 1 });
+          }
         }
+        const cmpHtml = entry.kind === "item" ? getEquipCompareTag(entry.item) : "";
+        const btnHtml = blockedSpace
+          ? `<button type="button" class="chest-take-btn is-full" data-take-loot="${entry.id}">칸 부족</button>`
+          : `<button type="button" class="chest-take-btn" data-take-loot="${entry.id}">넣기</button>`;
 
         return `
           <div class="chest-loot-row rarity-${entry.rarity}" data-loot-row="${entry.id}">
@@ -475,7 +598,7 @@ window.Abyss.Systems.UI = (function () {
                   <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
                   <span>${entry.icon} ${entry.name}</span>
                 </div>
-                <div class="chest-loot-stat">${entry.statLine} ${cmpHtml}</div>
+                <div class="chest-loot-stat">${sizeBadge} ${entry.statLine} ${cmpHtml}</div>
               </div>
               ${btnHtml}
             </div>
@@ -492,85 +615,75 @@ window.Abyss.Systems.UI = (function () {
         });
       });
 
-      // === 오른쪽: 내 가방 (장비는 장착/빼기, 포션은 사용/빼기) ===
-      if (el["chest-bag-list"]) {
-        if (bagItems.length === 0) {
-          el["chest-bag-list"].innerHTML = `<div class="chest-bag-empty">가방이 비어 있습니다 (0/${cap.max})<br/>왼쪽에서 확인된 전리품을 넣어보세요.</div>`;
+      // === 오른쪽: 8x5 격자형 내 가방 ===
+      renderSpatialBagGrid(el["chest-bag-grid"], bagItems, {
+        cellSize: 34,
+        gap: 3,
+        selectedUid: selectedChestBagUid,
+        onItemClick: (uid) => {
+          selectedChestBagUid = (selectedChestBagUid === uid) ? null : uid;
+          lastChestRenderKey = "";
+          updateChestLootPanel();
+        }
+      });
+
+      // === 오른쪽 하단 고정 액션 바 (장착/사용/상자로 빼기) ===
+      if (el["chest-bag-action-bar"]) {
+        const selItem = selectedChestBagUid ? bagItems.find((it) => it.uid === selectedChestBagUid) : null;
+        if (!selItem) {
+          el["chest-bag-action-bar"].innerHTML = `<span class="bag-action-hint">가방 아이템을 클릭해 장착 · 사용 · 빼기</span>`;
         } else {
-          el["chest-bag-list"].innerHTML = bagItems.map((item) => {
-            const rInfo = Config.RARITIES[item.rarity] || Config.RARITIES.common;
-            const isPot = Data.Items.isPotionItem(item);
-            if (isPot) {
-              return `
-                <div class="chest-loot-row rarity-${item.rarity}">
-                  <div class="chest-loot-row-top">
-                    <div class="chest-loot-meta">
-                      <div class="chest-loot-name" style="color:${rInfo.color}">
-                        <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
-                        <span>${item.icon} ${item.name}</span>
-                      </div>
-                      <div class="chest-loot-stat">소모품 · HP +45% 회복</div>
-                    </div>
-                    <div class="chest-bag-btns">
-                      <button type="button" class="chest-mini-use-btn" data-bag-use="${item.uid}">사용</button>
-                      <button type="button" class="chest-mini-drop-btn" data-bag-drop="${item.uid}">빼기</button>
-                    </div>
-                  </div>
-                </div>
-              `;
-            }
-            const st = Data.Items.getItemStats(item);
-            const cmpHtml = getEquipCompareTag(item);
-            return `
-              <div class="chest-loot-row rarity-${item.rarity}">
-                <div class="chest-loot-row-top">
-                  <div class="chest-loot-meta">
-                    <div class="chest-loot-name" style="color:${rInfo.color}">
-                      <span class="chest-grade-pill" style="background:${rInfo.color}22;border-color:${rInfo.color};color:${rInfo.color}">${rInfo.name}</span>
-                      <span>${item.icon} ${item.name}</span>
-                    </div>
-                    <div class="chest-loot-stat">${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${st.atk} 체+${st.hp} 방+${st.def} ${cmpHtml}</div>
-                  </div>
-                  <div class="chest-bag-btns">
-                    <button type="button" class="chest-mini-equip-btn" data-bag-equip="${item.uid}">장착</button>
-                    <button type="button" class="chest-mini-drop-btn" data-bag-drop="${item.uid}">빼기</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join("");
-
-          el["chest-bag-list"].querySelectorAll("[data-bag-use]").forEach((btn) => {
-            btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-            btn.addEventListener("click", (e) => {
+          const rInfo = Config.RARITIES[selItem.rarity] || Config.RARITIES.common;
+          const sz = Data.Items.getItemGridSize(selItem);
+          const isPot = Data.Items.isPotionItem(selItem);
+          const primaryBtn = isPot
+            ? `<button type="button" class="chest-mini-use-btn" id="btn-cbag-use">사용</button>`
+            : `<button type="button" class="chest-mini-equip-btn" id="btn-cbag-equip">장착</button>`;
+          el["chest-bag-action-bar"].innerHTML = `
+            <span class="bag-sel-info" style="color:${rInfo.color}">${selItem.icon} ${selItem.name} <small>(${sz.w}×${sz.h})</small></span>
+            <div class="chest-bag-btns">
+              ${primaryBtn}
+              <button type="button" class="chest-mini-drop-btn" id="btn-cbag-drop">빼기</button>
+            </div>
+          `;
+          const useBtn = document.getElementById("btn-cbag-use");
+          const eqBtn = document.getElementById("btn-cbag-equip");
+          const drBtn = document.getElementById("btn-cbag-drop");
+          if (useBtn) {
+            useBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+            useBtn.addEventListener("click", (e) => {
               e.stopPropagation();
-              Systems.Combat.useBagPotion(btn.dataset.bagUse);
+              Systems.Combat.useBagPotion(selItem.uid);
+              selectedChestBagUid = null;
+              lastChestRenderKey = "";
               updateChestLootPanel();
             });
-          });
-
-          el["chest-bag-list"].querySelectorAll("[data-bag-equip]").forEach((btn) => {
-            btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-            btn.addEventListener("click", (e) => {
+          }
+          if (eqBtn) {
+            eqBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+            eqBtn.addEventListener("click", (e) => {
               e.stopPropagation();
-              Systems.Combat.equipBagItemFromChest(btn.dataset.bagEquip);
+              Systems.Combat.equipBagItemFromChest(selItem.uid);
+              selectedChestBagUid = null;
+              lastChestRenderKey = "";
               updateChestLootPanel();
             });
-          });
-
-          el["chest-bag-list"].querySelectorAll("[data-bag-drop]").forEach((btn) => {
-            btn.addEventListener("pointerdown", (e) => e.stopPropagation());
-            btn.addEventListener("click", (e) => {
+          }
+          if (drBtn) {
+            drBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+            drBtn.addEventListener("click", (e) => {
               e.stopPropagation();
-              Systems.Combat.putBagItemToChest(ch.id, btn.dataset.bagDrop);
+              Systems.Combat.putBagItemToChest(ch.id, selItem.uid);
+              selectedChestBagUid = null;
+              lastChestRenderKey = "";
               updateChestLootPanel();
             });
-          });
+          }
         }
       }
     }
 
-    // 매 프레임 탐색 게이지 바 너비만 부드럽게 갱신 (숫자 표시 없음)
+    // 매 프레임 탐색 게이지 너비만 갱신 (숫자 표시 없음)
     if (rev) {
       const fill = el["chest-loot-list"].querySelector(`[data-rev-fill="${rev.lootId}"]`);
       const pct = Math.min(100, rev.progress * 100);
@@ -607,98 +720,167 @@ window.Abyss.Systems.UI = (function () {
     `;
   }
 
+  function renderEquipSlotHtml(slotKey, item) {
+    const slotName = (Config.SLOT_NAMES && Config.SLOT_NAMES[slotKey]) || slotKey;
+    const placeholderIcon = (Config.SLOT_ICONS && Config.SLOT_ICONS[slotKey]) || "◻";
+    if (!item) {
+      return `
+        <div class="pd-slot empty" data-equip-slot="${slotKey}" title="${slotName} (비어있음)">
+          <span class="pd-empty-icon">${placeholderIcon}</span>
+          <span class="pd-slot-label">${slotName}</span>
+        </div>
+      `;
+    }
+    const r = Config.RARITIES[item.rarity] || Config.RARITIES.common;
+    const cost = Data.Items.getEnhanceCost(item);
+    const enhBadge = item.enhance > 0 ? `<span class="pd-enh-badge">+${item.enhance}</span>` : "";
+    const shortName = item.name.length > 6 ? item.name.slice(0, 6) + "…" : item.name;
+    return `
+      <div class="pd-slot filled rarity-${item.rarity}" data-unequip-slot="${slotKey}"
+        style="border-color:${r.color};background:linear-gradient(180deg, ${r.color}26 0%, rgba(16,13,28,0.96) 100%);"
+        title="[${r.name}] ${item.name} · 클릭하여 가방으로 해제">
+        ${enhBadge}
+        <button type="button" class="pd-up-mini" data-enhance-slot="${slotKey}" title="강화 (${Utils.formatNumber(cost)}G)">▲</button>
+        <span class="pd-item-icon">${item.icon}</span>
+        <span class="pd-slot-label filled" style="color:${r.color}">${shortName}</span>
+      </div>
+    `;
+  }
+
   function renderInventoryModal() {
     showBagNotif(false);
     const save = Systems.Storage.get();
+    const cls = Systems.Storage.getClassData();
     const st = Systems.Storage.getComputedHeroStats();
-
-    el["inv-gold"].textContent = `💰 ${Utils.formatNumber(save.gold)} G`;
-    el["inv-stats-bar"].innerHTML = `
-      <div class="stat-cell"><small>공격력</small><strong>${Utils.formatNumber(st.atk)}</strong></div>
-      <div class="stat-cell"><small>최대 HP</small><strong>${Utils.formatNumber(st.maxHp)}</strong></div>
-      <div class="stat-cell"><small>방어력</small><strong>${Utils.formatNumber(st.def)}</strong></div>
-      <div class="stat-cell"><small>치명타</small><strong>${Math.round(st.critRate * 100)}%</strong></div>
-    `;
-
-    el["equipped-grid"].innerHTML = ["weapon", "armor", "ring", "relic"].map((slot) => {
-      const item = save.equipped[slot];
-      if (!item) return `<div class="equip-slot-card"><div class="equip-slot-top"><span>${Config.SLOT_NAMES[slot]}</span><span style="color:#7c7296">비어있음</span></div></div>`;
-      const r = Config.RARITIES[item.rarity];
-      const s = Data.Items.getItemStats(item);
-      const cost = Data.Items.getEnhanceCost(item);
-      const enh = item.enhance > 0 ? `+${item.enhance} ` : "";
-      return `
-        <div class="equip-slot-card rarity-${item.rarity}">
-          <div class="equip-slot-top"><span style="color:${r.color}">${item.icon} ${enh}${item.name}</span></div>
-          <div class="item-stat-line">공+${s.atk} · 체+${s.hp} · 방+${s.def} · 치+${Math.round(s.crit * 100)}%</div>
-          <button class="upgrade-btn" data-enhance-slot="${slot}">강화 (+1) · ${Utils.formatNumber(cost)}G</button>
-        </div>
-      `;
-    }).join("");
-
-    el["equipped-grid"].querySelectorAll("[data-enhance-slot]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const res = Systems.Storage.enhanceEquipped(btn.dataset.enhanceSlot);
-        if (res.ok) {
-          Systems.Audio.playLoot();
-          Systems.Combat.syncHeroStatsFromStorage();
-          renderInventoryModal();
-          renderLobby();
-        } else {
-          btn.textContent = res.reason;
-        }
-      });
-    });
-
+    const cp = Systems.Storage.getCombatPower ? Systems.Storage.getCombatPower() : 0;
     const cap = Systems.CharacterAdapter.getInventoryCapacity();
-    el["bag-count"].textContent = cap.full ? `${cap.used}/${cap.max} 가득 참!` : `${cap.used}/${cap.max}`;
-    if (save.bag.length === 0) {
-      el["bag-list"].innerHTML = `<div class="modal-desc" style="text-align:center;padding:14px 0;">보유 중인 여분 장비가 없습니다.</div>`;
-    } else {
-      el["bag-list"].innerHTML = save.bag.map((item) => {
-        const r = Config.RARITIES[item.rarity] || Config.RARITIES.common;
-        if (Data.Items.isPotionItem(item)) {
-          return `
-            <div class="bag-item-row rarity-${item.rarity}">
-              <div>
-                <div style="font-size:12px;font-weight:800;color:${r.color}">[${r.name}] ${item.icon} ${item.name}</div>
-                <div class="item-stat-line">소모품 · HP +45% 회복 (꺼내 쓰기)</div>
-              </div>
-              <button class="bag-item-btn potion-use-btn" data-use-potion-uid="${item.uid}">사용</button>
-            </div>
-          `;
-        }
-        const s = Data.Items.getItemStats(item);
-        return `
-          <div class="bag-item-row rarity-${item.rarity}">
-            <div>
-              <div style="font-size:12px;font-weight:800;color:${r.color}">[${r.name}] ${item.icon} ${item.name}</div>
-              <div class="item-stat-line">${Config.SLOT_NAMES[item.slot] || "장비"} · 공+${s.atk} · 체+${s.hp} · 방+${s.def}</div>
-            </div>
-            <button class="bag-item-btn" data-equip-uid="${item.uid}">장착</button>
-          </div>
-        `;
-      }).join("");
 
-      el["bag-list"].querySelectorAll("[data-use-potion-uid]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const res = Systems.Combat.useBagPotion ? Systems.Combat.useBagPotion(btn.dataset.usePotionUid) : { ok: false };
-          if (res && res.ok) {
-            updateHUD();
+    const lobbyProf = window.Abyss.Lobby && window.Abyss.Lobby.App
+      ? window.Abyss.Lobby.App.getProfile()
+      : null;
+
+    if (el["inv-char-name"]) {
+      el["inv-char-name"].textContent = (lobbyProf && lobbyProf.nickname)
+        ? `${lobbyProf.nickname} · ${cls.shortName}`
+        : cls.name;
+    }
+    if (el["inv-char-lv"]) el["inv-char-lv"].textContent = `Lv.${save.level}`;
+    if (el["inv-gold"]) el["inv-gold"].textContent = `💰 ${Utils.formatNumber(save.gold)} G`;
+    if (el["inv-combat-power"]) el["inv-combat-power"].textContent = Utils.formatNumber(cp);
+    if (el["inv-char-img"]) el["inv-char-img"].src = cls.spritePath;
+
+    if (el["inv-stats-bar"]) {
+      el["inv-stats-bar"].innerHTML = `
+        <span>공격 <strong>${Utils.formatNumber(st.atk)}</strong></span>
+        <span>체력 <strong>${Utils.formatNumber(st.maxHp)}</strong></span>
+        <span>방어 <strong>${Utils.formatNumber(st.def)}</strong></span>
+        <span>치명 <strong>${Math.round(st.critRate * 100)}%</strong></span>
+      `;
+    }
+
+    // 페이퍼돌 좌(투구·갑옷·바지) / 우(목걸이·반지·신발) / 하단(무기·망토)
+    const eq = save.equipped || {};
+    if (el["equip-col-left"]) {
+      el["equip-col-left"].innerHTML = ["helmet", "armor", "pants"]
+        .map((k) => renderEquipSlotHtml(k, eq[k])).join("");
+    }
+    if (el["equip-col-right"]) {
+      el["equip-col-right"].innerHTML = ["necklace", "ring", "boots"]
+        .map((k) => renderEquipSlotHtml(k, eq[k])).join("");
+    }
+    if (el["equip-row-bottom"]) {
+      el["equip-row-bottom"].innerHTML = ["weapon", "cloak"]
+        .map((k) => renderEquipSlotHtml(k, eq[k])).join("");
+    }
+
+    // 장착 슬롯 이벤트 바인딩: 슬롯 본체 클릭 -> 가방으로 해제 / ▲ 버튼 클릭 -> 강화
+    const paperdollPane = document.querySelector(".inv-paperdoll-pane");
+    if (paperdollPane) {
+      paperdollPane.querySelectorAll("[data-enhance-slot]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const slot = btn.dataset.enhanceSlot;
+          const res = Systems.Storage.enhanceEquipped(slot);
+          if (res.ok) {
+            Systems.Audio.playLoot();
+            Systems.Combat.syncHeroStatsFromStorage();
+            setInvFeedback(`${res.item.name} +${res.item.enhance} 강화 성공!`, "success");
             renderInventoryModal();
+            renderLobby();
+          } else {
+            Systems.Audio.playHurt();
+            setInvFeedback(`강화 실패: ${res.reason}`, "error");
           }
         });
       });
 
-      el["bag-list"].querySelectorAll("[data-equip-uid]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          Systems.Storage.equipItem(btn.dataset.equipUid);
-          Systems.Audio.playLoot();
-          Systems.Combat.syncHeroStatsFromStorage();
-          renderInventoryModal();
-          renderLobby();
+      paperdollPane.querySelectorAll("[data-unequip-slot]").forEach((slotEl) => {
+        slotEl.addEventListener("click", () => {
+          const slot = slotEl.dataset.unequipSlot;
+          const res = Systems.CharacterAdapter.unequipSlot(slot);
+          if (res && res.ok) {
+            Systems.Audio.playHit();
+            Systems.Combat.syncHeroStatsFromStorage();
+            setInvFeedback(`${res.item.name}을(를) 가방으로 해제했습니다.`, "info");
+            renderInventoryModal();
+            renderLobby();
+          } else {
+            Systems.Audio.playHurt();
+            setInvFeedback((res && res.reason) || "가방에 빈 공간이 부족합니다!", "error");
+          }
         });
       });
+    }
+
+    // 오른쪽: 8x5 격자형 가방 렌더링
+    if (el["bag-count"]) {
+      el["bag-count"].textContent = cap.full ? `${cap.used}/${cap.max} 가득 참!` : `${cap.used}/${cap.max}`;
+      el["bag-count"].classList.toggle("is-full", cap.full);
+    }
+
+    renderSpatialBagGrid(el["inv-bag-grid"], save.bag, {
+      cellSize: 38,
+      gap: 3,
+      onItemClick: (uid) => {
+        const item = save.bag.find((it) => it.uid === uid);
+        if (!item) return;
+        if (Data.Items.isPotionItem(item)) {
+          const res = Systems.Combat.useBagPotion ? Systems.Combat.useBagPotion(uid) : { ok: false };
+          if (res && res.ok) {
+            setInvFeedback("가방에서 회복 포션을 사용했습니다.", "success");
+            updateHUD();
+            renderInventoryModal();
+          } else {
+            setInvFeedback("체력과 퀵슬롯 포션이 이미 가득 찼습니다.", "info");
+          }
+          return;
+        }
+        const res = Systems.Storage.equipItem(uid);
+        if (res && res.ok) {
+          Systems.Audio.playLoot();
+          Systems.Combat.syncHeroStatsFromStorage();
+          const r = Config.RARITIES[item.rarity] || Config.RARITIES.common;
+          setInvFeedback(`[${r.name}] ${item.name} 장착 완료!`, "success");
+          renderInventoryModal();
+          renderLobby();
+        } else {
+          Systems.Audio.playHurt();
+          setInvFeedback((res && res.reason) || "교체할 가방 공간이 부족합니다!", "error");
+        }
+      }
+    });
+
+    if (el["inv-feedback-bar"]) {
+      el["inv-feedback-bar"].textContent = invFeedbackMsg;
+      el["inv-feedback-bar"].className = `inv-feedback-bar type-${invFeedbackType}`;
+    }
+
+    if (el["inv-bag-footer"]) {
+      const potCnt = save.bag.filter((it) => Data.Items.isPotionItem(it)).length;
+      const eqCnt = save.bag.length - potCnt;
+      el["inv-bag-footer"].innerHTML = `
+        <span class="bag-action-hint">보유 아이템: 장비 ${eqCnt}개 · 포션 ${potCnt}개 · 빈 칸 ${Math.max(0, cap.max - cap.used)}칸</span>
+      `;
     }
   }
 

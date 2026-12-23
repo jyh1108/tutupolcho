@@ -1325,64 +1325,46 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawDrops(drops) {
-    const rarityRank = { mythic: 6, legendary: 5, epic: 4, rare: 3, uncommon: 2, common: 1 };
     (drops || []).forEach((pile) => {
       if (!pile || !pile.isGroundDrop || !Array.isArray(pile.lootItems) || pile.lootItems.length === 0) return;
 
-      // 가장 높은 등급 아이템 기준으로 빛기둥과 대표 아이콘 결정
-      let bestEntry = pile.lootItems[0];
-      pile.lootItems.forEach((it) => {
-        if ((rarityRank[it.rarity] || 0) > (rarityRank[bestEntry.rarity] || 0)) {
-          bestEntry = it;
-        }
-      });
-      const rInfo = Config.RARITIES[bestEntry.rarity] || Config.RARITIES.common;
-      const col = bestEntry.kind === "gold" ? "#ffd859" : rInfo.color;
-      const bob = Math.sin(pile.pulse || 0) * 3;
+      // 내용물과 상관없이 모든 바닥 전리품을 동일한 가방 모양으로 렌더링
+      const bagCol = "#e6b85c";
+      const bob = Math.sin(pile.pulse || 0) * 2.5;
 
       ctx.save();
       ctx.translate(pile.x, pile.y);
 
-      // 바닥 발광 원
-      ctx.fillStyle = "rgba(0, 0, 0, 0.42)";
+      // 바닥 그림자
+      ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
       ctx.beginPath();
-      ctx.ellipse(0, 14, 20, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 14, 21, 8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = col;
+      // 통일된 가방 발광 테두리 링
+      ctx.strokeStyle = bagCol;
       ctx.globalAlpha = 0.72;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.ellipse(0, 11, 22, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 11, 22, 9.5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // 등급 빛기둥
-      const beam = ctx.createLinearGradient(0, 6, 0, -56);
-      beam.addColorStop(0, col);
-      beam.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = beam;
-      ctx.globalAlpha = 0.42;
-      ctx.fillRect(-10, -56, 20, 62);
-      ctx.globalAlpha = 1;
-
-      // 대표 전리품/주머니 PNG 아이콘
-      let spriteKey = "item_gold";
-      if (bestEntry.kind === "potion") spriteKey = "item_potion";
-      else if (bestEntry.kind === "item" && bestEntry.iconImg) {
-        const m = bestEntry.iconImg.match(/\/([a-z0-9_]+)\.png$/i);
-        if (m) spriteKey = m[1];
-      }
-      const img = Systems.Assets.get(spriteKey) || Systems.Assets.get("item_gold");
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 12;
-      if (img) {
-        ctx.drawImage(img, -18, -22 + bob, 36, 36);
+      // 통일된 가방 PNG 스프라이트
+      const bagImg = Systems.Assets.get("loot_bag");
+      ctx.shadowColor = bagCol;
+      ctx.shadowBlur = 10;
+      if (bagImg) {
+        ctx.drawImage(bagImg, -20, -24 + bob, 40, 40);
       } else {
-        ctx.fillStyle = col;
+        // 이미지 로딩 전 폴백 가방 도형
+        ctx.fillStyle = "#7a4a24";
+        ctx.strokeStyle = "#e6b85c";
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, -4 + bob, 11, 0, Math.PI * 2);
+        ctx.roundRect(-14, -14 + bob, 28, 26, 6);
         ctx.fill();
+        ctx.stroke();
       }
       ctx.shadowBlur = 0;
 
@@ -1392,9 +1374,9 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.textAlign = "center";
       ctx.lineWidth = 3;
       ctx.strokeStyle = "#000";
-      ctx.strokeText(lbl, 0, -26);
-      ctx.fillStyle = col;
-      ctx.fillText(lbl, 0, -26);
+      ctx.strokeText(lbl, 0, -28);
+      ctx.fillStyle = "#ffe59e";
+      ctx.fillText(lbl, 0, -28);
 
       ctx.restore();
     });

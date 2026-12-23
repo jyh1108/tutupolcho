@@ -117,8 +117,8 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         return Systems.Storage.canFitItem ? Systems.Storage.canFitItem(item) : true;
       },
 
-      grantLoot(item) {
-        return Systems.Storage.addItem(item);
+      grantLoot(item, targetX = null, targetY = null) {
+        return Systems.Storage.addItem(item, targetX, targetY);
       },
 
       removeLoot(uid) {
@@ -230,8 +230,8 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     return !getInventoryCapacity().full;
   }
 
-  function grantLoot(item) {
-    const res = getProvider().grantLoot(item);
+  function grantLoot(item, targetX = null, targetY = null) {
+    const res = getProvider().grantLoot(item, targetX, targetY);
     return res && typeof res === "object" ? res : { ok: true };
   }
 

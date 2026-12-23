@@ -1438,8 +1438,39 @@ window.Abyss.Systems.Combat = (function () {
     }
   }
 
-  // 확인 완료된 상자/바닥 전리품을 즉시 가방에 넣기
-  function takeChestLoot(chestId, lootId) {
+  function canPlaceInChestContainer(chestId, w, h, targetX, targetY, ignoreLootId = null) {
+    if (!world) return false;
+    const room = getActiveRoom();
+    if (!room) return false;
+    const ch = findLootContainerById(room, chestId);
+    if (!ch || !ch.opened) return false;
+    const { cols, rows } = getChestGridDims(ch);
+    const grid = buildChestOccupancy(ch.lootItems || [], cols, rows, ignoreLootId);
+    return canPlaceInChest(grid, targetX, targetY, w, h, cols, rows);
+  }
+
+  function moveChestLootEntry(chestId, lootId, targetX, targetY) {
+    if (!world) return { ok: false, reason: "no_world" };
+    const room = getActiveRoom();
+    if (!room) return { ok: false, reason: "no_room" };
+    const ch = findLootContainerById(room, chestId);
+    if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return { ok: false, reason: "no_chest" };
+    const entry = ch.lootItems.find((it) => it.id === lootId);
+    if (!entry || !entry.revealed) return { ok: false, reason: "no_item" };
+    const w = entry.gridW || 1;
+    const h = entry.gridH || 1;
+    const { cols, rows } = getChestGridDims(ch);
+    const grid = buildChestOccupancy(ch.lootItems, cols, rows, lootId);
+    if (!canPlaceInChest(grid, targetX, targetY, w, h, cols, rows)) {
+      return { ok: false, reason: "overlap" };
+    }
+    entry.gridX = targetX;
+    entry.gridY = targetY;
+    return { ok: true, x: targetX, y: targetY };
+  }
+
+  // 확인 완료된 상자/바닥 전리품을 가방에 넣기 (드래그 시 지정 좌표 targetX, targetY 배치 지원)
+  function takeChestLoot(chestId, lootId, targetX = null, targetY = null) {
     if (!world) return { ok: false, reason: "no_world" };
     const p = Systems.PlayerManager.getLocalPlayer();
     const room = getActiveRoom();
@@ -1453,18 +1484,29 @@ window.Abyss.Systems.Combat = (function () {
     const entry = ch.lootItems[idx];
     if (!entry.revealed) return { ok: false, reason: "unrevealed" };
 
+    const hasExplicitPos = typeof targetX === "number" && typeof targetY === "number";
+
     if (entry.kind === "item") {
       const sz = Data.Items.getItemGridSize(entry.item);
-      if (!Systems.CharacterAdapter.canFitLoot(entry.item)) {
+      if (hasExplicitPos) {
+        if (!Systems.CharacterAdapter.canPlaceItemAt(entry.item, targetX, targetY)) {
+          Systems.Audio.playHurt();
+          addFloatText(p.x, p.y - 34, "해당 칸에 놓을 수 없습니다!", "#ff5c72", 13, true);
+          return { ok: false, reason: "overlap", neededW: sz.w, neededH: sz.h };
+        }
+      } else if (!Systems.CharacterAdapter.canFitLoot(entry.item)) {
         Systems.Audio.playHurt();
         addFloatText(p.x, p.y - 34, `가방 칸 부족! (${sz.w}×${sz.h})`, "#ff5c72", 14, true);
         return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
       }
-      const res = Systems.CharacterAdapter.grantLoot(entry.item);
+
+      const res = hasExplicitPos
+        ? Systems.CharacterAdapter.grantLoot(entry.item, targetX, targetY)
+        : Systems.CharacterAdapter.grantLoot(entry.item);
       if (!res || !res.ok) {
         Systems.Audio.playHurt();
-        addFloatText(p.x, p.y - 34, `가방 칸 부족! (${sz.w}×${sz.h})`, "#ff5c72", 14, true);
-        return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
+        addFloatText(p.x, p.y - 34, hasExplicitPos ? "해당 칸이 겹칩니다!" : `가방 칸 부족! (${sz.w}×${sz.h})`, "#ff5c72", 13, true);
+        return { ok: false, reason: res ? res.reason : "full", neededW: sz.w, neededH: sz.h };
       }
       ch.lootItems.splice(idx, 1);
       world.stageLoot.push(entry.item);
@@ -1479,29 +1521,49 @@ window.Abyss.Systems.Combat = (function () {
       Systems.Audio.playLoot();
       addFloatText(p.x, p.y - 28, `+${entry.amount}G`, "#ffd866", 14, true);
     } else if (entry.kind === "potion") {
-      if (p.potions < Config.POTION_CHARGES) {
+      if (p.potions < Config.POTION_CHARGES && !hasExplicitPos) {
         ch.lootItems.splice(idx, 1);
         p.potions = Math.min(Config.POTION_CHARGES, p.potions + (entry.amount || 1));
         Systems.Audio.playHeal();
         addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
       } else {
+        // 가방 칸에 직접 드래그했거나 퀵슬롯이 가득 찬 경우 가방 지정 칸(또는 빈 칸)에 보관
         const potItem = Data.Items.createPotionItem();
-        if (!Systems.CharacterAdapter.canFitLoot(potItem)) {
-          Systems.Audio.playHurt();
-          addFloatText(p.x, p.y - 34, "가방 칸 부족! (1×1)", "#ff5c72", 14, true);
-          return { ok: false, reason: "full", neededW: 1, neededH: 1 };
+        if (hasExplicitPos) {
+          if (!Systems.CharacterAdapter.canPlaceItemAt(potItem, targetX, targetY)) {
+            if (p.potions < Config.POTION_CHARGES) {
+              ch.lootItems.splice(idx, 1);
+              p.potions = Math.min(Config.POTION_CHARGES, p.potions + (entry.amount || 1));
+              Systems.Audio.playHeal();
+              addFloatText(p.x, p.y - 28, "포션 +1", "#ff7287", 14, true);
+            } else {
+              Systems.Audio.playHurt();
+              addFloatText(p.x, p.y - 34, "해당 칸이 겹칩니다!", "#ff5c72", 13, true);
+              return { ok: false, reason: "overlap", neededW: 1, neededH: 1 };
+            }
+          } else {
+            const res = Systems.CharacterAdapter.grantLoot(potItem, targetX, targetY);
+            if (!res || !res.ok) return { ok: false, reason: "overlap" };
+            ch.lootItems.splice(idx, 1);
+            world.stageLoot.push(potItem);
+            Systems.Audio.playLoot();
+            addFloatText(p.x, p.y - 28, "포션 가방 보관!", "#5ef28f", 13, true);
+            Systems.UI.showBagNotif(true);
+          }
+        } else {
+          if (!Systems.CharacterAdapter.canFitLoot(potItem)) {
+            Systems.Audio.playHurt();
+            addFloatText(p.x, p.y - 34, "가방 칸 부족! (1×1)", "#ff5c72", 14, true);
+            return { ok: false, reason: "full", neededW: 1, neededH: 1 };
+          }
+          const res = Systems.CharacterAdapter.grantLoot(potItem);
+          if (!res || !res.ok) return { ok: false, reason: "full" };
+          ch.lootItems.splice(idx, 1);
+          world.stageLoot.push(potItem);
+          Systems.Audio.playLoot();
+          addFloatText(p.x, p.y - 28, "포션 가방 보관!", "#5ef28f", 13, true);
+          Systems.UI.showBagNotif(true);
         }
-        const res = Systems.CharacterAdapter.grantLoot(potItem);
-        if (!res || !res.ok) {
-          Systems.Audio.playHurt();
-          addFloatText(p.x, p.y - 34, "가방 칸 부족!", "#ff5c72", 14, true);
-          return { ok: false, reason: "full" };
-        }
-        ch.lootItems.splice(idx, 1);
-        world.stageLoot.push(potItem);
-        Systems.Audio.playLoot();
-        addFloatText(p.x, p.y - 28, "포션 가방 보관!", "#5ef28f", 13, true);
-        Systems.UI.showBagNotif(true);
       }
     }
 
@@ -1584,8 +1646,42 @@ window.Abyss.Systems.Combat = (function () {
     return { ok: true, destination: "ground", item: removed };
   }
 
-  function putBagItemToChest(chestId, uid) {
-    return dropItemFromBag(uid, chestId);
+  function putBagItemToChest(chestId, uid, targetX = null, targetY = null) {
+    if (typeof targetX !== "number" || typeof targetY !== "number") {
+      return dropItemFromBag(uid, chestId);
+    }
+    if (!world) return { ok: false, reason: "no_world" };
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = getActiveRoom();
+    if (!p || !room) return { ok: false, reason: "no_room" };
+    const ch = findLootContainerById(room, chestId) || getActiveChestObject();
+    if (!ch || !ch.opened) return { ok: false, reason: "no_chest" };
+
+    const bag = Systems.CharacterAdapter.getInventory ? Systems.CharacterAdapter.getInventory() : [];
+    const target = bag.find((i) => i && i.uid === uid);
+    if (!target) return { ok: false, reason: "no_item" };
+
+    const sz = Data.Items.getItemGridSize(target);
+    const { cols, rows } = getChestGridDims(ch);
+    const grid = buildChestOccupancy(ch.lootItems || [], cols, rows);
+    if (!canPlaceInChest(grid, targetX, targetY, sz.w, sz.h, cols, rows)) {
+      Systems.Audio.playHurt();
+      addFloatText(p.x, p.y - 32, "해당 칸이 겹칩니다!", "#ff5c72", 13, true);
+      return { ok: false, reason: "overlap" };
+    }
+
+    const removed = Systems.CharacterAdapter.removeLoot(uid);
+    if (!removed) return { ok: false, reason: "remove_fail" };
+    const sIdx = world.stageLoot.findIndex((it) => it && it.uid === uid);
+    if (sIdx !== -1) world.stageLoot.splice(sIdx, 1);
+
+    const entry = makeChestLootEntryFromItem(removed, true);
+    entry.gridX = targetX;
+    entry.gridY = targetY;
+    if (!Array.isArray(ch.lootItems)) ch.lootItems = [];
+    ch.lootItems.push(entry);
+    Systems.Audio.playHit();
+    return { ok: true, destination: ch.isGroundDrop ? "ground" : "chest", item: removed };
   }
 
   function equipBagItemFromChest(uid) {
@@ -1746,6 +1842,8 @@ window.Abyss.Systems.Combat = (function () {
     getActiveRevealState,
     openChestLoot,
     tryTapWorldLoot,
+    canPlaceInChestContainer,
+    moveChestLootEntry,
     takeChestLoot,
     dropItemFromBag,
     dropItemFromEquipped,

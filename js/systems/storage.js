@@ -333,14 +333,26 @@ window.Abyss.Systems.Storage = (function () {
     return !!findFreeSpotInList(s.bag, item);
   }
 
-  function addItem(item) {
+  function addItem(item, targetX = null, targetY = null) {
     const s = get();
     Data.Items.normalizeItem(item);
-    const spot = findFreeSpotInList(s.bag, item);
-    if (!spot) {
-      const sz = Data.Items.getItemGridSize(item);
-      return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
+    const { cols, rows } = getGridDims();
+    const sz = Data.Items.getItemGridSize(item);
+    let spot = null;
+
+    if (typeof targetX === "number" && typeof targetY === "number") {
+      const grid = buildOccupancyGrid(s.bag, null);
+      if (!canPlaceAt(grid, targetX, targetY, sz.w, sz.h, cols, rows)) {
+        return { ok: false, reason: "overlap", neededW: sz.w, neededH: sz.h };
+      }
+      spot = { x: targetX, y: targetY };
+    } else {
+      spot = findFreeSpotInList(s.bag, item);
+      if (!spot) {
+        return { ok: false, reason: "full", neededW: sz.w, neededH: sz.h };
+      }
     }
+
     item.gridX = spot.x;
     item.gridY = spot.y;
     s.bag.push(item);

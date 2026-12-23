@@ -11,6 +11,7 @@ window.Abyss.Systems.Assets = (function () {
     slime_green:            "./assets/sprites/slime_green.png",
     slime_lava:             "./assets/sprites/slime_lava.png",
     chest:                  "./assets/sprites/chest.png",
+    loot_bag:               "./assets/sprites/loot_bag.png",
     skill_tome:             "./assets/sprites/skill_tome.png",
     item_sword:             "./assets/items/item_sword.png",
     item_sword_solar:       "./assets/items/item_sword_solar.png",

@@ -1,5 +1,5 @@
 window.Abyss.Config = {
-  APP_VERSION: "v12.9",
+  APP_VERSION: "v12.10",
   CANVAS_WIDTH: 960,
   CANVAS_HEIGHT: 540,
 
@@ -59,7 +59,8 @@ window.Abyss.Config = {
     GRID_ROWS: 5,
     MAX_SLOTS: 40,
     CHEST_COLS: 6,
-    CHEST_ROWS: 5
+    CHEST_ROWS: 5,
+    GOLD_STACK_MAX: 500
   },
 
   EQUIP_SLOTS: [
@@ -105,7 +106,8 @@ window.Abyss.Config = {
     ring: "반지",
     cloak: "망토",
     relic: "망토",
-    consumable: "소모품"
+    consumable: "소모품",
+    gold: "재화"
   },
 
   SLOT_ICONS: {
@@ -117,7 +119,8 @@ window.Abyss.Config = {
     necklace: "📿",
     ring: "💍",
     cloak: "🧥",
-    consumable: "🧪"
+    consumable: "🧪",
+    gold: "💰"
   },
 
   STORAGE_KEY: "abyss_dungeon_solo_v2_save"

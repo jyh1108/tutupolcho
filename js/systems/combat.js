@@ -22,6 +22,7 @@ window.Abyss.Systems.Combat = (function () {
       kills: 0,
       stageLoot: [],
       stageGoldEarned: 0,
+      startGoldSnapshot: (Systems.CharacterAdapter.getCharacterProfile().gold || 0),
       bossDefeated: false,
       activeChest: null,
       nearbyChest: null,
@@ -597,8 +598,6 @@ window.Abyss.Systems.Combat = (function () {
         world.bossDefeated = true;
         Systems.Audio.playVictory();
         Systems.CharacterAdapter.onDungeonBossDefeated(world.stage.index);
-        Systems.CharacterAdapter.grantGold(world.stage.clearGold);
-        world.stageGoldEarned += world.stage.clearGold;
         Systems.CharacterAdapter.grantExp(140 + world.stage.index * 70);
         Systems.UI.showRoomBanner("보스 처치!", "보스방 상자 잠금이 해제되었습니다!");
       } else if (room.chests.length > 0) {
@@ -609,7 +608,10 @@ window.Abyss.Systems.Combat = (function () {
       }
     }
 
-    if (p.hp <= 0) return "GAME_OVER";
+    if (p.hp <= 0) {
+      onPlayerDefeated();
+      return "GAME_OVER";
+    }
     return null;
   }
 
@@ -973,7 +975,7 @@ window.Abyss.Systems.Combat = (function () {
     // 몬스터 드롭은 자동 획득되지 않고 미확인(revealed: false) 바닥 전리품으로 생성 (등급별 순차 탐색 로딩 적용)
     const dropEntries = [];
     const goldAmt = enemy.gold || 20;
-    dropEntries.push(makeGoldLootEntry(goldAmt, false));
+    dropEntries.push(makeGoldLootEntry(goldAmt, true));
 
     // 엘리트라도 좋은 템 확정 드랍 없음 (일반 몬스터와 동일한 표준 드롭 확률)
     if (Math.random() < 0.26) {
@@ -1120,27 +1122,30 @@ window.Abyss.Systems.Combat = (function () {
     ch.lootItems = placed;
   }
 
-  function makeGoldLootEntry(goldAmt, revealed = false) {
-    const goldTime = Data.Items.getLootChannelTime("common");
+  function makeGoldLootEntry(goldAmt) {
+    const val = Math.max(1, Math.round(goldAmt || 1));
     return {
       id: "cloot_" + Utils.uid(),
       kind: "gold",
-      amount: goldAmt,
-      name: `골드 주머니 (${goldAmt}G)`,
+      amount: val,
+      name: `골드 주머니 (${val}G)`,
       icon: "💰",
       iconImg: "./assets/items/item_gold.png",
       rarity: "common",
       gridW: 1,
       gridH: 1,
-      statLine: `획득 시 +${goldAmt} 골드`,
-      channelTime: goldTime,
-      revealed: !!revealed,
-      revealElapsed: revealed ? goldTime : 0,
-      revealDuration: goldTime
+      statLine: `가방 보관 (칸당 최대 500G)`,
+      channelTime: 0,
+      revealed: true,
+      revealElapsed: 0,
+      revealDuration: 0
     };
   }
 
   function makeChestLootEntryFromItem(item, revealed = false) {
+    if (Data.Items.isGoldItem(item)) {
+      return makeGoldLootEntry(item.amount || 1);
+    }
     if (Data.Items.isPotionItem(item)) {
       const potTime = Data.Items.getLootChannelTime("uncommon");
       return {
@@ -1282,8 +1287,10 @@ window.Abyss.Systems.Combat = (function () {
       entries.push(makeChestLootEntryFromItem(item, false));
     }
 
-    const goldAmt = (isBossChest ? 180 : 80) + stageIndex * 50;
-    entries.push(makeGoldLootEntry(goldAmt, false));
+    const goldAmt = isBossChest
+      ? ((world && world.stage && world.stage.clearGold) || (260 + stageIndex * 140))
+      : (80 + stageIndex * 50);
+    entries.push(makeGoldLootEntry(goldAmt));
 
     if ((p && p.potions < Config.POTION_CHARGES) || Math.random() < 0.45) {
       const potTime = Data.Items.getLootChannelTime("uncommon");
@@ -1518,11 +1525,29 @@ window.Abyss.Systems.Combat = (function () {
       addFloatText(p.x, p.y - 30, `[${rc.name}] ${entry.name} 획득!`, rc.color, 13, true);
       Systems.UI.showBagNotif(true);
     } else if (entry.kind === "gold") {
-      ch.lootItems.splice(idx, 1);
-      Systems.CharacterAdapter.grantGold(entry.amount);
-      world.stageGoldEarned += entry.amount;
+      const res = hasExplicitPos
+        ? Systems.CharacterAdapter.addGoldToBag(entry.amount, targetX, targetY)
+        : Systems.CharacterAdapter.addGoldToBag(entry.amount);
+
+      if (!res || !res.ok || res.added <= 0) {
+        Systems.Audio.playHurt();
+        addFloatText(p.x, p.y - 34, hasExplicitPos ? "해당 칸에 놓을 수 없습니다!" : "가방 칸 부족! (1×1)", "#ff5c72", 13, true);
+        return { ok: false, reason: (res && res.reason) || "full", neededW: 1, neededH: 1 };
+      }
+
+      world.stageGoldEarned = Systems.CharacterAdapter.getBagGoldTotal();
       Systems.Audio.playLoot();
-      addFloatText(p.x, p.y - 28, `+${entry.amount}G`, "#ffd866", 14, true);
+      addFloatText(p.x, p.y - 28, `+${res.added}G`, "#ffd866", 14, true);
+      Systems.UI.showBagNotif(true);
+
+      if (res.remaining > 0) {
+        entry.amount = res.remaining;
+        entry.name = `골드 주머니 (${entry.amount}G)`;
+        entry.statLine = `가방 보관 (칸당 최대 500G)`;
+        return { ok: true, partial: true, added: res.added, remaining: res.remaining, reason: "partial", neededW: 1, neededH: 1 };
+      }
+
+      ch.lootItems.splice(idx, 1);
     } else if (entry.kind === "potion") {
       if (p.potions < Config.POTION_CHARGES && !hasExplicitPos) {
         ch.lootItems.splice(idx, 1);
@@ -1581,31 +1606,51 @@ window.Abyss.Systems.Combat = (function () {
     return { ok: true };
   }
 
-  // 상자/바닥 전리품 내 확인 완료된 골드를 버튼 한 번으로 모두 획득
+  // 상자/바닥 전리품 내 골드를 버튼 한 번으로 가방(500G 스택)에 획득
   function takeAllRevealedGold(chestId = null) {
-    if (!world) return { ok: false, amount: 0 };
+    if (!world) return { ok: false, amount: 0, remaining: 0 };
     const p = Systems.PlayerManager.getLocalPlayer();
     const room = getActiveRoom();
-    if (!p || !room) return { ok: false, amount: 0 };
+    if (!p || !room) return { ok: false, amount: 0, remaining: 0 };
 
     const ch = (chestId ? findLootContainerById(room, chestId) : null) || getActiveChestObject();
-    if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return { ok: false, amount: 0 };
+    if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return { ok: false, amount: 0, remaining: 0 };
 
-    let totalGold = 0;
-    ch.lootItems = ch.lootItems.filter((it) => {
-      if (it && it.revealed && it.kind === "gold") {
-        totalGold += Math.max(0, it.amount || 0);
-        return false;
+    let totalAdded = 0;
+    let totalRemaining = 0;
+    const kept = [];
+
+    ch.lootItems.forEach((it) => {
+      if (!it || it.kind !== "gold") {
+        kept.push(it);
+        return;
       }
-      return true;
+      const amt = Math.max(0, Math.round(it.amount || 0));
+      if (amt <= 0) return;
+
+      const res = Systems.CharacterAdapter.addGoldToBag(amt);
+      if (res && res.added > 0) totalAdded += res.added;
+      const rem = res ? res.remaining : amt;
+      if (rem > 0) {
+        totalRemaining += rem;
+        it.amount = rem;
+        it.name = `골드 주머니 (${rem}G)`;
+        it.statLine = `가방 보관 (칸당 최대 500G)`;
+        kept.push(it);
+      }
     });
 
-    if (totalGold <= 0) return { ok: false, amount: 0 };
+    ch.lootItems = kept;
+    world.stageGoldEarned = Systems.CharacterAdapter.getBagGoldTotal();
 
-    Systems.CharacterAdapter.grantGold(totalGold);
-    world.stageGoldEarned += totalGold;
-    Systems.Audio.playLoot();
-    addFloatText(p.x, p.y - 28, `+${totalGold}G`, "#ffd866", 14, true);
+    if (totalAdded > 0) {
+      Systems.Audio.playLoot();
+      addFloatText(p.x, p.y - 28, `+${totalAdded}G`, "#ffd866", 14, true);
+      Systems.UI.showBagNotif(true);
+    } else if (totalRemaining > 0) {
+      Systems.Audio.playHurt();
+      addFloatText(p.x, p.y - 34, "가방 칸 부족! (1×1)", "#ff5c72", 14, true);
+    }
 
     if (ch.lootItems.length === 0) {
       cleanupEmptyGroundDrop(room, ch);
@@ -1615,7 +1660,27 @@ window.Abyss.Systems.Combat = (function () {
       }
       world.chestStatusMsg = "";
     }
-    return { ok: true, amount: totalGold };
+
+    return {
+      ok: totalAdded > 0,
+      amount: totalAdded,
+      remaining: totalRemaining,
+      reason: totalAdded > 0 ? (totalRemaining > 0 ? "partial" : "ok") : "full",
+      neededW: 1,
+      neededH: 1
+    };
+  }
+
+  // 플레이어 사망 시 던전에서 먹은 골드 & 가방 골드 칸 전부 손실
+  function onPlayerDefeated() {
+    if (!world) return 0;
+    const lostBagGold = Systems.CharacterAdapter.clearBagGold ? Systems.CharacterAdapter.clearBagGold() : 0;
+    if (typeof world.startGoldSnapshot === "number" && Systems.CharacterAdapter.setGold) {
+      Systems.CharacterAdapter.setGold(world.startGoldSnapshot);
+    }
+    world.stageGoldEarned = 0;
+    closeChestLoot();
+    return lostBagGold;
   }
 
   // 가방 아이템 버리기: 상자/전리품 창이 열려 있으면 그 안으로 넣고, 아니면 바닥에 전리품으로 떨어뜨림 (사라지지 않음!)
@@ -1641,6 +1706,7 @@ window.Abyss.Systems.Combat = (function () {
       }
       const sIdx = world.stageLoot.findIndex((it) => it && it.uid === uid);
       if (sIdx !== -1) world.stageLoot.splice(sIdx, 1);
+      world.stageGoldEarned = Systems.CharacterAdapter.getBagGoldTotal();
       Systems.Audio.playHit();
       return { ok: true, destination: openCh.isGroundDrop ? "ground" : "chest", item: removed };
     }
@@ -1653,6 +1719,7 @@ window.Abyss.Systems.Combat = (function () {
 
     const floorEntry = makeChestLootEntryFromItem(removed, true);
     spawnGroundLootPile(room, p.x, p.y + 18, [floorEntry], "바닥 전리품");
+    world.stageGoldEarned = Systems.CharacterAdapter.getBagGoldTotal();
     Systems.Audio.playHit();
     addFloatText(p.x, p.y - 26, `${removed.name} 바닥에 버림`, "#ffd58a", 12, true);
     return { ok: true, destination: "ground", item: removed };
@@ -1720,6 +1787,7 @@ window.Abyss.Systems.Combat = (function () {
     entry.gridY = targetY;
     if (!Array.isArray(ch.lootItems)) ch.lootItems = [];
     ch.lootItems.push(entry);
+    world.stageGoldEarned = Systems.CharacterAdapter.getBagGoldTotal();
     Systems.Audio.playHit();
     return { ok: true, destination: ch.isGroundDrop ? "ground" : "chest", item: removed };
   }
@@ -1888,6 +1956,7 @@ window.Abyss.Systems.Combat = (function () {
     moveChestLootEntry,
     takeChestLoot,
     takeAllRevealedGold,
+    onPlayerDefeated,
     dropItemFromBag,
     dropItemFromEquipped,
     putBagItemToChest,

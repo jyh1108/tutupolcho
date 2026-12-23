@@ -92,6 +92,32 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         Systems.Storage.addGold(amount);
       },
 
+      setGold(amount) {
+        if (Systems.Storage.setGold) Systems.Storage.setGold(amount);
+      },
+
+      getBagGoldTotal() {
+        return Systems.Storage.getBagGoldTotal ? Systems.Storage.getBagGoldTotal() : 0;
+      },
+
+      canFitGold(amount) {
+        return Systems.Storage.canFitGold ? Systems.Storage.canFitGold(amount) : { ok: true, canFitAll: true, maxFit: 999999 };
+      },
+
+      canPlaceGoldAt(x, y) {
+        return Systems.Storage.canPlaceGoldAt ? Systems.Storage.canPlaceGoldAt(x, y) : true;
+      },
+
+      addGoldToBag(amount, targetX = null, targetY = null) {
+        return Systems.Storage.addGoldToBag
+          ? Systems.Storage.addGoldToBag(amount, targetX, targetY)
+          : { ok: false, added: 0, remaining: amount, reason: "unsupported" };
+      },
+
+      clearBagGold() {
+        return Systems.Storage.removeAllGoldFromBag ? Systems.Storage.removeAllGoldFromBag() : 0;
+      },
+
       grantExp(amount) {
         return Systems.Storage.addExp(amount);
       },
@@ -206,6 +232,38 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getProvider().grantGold(amount);
   }
 
+  function setGold(amount) {
+    const prov = getProvider();
+    if (prov.setGold) prov.setGold(amount);
+  }
+
+  function getBagGoldTotal() {
+    const prov = getProvider();
+    return prov.getBagGoldTotal ? prov.getBagGoldTotal() : 0;
+  }
+
+  function canFitGold(amount) {
+    const prov = getProvider();
+    return prov.canFitGold ? prov.canFitGold(amount) : { ok: true, canFitAll: true, maxFit: 999999 };
+  }
+
+  function canPlaceGoldAt(x, y) {
+    const prov = getProvider();
+    return prov.canPlaceGoldAt ? prov.canPlaceGoldAt(x, y) : true;
+  }
+
+  function addGoldToBag(amount, targetX = null, targetY = null) {
+    const prov = getProvider();
+    return prov.addGoldToBag
+      ? prov.addGoldToBag(amount, targetX, targetY)
+      : { ok: false, added: 0, remaining: amount, reason: "unsupported" };
+  }
+
+  function clearBagGold() {
+    const prov = getProvider();
+    return prov.clearBagGold ? prov.clearBagGold() : 0;
+  }
+
   function grantExp(amount) {
     return getProvider().grantExp(amount);
   }
@@ -298,6 +356,12 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getEquippedSkills,
     unlockSkillByPoint,
     grantGold,
+    setGold,
+    getBagGoldTotal,
+    canFitGold,
+    canPlaceGoldAt,
+    addGoldToBag,
+    clearBagGold,
     grantExp,
     grantLoot,
     removeLoot,

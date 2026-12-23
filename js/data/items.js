@@ -115,6 +115,20 @@ window.Abyss.Data.Items = (function () {
 
   function normalizeItem(item) {
     if (!item) return null;
+    if (isGoldItem(item)) {
+      item.code = "currency_gold";
+      item.kind = "gold";
+      item.slot = "gold";
+      item.amount = Math.max(1, Math.round(item.amount || 1));
+      item.name = `골드 (${item.amount}G)`;
+      item.icon = "💰";
+      item.iconImg = "./assets/items/item_gold.png";
+      item.rarity = "common";
+      item.enhance = 0;
+      item.gridW = 1;
+      item.gridH = 1;
+      return item;
+    }
     if (item.slot === "relic") item.slot = "cloak";
     item.enhance = 0;
     const sz = getItemGridSize(item);
@@ -175,8 +189,34 @@ window.Abyss.Data.Items = (function () {
     return !!(item && (item.kind === "potion" || item.slot === "consumable" || item.code === "consumable_potion"));
   }
 
+  function createGoldItem(amount) {
+    const val = Math.max(1, Math.round(amount || 1));
+    return {
+      uid: Utils.uid(),
+      code: "currency_gold",
+      kind: "gold",
+      slot: "gold",
+      icon: "💰",
+      iconImg: "./assets/items/item_gold.png",
+      name: `골드 (${val}G)`,
+      amount: val,
+      rarity: "common",
+      enhance: 0,
+      gridW: 1,
+      gridH: 1,
+      atk: 0,
+      hp: 0,
+      def: 0,
+      crit: 0
+    };
+  }
+
+  function isGoldItem(item) {
+    return !!(item && (item.kind === "gold" || item.slot === "gold" || item.code === "currency_gold"));
+  }
+
   function getItemStats(item) {
-    if (!item || isPotionItem(item)) return { atk: 0, hp: 0, def: 0, crit: 0 };
+    if (!item || isPotionItem(item) || isGoldItem(item)) return { atk: 0, hp: 0, def: 0, crit: 0 };
     return {
       atk: Math.round(item.atk || 0),
       hp: Math.round(item.hp || 0),
@@ -186,7 +226,7 @@ window.Abyss.Data.Items = (function () {
   }
 
   function getPowerScore(item) {
-    if (!item || isPotionItem(item)) return 0;
+    if (!item || isPotionItem(item) || isGoldItem(item)) return 0;
     const s = getItemStats(item);
     return Math.round(s.atk * 4 + s.hp * 0.45 + s.def * 5 + s.crit * 600);
   }
@@ -211,6 +251,8 @@ window.Abyss.Data.Items = (function () {
     generateItem,
     createPotionItem,
     isPotionItem,
+    createGoldItem,
+    isGoldItem,
     getItemGridSize,
     getItemIconSrc,
     getSlotPlaceholderSrc,

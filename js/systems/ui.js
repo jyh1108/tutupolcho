@@ -38,6 +38,8 @@ window.Abyss.Systems.UI = (function () {
       "detail-stats-body", "detail-compare-row", "detail-actions", "btn-close-item-detail"
     ];
     ids.forEach((id) => (el[id] = document.getElementById(id)));
+    const dungeonGoldEl = document.querySelector("#game-hud #hud-gold");
+    if (dungeonGoldEl) el["hud-gold"] = dungeonGoldEl;
 
     const toggleSound = () => {
       const s = Systems.Storage.get();
@@ -111,8 +113,15 @@ window.Abyss.Systems.UI = (function () {
         const res = Systems.Combat.takeAllRevealedGold(ch.id);
         if (res && res.ok) {
           closeItemDetail();
+          if (res.remaining > 0) {
+            showChestSpaceToast(`가방 공간 부족! ${Utils.formatNumber(res.remaining)}G가 남았습니다`, true);
+          }
           lastChestRenderKey = "";
           updateHUD();
+        } else if (res && res.remaining > 0) {
+          showChestSpaceToast("가방 공간이 부족합니다! (1×1 칸 필요)", true);
+          lastChestRenderKey = "";
+          updateChestLootPanel();
         }
       }
     });
@@ -274,7 +283,8 @@ window.Abyss.Systems.UI = (function () {
     el["hud-shield-bar"].style.width = `${Math.min(100, (p.shield / p.maxHp) * 100)}%`;
     el["hud-hp-text"].textContent = `${Utils.formatNumber(p.hp)} / ${Utils.formatNumber(p.maxHp)}`;
 
-    el["hud-gold"].textContent = `💰 ${Utils.formatNumber(profile.gold || 0)}`;
+    const bagGoldNow = Systems.CharacterAdapter.getBagGoldTotal ? Systems.CharacterAdapter.getBagGoldTotal() : 0;
+    el["hud-gold"].textContent = `💰 ${Utils.formatNumber(bagGoldNow)}G`;
     el["hud-timer"].textContent = Utils.formatTime(world.elapsed);
     el["hud-stage-label"].textContent = `${world.stage.id} · 방 (${room.x + 1},${room.y + 1})`;
 
@@ -429,6 +439,9 @@ window.Abyss.Systems.UI = (function () {
   function quickTakeChestItem(chestId, lootId) {
     const res = Systems.Combat.takeChestLoot(chestId, lootId);
     if (res && res.ok) {
+      if (res.partial && res.remaining > 0) {
+        showChestSpaceToast(`가방 공간 부족! ${Utils.formatNumber(res.remaining)}G가 남았습니다`, true);
+      }
       lastChestRenderKey = "";
       updateHUD();
     } else if (res && (res.reason === "full" || res.reason === "overlap")) {
@@ -478,18 +491,23 @@ window.Abyss.Systems.UI = (function () {
     if (!el["item-detail-overlay"] || !context) return;
     const { source, item, entry, slotKey, chestId } = context;
     const isChestGold = source === "chest" && entry && entry.kind === "gold";
+    const isBagGold = !isChestGold && !!(item && Data.Items.isGoldItem(item));
+    const isAnyGold = isChestGold || isBagGold;
     const isPotion = (source === "chest" && entry && entry.kind === "potion") || (item && Data.Items.isPotionItem(item));
+    const goldStackMax = (Config.INVENTORY && Config.INVENTORY.GOLD_STACK_MAX) || 500;
 
-    const rKey = isChestGold ? "common" : ((item && item.rarity) || (entry && entry.rarity) || "common");
-    const rInfo = Config.RARITIES[rKey] || Config.RARITIES.common;
+    const rKey = isAnyGold ? "common" : ((item && item.rarity) || (entry && entry.rarity) || "common");
+    const rInfo = isAnyGold
+      ? { key: "gold", name: "골드", color: "#f4c96b" }
+      : (Config.RARITIES[rKey] || Config.RARITIES.common);
     const name = isChestGold ? entry.name : ((item && item.name) || (entry && entry.name) || "아이템");
     const iconSrc = isChestGold
       ? Data.Items.getItemIconSrc(entry)
       : Data.Items.getItemIconSrc(item || entry);
-    const sz = isChestGold
+    const sz = isAnyGold
       ? { w: 1, h: 1 }
       : (isPotion ? { w: 1, h: 1 } : Data.Items.getItemGridSize(item || entry));
-    const actualSlot = isChestGold
+    const actualSlot = isAnyGold
       ? "재화"
       : (isPotion ? "소모품" : (Config.SLOT_NAMES[(item && item.slot) || slotKey] || "장비"));
 
@@ -520,8 +538,13 @@ window.Abyss.Systems.UI = (function () {
     if (el["detail-stats-body"]) {
       if (isChestGold) {
         el["detail-stats-body"].innerHTML = `
-          <div class="detail-stat-line"><span>획득 골드</span><strong style="color:#ffd866">+${Utils.formatNumber(entry.amount)} G</strong></div>
-          <div class="detail-stat-line"><span>설명</span><strong>즉시 보유 골드에 합산됩니다</strong></div>
+          <div class="detail-stat-line"><span>골드 수량</span><strong style="color:#ffd866">${Utils.formatNumber(entry.amount)} G</strong></div>
+          <div class="detail-stat-line"><span>가방 보관</span><strong>1칸 최대 ${goldStackMax}G 스택</strong></div>
+        `;
+      } else if (isBagGold) {
+        el["detail-stats-body"].innerHTML = `
+          <div class="detail-stat-line"><span>보유 골드</span><strong style="color:#ffd866">${Utils.formatNumber(item.amount || 0)} / ${goldStackMax} G</strong></div>
+          <div class="detail-stat-line"><span>주의</span><strong style="color:#ff8a9b">사망 시 던전 골드 모두 손실</strong></div>
         `;
       } else if (isPotion) {
         el["detail-stats-body"].innerHTML = `
@@ -541,7 +564,7 @@ window.Abyss.Systems.UI = (function () {
     }
 
     if (el["detail-compare-row"]) {
-      if (!isChestGold && !isPotion && item && source !== "equipped") {
+      if (!isAnyGold && !isPotion && item && source !== "equipped") {
         const eq = Systems.CharacterAdapter.getEquipment ? Systems.CharacterAdapter.getEquipment() : {};
         const cur = eq[item.slot];
         const diff = Data.Items.getPowerScore(item) - Data.Items.getPowerScore(cur);
@@ -573,7 +596,7 @@ window.Abyss.Systems.UI = (function () {
       } else if (source === "inv-bag") {
         if (isPotion) {
           btns.push(`<button type="button" class="detail-btn heal" data-detail-act="use-potion">사용하기</button>`);
-        } else {
+        } else if (!isBagGold) {
           btns.push(`<button type="button" class="detail-btn primary" data-detail-act="equip">장착하기</button>`);
         }
         if (Systems.Combat.getWorld()) {
@@ -582,7 +605,7 @@ window.Abyss.Systems.UI = (function () {
       } else if (source === "chest-bag") {
         if (isPotion) {
           btns.push(`<button type="button" class="detail-btn heal" data-detail-act="use-potion">사용하기</button>`);
-        } else {
+        } else if (!isBagGold) {
           btns.push(`<button type="button" class="detail-btn primary" data-detail-act="equip">장착하기</button>`);
         }
         btns.push(`<button type="button" class="detail-btn warn" data-detail-act="drop-chest">${openCh && openCh.isGroundDrop ? "바닥에 버리기" : "상자로 넣기"}</button>`);
@@ -591,6 +614,7 @@ window.Abyss.Systems.UI = (function () {
         const quickPotFull = !!(p && p.potions >= Config.POTION_CHARGES);
         let canFit = true;
         if (entry.kind === "item") canFit = Systems.CharacterAdapter.canFitLoot(entry.item);
+        else if (entry.kind === "gold") canFit = Systems.CharacterAdapter.canFitGold(entry.amount).ok;
         else if (entry.kind === "potion" && quickPotFull) canFit = Systems.CharacterAdapter.canFitLoot({ slot: "consumable", gridW: 1, gridH: 1 });
         if (canFit) {
           btns.push(`<button type="button" class="detail-btn primary" data-detail-act="take-chest">${isChestGold ? "골드 획득" : "가방에 넣기"}</button>`);
@@ -730,7 +754,7 @@ window.Abyss.Systems.UI = (function () {
         const grabOffsetX = Utils.clamp(startGridLoc.x - origLeft, 6, Math.max(6, tileW - 6));
         const grabOffsetY = Utils.clamp(startGridLoc.y - origTop, 6, Math.max(6, tileH - 6));
 
-        const canEquip = !Data.Items.isPotionItem(item) && !!opts.enablePaperdollDrop;
+        const canEquip = !Data.Items.isPotionItem(item) && !Data.Items.isGoldItem(item) && !!opts.enablePaperdollDrop;
         const paperdollPane = opts.enablePaperdollDrop ? document.querySelector(".inv-paperdoll-pane") : null;
         const chestDropGrid = opts.chestDropGridEl || null;
 
@@ -1175,17 +1199,22 @@ window.Abyss.Systems.UI = (function () {
       const top = gy * (cell + gap);
       const width = sz.w * cell + (sz.w - 1) * gap;
       const height = sz.h * cell + (sz.h - 1) * gap;
-      const rInfo = Config.RARITIES[item.rarity] || Config.RARITIES.common;
+      const isGold = Data.Items.isGoldItem(item);
+      const rInfo = isGold
+        ? { color: "#f4c96b" }
+        : (Config.RARITIES[item.rarity] || Config.RARITIES.common);
       const iconSrc = Data.Items.getItemIconSrc(item);
-      const showLabel = sz.w >= 2 || sz.h >= 2;
-      const shortName = item.name.length > 6 ? item.name.slice(0, 6) + "…" : item.name;
+      const showLabel = isGold || sz.w >= 2 || sz.h >= 2;
+      const shortName = isGold
+        ? `${item.amount || 0}G`
+        : (item.name.length > 6 ? item.name.slice(0, 6) + "…" : item.name);
 
       htmlStr += `
-        <div class="grid-item-tile rarity-${item.rarity}"
+        <div class="grid-item-tile rarity-${item.rarity} ${isGold ? "is-gold-tile" : ""}"
           data-grid-uid="${item.uid}"
           style="left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-color:${rInfo.color};background:linear-gradient(180deg, ${rInfo.color}28 0%, rgba(16,13,26,0.96) 100%);">
           <img class="tile-png-img" src="${iconSrc}" alt="${item.name}" draggable="false" />
-          ${showLabel ? `<span class="tile-name" style="color:${rInfo.color}">${shortName}</span>` : ""}
+          ${showLabel ? `<span class="tile-name" style="color:${isGold ? "#ffe078" : rInfo.color}">${shortName}</span>` : ""}
         </div>
       `;
     });
@@ -1257,6 +1286,8 @@ window.Abyss.Systems.UI = (function () {
       let blockedSpace = false;
       if (entry.kind === "item") {
         blockedSpace = !Systems.CharacterAdapter.canFitLoot(entry.item);
+      } else if (entry.kind === "gold") {
+        blockedSpace = !Systems.CharacterAdapter.canFitGold(entry.amount).ok;
       } else if (entry.kind === "potion" && quickPotionsFull) {
         blockedSpace = !Systems.CharacterAdapter.canFitLoot({ slot: "consumable", gridW: 1, gridH: 1 });
       }
@@ -1390,7 +1421,9 @@ window.Abyss.Systems.UI = (function () {
             bagTargetY = Utils.clamp(Math.round(gyFloat), 0, Math.max(0, bagDims.rows - h));
 
             if (entry.kind === "gold") {
-              bagTargetValid = true;
+              bagTargetValid = Systems.CharacterAdapter.canPlaceGoldAt
+                ? Systems.CharacterAdapter.canPlaceGoldAt(bagTargetX, bagTargetY)
+                : true;
             } else if (entry.kind === "potion") {
               const probe = { slot: "consumable", gridW: 1, gridH: 1 };
               bagTargetValid = !cfg.quickPotionsFull || (Systems.CharacterAdapter.canPlaceItemAt
@@ -1472,12 +1505,10 @@ window.Abyss.Systems.UI = (function () {
 
           const treatAsTap = !wasDrag || (mode === "chest" && chestTargetX === origX && chestTargetY === origY && travel < 20 && elapsed < 260);
           if (treatAsTap) {
-            // 골드 전리품은 누르면 즉시 골드 획득!
+            // 골드 전리품은 누르면 즉시 가방(500G 스택)에 획득!
             if (entry.kind === "gold") {
               lastChestLootTap = { chestId: null, lootId: null, time: 0, x: 0, y: 0 };
-              Systems.Combat.takeChestLoot(ch.id, entry.id);
-              lastChestRenderKey = "";
-              updateHUD();
+              quickTakeChestItem(ch.id, entry.id);
               return;
             }
 
@@ -1514,7 +1545,10 @@ window.Abyss.Systems.UI = (function () {
 
           if (mode === "bag") {
             if (bagTargetValid) {
-              Systems.Combat.takeChestLoot(ch.id, entry.id, bagTargetX, bagTargetY);
+              const res = Systems.Combat.takeChestLoot(ch.id, entry.id, bagTargetX, bagTargetY);
+              if (res && res.partial && res.remaining > 0) {
+                showChestSpaceToast(`가방 공간 부족! ${Utils.formatNumber(res.remaining)}G가 남았습니다`, true);
+              }
               lastChestRenderKey = "";
               updateHUD();
             } else {
@@ -1644,6 +1678,7 @@ window.Abyss.Systems.UI = (function () {
     const fitSig = ch.lootItems.map((entry) => {
       if (!entry.revealed) return "?";
       if (entry.kind === "item") return Systems.CharacterAdapter.canFitLoot(entry.item) ? "1" : "0";
+      if (entry.kind === "gold") return Systems.CharacterAdapter.canFitGold(entry.amount).ok ? "1" : "0";
       if (entry.kind === "potion" && quickPotionsFull) return Systems.CharacterAdapter.canFitLoot({ slot: "consumable", gridW: 1, gridH: 1 }) ? "1" : "0";
       return "1";
     }).join("");
@@ -1652,7 +1687,7 @@ window.Abyss.Systems.UI = (function () {
       ch.id,
       ch.lootItems.map((it) => `${it.id}:${it.gridX},${it.gridY}:${it.revealed ? 1 : 0}:${it.amount || 0}`).join(","),
       fitSig,
-      bagItems.map((it) => `${it.uid}:${it.gridX},${it.gridY}`).join(","),
+      bagItems.map((it) => `${it.uid}:${it.gridX},${it.gridY}:${it.amount || 0}`).join(","),
       eqSig,
       cap.used, cap.max,
       quickPotionsFull ? 1 : 0,
@@ -1722,7 +1757,7 @@ window.Abyss.Systems.UI = (function () {
       <div>🗺 현재 던전: <strong>${world.stage.name}</strong></div>
       <div>⏱ 탐험 시간: <strong>${Utils.formatTime(world.elapsed)}</strong></div>
       <div>💀 처치한 적: <strong>${world.kills}마리</strong></div>
-      <div>💰 획득 골드: <strong style="color:#f4c96b">+${Utils.formatNumber(world.stageGoldEarned)} G</strong></div>
+      <div>💰 가방 골드: <strong style="color:#f4c96b">+${Utils.formatNumber(Systems.CharacterAdapter.getBagGoldTotal())} G</strong></div>
       <div>📦 획득 전리품: <strong>${world.stageLoot.length}개</strong> (로비 보관함으로 이동)</div>
     `;
   }
@@ -1769,7 +1804,12 @@ window.Abyss.Systems.UI = (function () {
         : cls.name;
     }
     if (el["inv-char-lv"]) el["inv-char-lv"].textContent = `Lv.${save.level}`;
-    if (el["inv-gold"]) el["inv-gold"].textContent = `💰 ${Utils.formatNumber(save.gold)} G`;
+    const bagGoldVal = Systems.CharacterAdapter.getBagGoldTotal ? Systems.CharacterAdapter.getBagGoldTotal() : 0;
+    if (el["inv-gold"]) {
+      el["inv-gold"].textContent = bagGoldVal > 0
+        ? `💰 ${Utils.formatNumber(save.gold)} G (+${Utils.formatNumber(bagGoldVal)}G)`
+        : `💰 ${Utils.formatNumber(save.gold)} G`;
+    }
     if (el["inv-combat-power"]) el["inv-combat-power"].textContent = Utils.formatNumber(cp);
     if (el["inv-char-img"]) el["inv-char-img"].src = cls.spritePath;
 
@@ -1847,9 +1887,10 @@ window.Abyss.Systems.UI = (function () {
 
     if (el["inv-bag-footer"]) {
       const potCnt = save.bag.filter((it) => Data.Items.isPotionItem(it)).length;
-      const eqCnt = save.bag.length - potCnt;
+      const goldCnt = save.bag.filter((it) => Data.Items.isGoldItem(it)).length;
+      const eqCnt = save.bag.length - potCnt - goldCnt;
       el["inv-bag-footer"].innerHTML = `
-        <span class="bag-action-hint">장비 ${eqCnt}개 · 포션 ${potCnt}개 · 빈 칸 ${Math.max(0, cap.max - cap.used)}칸</span>
+        <span class="bag-action-hint">장비 ${eqCnt} · 포션 ${potCnt} · 가방 골드 ${Utils.formatNumber(bagGoldVal)}G · 빈 칸 ${Math.max(0, cap.max - cap.used)}칸</span>
       `;
     }
   }
@@ -2068,7 +2109,7 @@ window.Abyss.Systems.UI = (function () {
     el["victory-stats"].innerHTML = `
       <div>⏱ 클리어 시간: <strong>${Utils.formatTime(world.elapsed)}</strong></div>
       <div>💀 처치한 적: <strong>${world.kills}마리</strong></div>
-      <div>💰 총 획득 골드: <strong style="color:#f4c96b">+${Utils.formatNumber(world.stageGoldEarned)} G</strong></div>
+      <div>💰 가방 획득 골드: <strong style="color:#f4c96b">+${Utils.formatNumber(Systems.CharacterAdapter.getBagGoldTotal())} G</strong></div>
     `;
 
     el["victory-loot"].innerHTML = `<div style="font-weight:800;margin-bottom:4px;color:#ffd966">획득한 전리품 (${world.stageLoot.length})</div>` +

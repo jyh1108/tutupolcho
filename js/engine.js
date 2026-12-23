@@ -123,14 +123,35 @@ window.Abyss.Engine = (function () {
 
   function enterLobby(reason) {
     const world = Systems.Combat.getWorld();
+    const exitReason = reason || "escape";
+    let settledGold = 0;
+
+    if (world) {
+      if (exitReason === "defeat") {
+        // 사망 시 던전에서 먹은 골드 및 가방 골드 칸 전부 손실
+        if (Systems.Combat.onPlayerDefeated) Systems.Combat.onPlayerDefeated();
+        settledGold = 0;
+      } else {
+        // 탈출/클리어 귀환 시 가방에 챙긴 골드를 정산
+        const bagGold = Systems.CharacterAdapter.clearBagGold ? Systems.CharacterAdapter.clearBagGold() : 0;
+        if (bagGold > 0) {
+          Systems.CharacterAdapter.grantGold(bagGold);
+        }
+        settledGold = bagGold;
+        world.stageGoldEarned = bagGold;
+      }
+    }
+
     const summary = world ? {
-      reason: reason || "escape",
+      reason: exitReason,
       elapsed: world.elapsed || 0,
       kills: world.kills || 0,
-      goldEarned: world.stageGoldEarned || 0,
-      loot: Array.isArray(world.stageLoot) ? [...world.stageLoot] : [],
+      goldEarned: settledGold,
+      loot: Array.isArray(world.stageLoot)
+        ? world.stageLoot.filter((it) => it && !Data.Items.isGoldItem(it))
+        : [],
       stageName: world.stage ? world.stage.name : ""
-    } : { reason: reason || "escape", elapsed: 0, kills: 0, goldEarned: 0, loot: [] };
+    } : { reason: exitReason, elapsed: 0, kills: 0, goldEarned: 0, loot: [] };
 
     gameState = "LOBBY";
     prevPlayState = "LOBBY";

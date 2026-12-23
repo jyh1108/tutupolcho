@@ -270,6 +270,12 @@ window.Abyss.Systems.Storage = (function () {
     save();
   }
 
+  function setGold(amount) {
+    const s = get();
+    s.gold = Math.max(0, Math.round(amount || 0));
+    save();
+  }
+
   function addExp(amount) {
     const s = get();
     s.exp += amount;
@@ -360,6 +366,149 @@ window.Abyss.Systems.Storage = (function () {
     return { ok: true, x: spot.x, y: spot.y };
   }
 
+  function getGoldStackMax() {
+    return (Config.INVENTORY && Config.INVENTORY.GOLD_STACK_MAX) || 500;
+  }
+
+  function getBagGoldTotal() {
+    const s = get();
+    return (s.bag || []).reduce((sum, it) => (
+      Data.Items.isGoldItem(it) ? sum + Math.max(0, Math.round(it.amount || 0)) : sum
+    ), 0);
+  }
+
+  function removeAllGoldFromBag() {
+    const s = get();
+    let removedTotal = 0;
+    s.bag = (s.bag || []).filter((it) => {
+      if (Data.Items.isGoldItem(it)) {
+        removedTotal += Math.max(0, Math.round(it.amount || 0));
+        return false;
+      }
+      return true;
+    });
+    save();
+    return removedTotal;
+  }
+
+  function canFitGold(amount) {
+    const s = get();
+    const need = Math.max(1, Math.round(amount || 1));
+    const maxStack = getGoldStackMax();
+    let capacity = 0;
+
+    // 기존 500G 미만 골드 칸 여유량
+    (s.bag || []).forEach((it) => {
+      if (Data.Items.isGoldItem(it)) {
+        capacity += Math.max(0, maxStack - Math.round(it.amount || 0));
+      }
+    });
+
+    // 빈 1x1 칸 개수 * 500G
+    const { cols, rows } = getGridDims();
+    const grid = buildOccupancyGrid(s.bag, null);
+    let freeCells = 0;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        if (grid[y][x] === null) freeCells++;
+      }
+    }
+    capacity += freeCells * maxStack;
+
+    return {
+      ok: capacity > 0,
+      canFitAll: capacity >= need,
+      maxFit: capacity
+    };
+  }
+
+  function canPlaceGoldAt(targetX, targetY) {
+    const s = get();
+    const { cols, rows } = getGridDims();
+    if (targetX < 0 || targetY < 0 || targetX >= cols || targetY >= rows) return false;
+    const grid = buildOccupancyGrid(s.bag, null);
+    const occUid = grid[targetY][targetX];
+    if (occUid === null) return true;
+    const occItem = s.bag.find((it) => it && it.uid === occUid);
+    const maxStack = getGoldStackMax();
+    return !!(occItem && Data.Items.isGoldItem(occItem) && (occItem.amount || 0) < maxStack);
+  }
+
+  function addGoldToBag(amount, targetX = null, targetY = null) {
+    const s = get();
+    const totalReq = Math.max(0, Math.round(amount || 0));
+    if (totalReq <= 0) return { ok: false, added: 0, remaining: 0, reason: "empty" };
+
+    const maxStack = getGoldStackMax();
+    const { cols, rows } = getGridDims();
+    let remaining = totalReq;
+    let added = 0;
+
+    // 1. 드래그로 특정 칸(targetX, targetY)에 직접 놓은 경우
+    if (typeof targetX === "number" && typeof targetY === "number") {
+      if (targetX < 0 || targetY < 0 || targetX >= cols || targetY >= rows) {
+        return { ok: false, added: 0, remaining, reason: "overlap" };
+      }
+      const grid = buildOccupancyGrid(s.bag, null);
+      const occUid = grid[targetY][targetX];
+      if (occUid !== null) {
+        const occItem = s.bag.find((it) => it && it.uid === occUid);
+        if (!occItem || !Data.Items.isGoldItem(occItem) || (occItem.amount || 0) >= maxStack) {
+          return { ok: false, added: 0, remaining, reason: "overlap" };
+        }
+        const addHere = Math.min(remaining, maxStack - (occItem.amount || 0));
+        occItem.amount = (occItem.amount || 0) + addHere;
+        occItem.name = `골드 (${occItem.amount}G)`;
+        remaining -= addHere;
+        added += addHere;
+      } else {
+        const putHere = Math.min(remaining, maxStack);
+        const gItem = Data.Items.createGoldItem(putHere);
+        gItem.gridX = targetX;
+        gItem.gridY = targetY;
+        s.bag.push(gItem);
+        remaining -= putHere;
+        added += putHere;
+      }
+    }
+
+    // 2. 기존 500G 미만 골드 칸에 먼저 쌓기
+    if (remaining > 0) {
+      for (const it of s.bag) {
+        if (remaining <= 0) break;
+        if (!Data.Items.isGoldItem(it)) continue;
+        const cur = Math.round(it.amount || 0);
+        if (cur >= maxStack) continue;
+        const addHere = Math.min(remaining, maxStack - cur);
+        it.amount = cur + addHere;
+        it.name = `골드 (${it.amount}G)`;
+        remaining -= addHere;
+        added += addHere;
+      }
+    }
+
+    // 3. 500G가 꽉 차서 남았으면 새 1x1 빈 칸에 계속 쌓기
+    while (remaining > 0) {
+      const spot = findFreeSpotInList(s.bag, { slot: "gold", gridW: 1, gridH: 1 });
+      if (!spot) break;
+      const putHere = Math.min(remaining, maxStack);
+      const gItem = Data.Items.createGoldItem(putHere);
+      gItem.gridX = spot.x;
+      gItem.gridY = spot.y;
+      s.bag.push(gItem);
+      remaining -= putHere;
+      added += putHere;
+    }
+
+    if (added > 0) save();
+    return {
+      ok: added > 0,
+      added,
+      remaining,
+      reason: added > 0 ? (remaining > 0 ? "partial" : "ok") : "full"
+    };
+  }
+
   function removeItem(uid) {
     const s = get();
     const idx = s.bag.findIndex((i) => i.uid === uid);
@@ -378,7 +527,21 @@ window.Abyss.Systems.Storage = (function () {
 
   function autoSortBag() {
     const s = get();
-    const res = tryRepackList(s.bag);
+    // 자동정리 시 부분 골드 스택들을 500G 단위로 깔끔하게 합치기
+    const nonGold = [];
+    let totalGold = 0;
+    (s.bag || []).forEach((it) => {
+      if (Data.Items.isGoldItem(it)) totalGold += Math.max(0, Math.round(it.amount || 0));
+      else nonGold.push(it);
+    });
+    const maxStack = getGoldStackMax();
+    const mergedGold = [];
+    while (totalGold > 0) {
+      const chunk = Math.min(totalGold, maxStack);
+      mergedGold.push(Data.Items.createGoldItem(chunk));
+      totalGold -= chunk;
+    }
+    const res = tryRepackList([...nonGold, ...mergedGold]);
     if (!res.ok) return false;
     res.sorted.forEach((it) => {
       const pos = res.placements.get(it.uid);
@@ -397,7 +560,7 @@ window.Abyss.Systems.Storage = (function () {
     const target = s.bag[idx];
     Data.Items.normalizeItem(target);
     const validSlots = getEquipSlotKeys();
-    if (!target || Data.Items.isPotionItem(target) || !validSlots.includes(target.slot)) {
+    if (!target || Data.Items.isPotionItem(target) || Data.Items.isGoldItem(target) || !validSlots.includes(target.slot)) {
       return { ok: false, reason: "장착 불가 아이템" };
     }
 
@@ -493,7 +656,16 @@ window.Abyss.Systems.Storage = (function () {
     const { cols, rows } = getGridDims();
     const sz = Data.Items.getItemGridSize(item);
     const grid = buildOccupancyGrid(s.bag, uid);
-    return canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows);
+    if (canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows)) return true;
+    // 골드끼리 드래그해서 합치기 허용 (목적지 골드 칸이 500G 미만일 때)
+    if (Data.Items.isGoldItem(item) && newX >= 0 && newY >= 0 && newX < cols && newY < rows) {
+      const occUid = grid[newY][newX];
+      const other = occUid ? s.bag.find((i) => i.uid === occUid) : null;
+      if (other && Data.Items.isGoldItem(other) && (other.amount || 0) < getGoldStackMax()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function moveBagItem(uid, newX, newY) {
@@ -503,13 +675,32 @@ window.Abyss.Systems.Storage = (function () {
     const { cols, rows } = getGridDims();
     const sz = Data.Items.getItemGridSize(item);
     const grid = buildOccupancyGrid(s.bag, uid);
-    if (!canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows)) {
-      return { ok: false, reason: "겹침" };
+    if (canPlaceAt(grid, newX, newY, sz.w, sz.h, cols, rows)) {
+      item.gridX = newX;
+      item.gridY = newY;
+      save();
+      return { ok: true, x: newX, y: newY };
     }
-    item.gridX = newX;
-    item.gridY = newY;
-    save();
-    return { ok: true, x: newX, y: newY };
+    // 골드끼리 합치기 처리
+    if (Data.Items.isGoldItem(item) && newX >= 0 && newY >= 0 && newX < cols && newY < rows) {
+      const occUid = grid[newY][newX];
+      const other = occUid ? s.bag.find((i) => i.uid === occUid) : null;
+      const maxStack = getGoldStackMax();
+      if (other && Data.Items.isGoldItem(other) && (other.amount || 0) < maxStack) {
+        const transfer = Math.min(item.amount || 0, maxStack - (other.amount || 0));
+        other.amount = (other.amount || 0) + transfer;
+        other.name = `골드 (${other.amount}G)`;
+        item.amount = (item.amount || 0) - transfer;
+        if (item.amount <= 0) {
+          s.bag = s.bag.filter((i) => i.uid !== uid);
+        } else {
+          item.name = `골드 (${item.amount}G)`;
+        }
+        save();
+        return { ok: true, merged: true, x: newX, y: newY };
+      }
+    }
+    return { ok: false, reason: "겹침" };
   }
 
   function autoEquipBest() {
@@ -519,7 +710,7 @@ window.Abyss.Systems.Storage = (function () {
       let bestUid = null;
       let bestScore = Data.Items.getPowerScore(s.equipped[slot]);
       s.bag.forEach((item) => {
-        if (item.slot === slot && !Data.Items.isPotionItem(item)) {
+        if (item.slot === slot && !Data.Items.isPotionItem(item) && !Data.Items.isGoldItem(item)) {
           const sc = Data.Items.getPowerScore(item);
           if (sc > bestScore) {
             bestScore = sc;
@@ -540,7 +731,7 @@ window.Abyss.Systems.Storage = (function () {
     let gained = 0;
     let count = 0;
     s.bag = s.bag.filter((item) => {
-      if (Data.Items.isPotionItem(item)) return true;
+      if (Data.Items.isPotionItem(item) || Data.Items.isGoldItem(item)) return true;
       if (item.rarity === "common" || item.rarity === "uncommon" || item.rarity === "rare") {
         gained += Config.RARITIES[item.rarity]?.salvageGold || 25;
         count++;
@@ -619,6 +810,13 @@ window.Abyss.Systems.Storage = (function () {
     autoSortBag,
     getExpNeeded,
     addGold,
+    setGold,
+    getGoldStackMax,
+    getBagGoldTotal,
+    removeAllGoldFromBag,
+    canFitGold,
+    canPlaceGoldAt,
+    addGoldToBag,
     addExp,
     unlockSkillByPoint,
     equipSkillToSlot,

@@ -970,18 +970,18 @@ window.Abyss.Systems.Combat = (function () {
 
     room.enemies = room.enemies.filter((e) => e.id !== enemy.id);
 
-    // 몬스터 드롭은 자동 획득되지 않고 바닥 전리품(격자 루팅) 형태로 생성
+    // 몬스터 드롭은 자동 획득되지 않고 미확인(revealed: false) 바닥 전리품으로 생성 (등급별 순차 탐색 로딩 적용)
     const dropEntries = [];
     const goldAmt = enemy.gold || 20;
-    dropEntries.push(makeGoldLootEntry(goldAmt, true));
+    dropEntries.push(makeGoldLootEntry(goldAmt, false));
 
     // 엘리트라도 좋은 템 확정 드랍 없음 (일반 몬스터와 동일한 표준 드롭 확률)
     if (Math.random() < 0.26) {
       const item = Data.Items.generateItem(world.stage.index, false);
-      dropEntries.push(makeChestLootEntryFromItem(item, true));
+      dropEntries.push(makeChestLootEntryFromItem(item, false));
     }
     if (Math.random() < 0.12) {
-      dropEntries.push(makeChestLootEntryFromItem(Data.Items.createPotionItem(), true));
+      dropEntries.push(makeChestLootEntryFromItem(Data.Items.createPotionItem(), false));
     }
     spawnGroundLootPile(room, enemy.x, enemy.y, dropEntries, enemy.name);
 
@@ -1189,9 +1189,9 @@ window.Abyss.Systems.Combat = (function () {
     const { cols, rows } = getChestGridDims(container);
     if (!Array.isArray(container.lootItems)) container.lootItems = [];
 
-    // 골드는 같은 바닥 전리품 내 골드 주머니에 합산해 깔끔하게 유지
+    // 골드는 같은 탐색 상태(미확인끼리 / 확인끼리)인 골드 주머니에만 합산
     if (entry.kind === "gold" && container.isGroundDrop) {
-      const existingGold = container.lootItems.find((it) => it.kind === "gold" && it.revealed);
+      const existingGold = container.lootItems.find((it) => it.kind === "gold" && !!it.revealed === !!entry.revealed);
       if (existingGold) {
         existingGold.amount += entry.amount;
         existingGold.name = `골드 주머니 (${existingGold.amount}G)`;
@@ -1264,6 +1264,7 @@ window.Abyss.Systems.Combat = (function () {
     clampToArena(pile);
 
     remaining.forEach((en) => addEntryToContainer(pile, en));
+    pile.lootItems.sort((a, b) => ((a.gridY || 0) - (b.gridY || 0)) || ((a.gridX || 0) - (b.gridX || 0)));
     if (pile.lootItems.length > 0) {
       room.drops.push(pile);
       return pile;
@@ -1337,7 +1338,9 @@ window.Abyss.Systems.Combat = (function () {
     const idx = ch.lootItems.findIndex((it) => !it.revealed);
     if (idx === -1) return null;
     const entry = ch.lootItems[idx];
-    const dur = Math.max(0.1, entry.revealDuration || entry.channelTime || 0.8);
+    const rarityTime = Data.Items.getLootChannelTime ? Data.Items.getLootChannelTime(entry.rarity || "common") : 0.8;
+    const dur = Math.max(0.1, rarityTime || entry.revealDuration || entry.channelTime || 0.8);
+    entry.revealDuration = dur;
     return {
       chestId: ch.id,
       lootId: entry.id,
@@ -1578,6 +1581,43 @@ window.Abyss.Systems.Combat = (function () {
     return { ok: true };
   }
 
+  // 상자/바닥 전리품 내 확인 완료된 골드를 버튼 한 번으로 모두 획득
+  function takeAllRevealedGold(chestId = null) {
+    if (!world) return { ok: false, amount: 0 };
+    const p = Systems.PlayerManager.getLocalPlayer();
+    const room = getActiveRoom();
+    if (!p || !room) return { ok: false, amount: 0 };
+
+    const ch = (chestId ? findLootContainerById(room, chestId) : null) || getActiveChestObject();
+    if (!ch || !ch.opened || !Array.isArray(ch.lootItems)) return { ok: false, amount: 0 };
+
+    let totalGold = 0;
+    ch.lootItems = ch.lootItems.filter((it) => {
+      if (it && it.revealed && it.kind === "gold") {
+        totalGold += Math.max(0, it.amount || 0);
+        return false;
+      }
+      return true;
+    });
+
+    if (totalGold <= 0) return { ok: false, amount: 0 };
+
+    Systems.CharacterAdapter.grantGold(totalGold);
+    world.stageGoldEarned += totalGold;
+    Systems.Audio.playLoot();
+    addFloatText(p.x, p.y - 28, `+${totalGold}G`, "#ffd866", 14, true);
+
+    if (ch.lootItems.length === 0) {
+      cleanupEmptyGroundDrop(room, ch);
+      world.activeChest = null;
+      if (world.nearbyChest && world.nearbyChest.chestId === ch.id) {
+        world.nearbyChest = null;
+      }
+      world.chestStatusMsg = "";
+    }
+    return { ok: true, amount: totalGold };
+  }
+
   // 가방 아이템 버리기: 상자/전리품 창이 열려 있으면 그 안으로 넣고, 아니면 바닥에 전리품으로 떨어뜨림 (사라지지 않음!)
   function dropItemFromBag(uid, preferredChestId = null) {
     if (!world) return { ok: false, reason: "던전 안에서만 버릴 수 있습니다." };
@@ -1739,7 +1779,9 @@ window.Abyss.Systems.Combat = (function () {
     const nextEntry = openCh.lootItems.find((it) => !it.revealed);
     if (!nextEntry) return;
 
-    const dur = Math.max(0.1, nextEntry.revealDuration || nextEntry.channelTime || 0.8);
+    const rarityTime = Data.Items.getLootChannelTime ? Data.Items.getLootChannelTime(nextEntry.rarity || "common") : 0.8;
+    const dur = Math.max(0.1, rarityTime || nextEntry.revealDuration || nextEntry.channelTime || 0.8);
+    nextEntry.revealDuration = dur;
     nextEntry.revealElapsed = (nextEntry.revealElapsed || 0) + dt;
 
     if (nextEntry.revealElapsed >= dur) {
@@ -1845,6 +1887,7 @@ window.Abyss.Systems.Combat = (function () {
     canPlaceInChestContainer,
     moveChestLootEntry,
     takeChestLoot,
+    takeAllRevealedGold,
     dropItemFromBag,
     dropItemFromEquipped,
     putBagItemToChest,

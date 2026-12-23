@@ -32,7 +32,7 @@ window.Abyss.Systems.UI = (function () {
       "skill-pick-badge", "skill-pick-title", "skill-pick-desc", "skill-pick-cards", "skill-equip-prompt",
       "stage-list", "reward-preview-body", "victory-stage-name", "victory-stats", "victory-loot",
       "patch-notes-list", "escape-stats", "chest-loot-panel", "chest-loot-title", "chest-bag-badge",
-      "chest-loot-grid", "chest-bag-grid", "btn-close-chest-loot", "btn-open-chest", "open-chest-label",
+      "chest-loot-grid", "chest-bag-grid", "btn-chest-take-gold", "chest-space-toast", "btn-close-chest-loot", "btn-open-chest", "open-chest-label",
       "item-detail-overlay", "item-detail-card", "detail-icon-box", "detail-icon-img",
       "detail-rarity-badge", "detail-slot-badge", "detail-size-badge", "detail-item-name",
       "detail-stats-body", "detail-compare-row", "detail-actions", "btn-close-item-detail"
@@ -103,14 +103,47 @@ window.Abyss.Systems.UI = (function () {
       }
     });
 
+    on("btn-chest-take-gold", "pointerdown", (e) => e.stopPropagation());
+    on("btn-chest-take-gold", "click", (e) => {
+      e.stopPropagation();
+      const ch = Systems.Combat.getActiveChestObject ? Systems.Combat.getActiveChestObject() : null;
+      if (ch && Systems.Combat.takeAllRevealedGold) {
+        const res = Systems.Combat.takeAllRevealedGold(ch.id);
+        if (res && res.ok) {
+          closeItemDetail();
+          lastChestRenderKey = "";
+          updateHUD();
+        }
+      }
+    });
+
     on("btn-close-item-detail", "pointerdown", (e) => e.stopPropagation());
     on("btn-close-item-detail", "click", (e) => {
       e.stopPropagation();
       closeItemDetail();
     });
     if (el["item-detail-overlay"]) {
-      el["item-detail-overlay"].addEventListener("pointerdown", (e) => e.stopPropagation());
+      // 빠른 2번째 탭이 상세창 오버레이 위에 떨어져도 상자 아이템 더블클릭으로 인식해 즉시 가방 넣기!
+      el["item-detail-overlay"].addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        if (e.target && e.target.closest && e.target.closest("button")) return;
+        const now = performance.now();
+        if (
+          lastChestLootTap.lootId &&
+          (now - lastChestLootTap.time) <= 420 &&
+          Math.hypot(e.clientX - lastChestLootTap.x, e.clientY - lastChestLootTap.y) <= 56
+        ) {
+          e.preventDefault();
+          const { chestId, lootId } = lastChestLootTap;
+          lastChestLootTap = { chestId: null, lootId: null, time: 0, x: 0, y: 0 };
+          closeItemDetail();
+          quickTakeChestItem(chestId, lootId);
+        }
+      });
       el["item-detail-overlay"].addEventListener("click", (e) => {
+        e.stopPropagation();
+        // 포인터업 직후 브라우저가 발생시키는 합성 click이 방금 연 상세창을 즉시 닫는 버그 차단
+        if (performance.now() - itemDetailOpenedAt < 320) return;
         if (e.target === el["item-detail-overlay"]) closeItemDetail();
       });
     }
@@ -373,8 +406,39 @@ window.Abyss.Systems.UI = (function () {
 
   let lastChestRenderKey = "";
   let isDraggingGridItem = false;
+  let isPointerDownOnGrid = false;
+  let itemDetailOpenedAt = 0;
+  let chestToastTimer = null;
+  let lastChestLootTap = { chestId: null, lootId: null, time: 0, x: 0, y: 0 };
+  const DRAG_START_THRESHOLD = 12;
   let invFeedbackMsg = "클릭: 상세정보 · 끌기: 가방 이동 / 장비창↔가방 장착·해제";
   let invFeedbackType = "info";
+
+  function showChestSpaceToast(msg, isError = true) {
+    const toast = el["chest-space-toast"];
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.remove("hidden", "is-error", "is-ok");
+    toast.classList.add(isError ? "is-error" : "is-ok");
+    clearTimeout(chestToastTimer);
+    chestToastTimer = setTimeout(() => {
+      if (el["chest-space-toast"]) el["chest-space-toast"].classList.add("hidden");
+    }, 1800);
+  }
+
+  function quickTakeChestItem(chestId, lootId) {
+    const res = Systems.Combat.takeChestLoot(chestId, lootId);
+    if (res && res.ok) {
+      lastChestRenderKey = "";
+      updateHUD();
+    } else if (res && (res.reason === "full" || res.reason === "overlap")) {
+      const szText = (res.neededW && res.neededH) ? ` (${res.neededW}×${res.neededH} 칸 필요)` : "";
+      showChestSpaceToast(`가방 공간이 부족합니다!${szText}`, true);
+      lastChestRenderKey = "";
+      updateChestLootPanel();
+    }
+    return res;
+  }
 
   function setInvFeedback(msg, type = "info") {
     invFeedbackMsg = msg;
@@ -624,15 +688,14 @@ window.Abyss.Systems.UI = (function () {
             lastChestRenderKey = "";
             updateChestLootPanel();
           } else if (act === "take-chest") {
-            Systems.Combat.takeChestLoot(chestId, entry.id);
             closeItemDetail();
-            lastChestRenderKey = "";
-            updateChestLootPanel();
+            quickTakeChestItem(chestId, entry.id);
           }
         });
       });
     }
 
+    itemDetailOpenedAt = performance.now();
     el["item-detail-overlay"].classList.remove("hidden");
   }
 
@@ -646,11 +709,14 @@ window.Abyss.Systems.UI = (function () {
       const item = (bagItems || []).find((it) => it && it.uid === uid);
       if (!item) return;
 
+      tile.addEventListener("click", (e) => e.stopPropagation());
       tile.addEventListener("pointerdown", (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         e.stopPropagation();
+        isPointerDownOnGrid = true;
 
         const pointerId = e.pointerId;
+        const downTime = performance.now();
         const startClientX = e.clientX;
         const startClientY = e.clientY;
         const startGridLoc = clientToLocal(container, startClientX, startClientY);
@@ -832,7 +898,7 @@ window.Abyss.Systems.UI = (function () {
           if (ev.pointerId !== pointerId) return;
           if (!dragStarted) {
             if (!opts.draggable) return;
-            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < 6) return;
+            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < DRAG_START_THRESHOLD) return;
             beginDrag();
           }
           ev.preventDefault();
@@ -849,16 +915,19 @@ window.Abyss.Systems.UI = (function () {
           if (previewEl && previewEl.parentNode) previewEl.parentNode.removeChild(previewEl);
           if (chestPreviewEl && chestPreviewEl.parentNode) chestPreviewEl.parentNode.removeChild(chestPreviewEl);
           isDraggingGridItem = false;
+          isPointerDownOnGrid = false;
         };
 
         const onEnd = (ev) => {
           if (ev.pointerId !== pointerId) return;
           const wasDrag = dragStarted;
           const mode = dropZoneMode;
-          const badSlot = hoveredEquipSlotEl;
+          const travel = Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY);
+          const elapsed = performance.now() - downTime;
           cleanup();
 
-          if (!wasDrag) {
+          const treatAsTap = !wasDrag || (mode === "grid" && targetX === origX && targetY === origY && travel < 20 && elapsed < 260);
+          if (treatAsTap) {
             if (opts.onItemClick) opts.onItemClick(item);
             return;
           }
@@ -915,11 +984,13 @@ window.Abyss.Systems.UI = (function () {
       const item = eqMap[slotKey];
       if (!item) return;
 
+      slotEl.addEventListener("click", (e) => e.stopPropagation());
       slotEl.addEventListener("pointerdown", (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         e.stopPropagation();
 
         const pointerId = e.pointerId;
+        const downTime = performance.now();
         const startClientX = e.clientX;
         const startClientY = e.clientY;
         const sz = Data.Items.getItemGridSize(item);
@@ -1004,7 +1075,7 @@ window.Abyss.Systems.UI = (function () {
         const onMove = (ev) => {
           if (ev.pointerId !== pointerId) return;
           if (!dragStarted) {
-            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < 6) return;
+            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < DRAG_START_THRESHOLD) return;
             beginDrag();
           }
           ev.preventDefault();
@@ -1026,9 +1097,11 @@ window.Abyss.Systems.UI = (function () {
           if (ev.pointerId !== pointerId) return;
           const wasDrag = dragStarted;
           const mode = dropMode;
+          const travel = Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY);
+          const elapsed = performance.now() - downTime;
           cleanup();
 
-          if (!wasDrag) {
+          if (!wasDrag || (mode === "none" && travel < 20 && elapsed < 260)) {
             openItemDetail({ source: "equipped", slotKey, item });
             return;
           }
@@ -1229,11 +1302,14 @@ window.Abyss.Systems.UI = (function () {
         return;
       }
 
+      tile.addEventListener("click", (e) => e.stopPropagation());
       tile.addEventListener("pointerdown", (e) => {
         if (e.button !== undefined && e.button !== 0) return;
         e.stopPropagation();
+        isPointerDownOnGrid = true;
 
         const pointerId = e.pointerId;
+        const downTime = performance.now();
         const startClientX = e.clientX;
         const startClientY = e.clientY;
         const startLoc = clientToLocal(chestGridEl, startClientX, startClientY);
@@ -1366,7 +1442,7 @@ window.Abyss.Systems.UI = (function () {
         const onMove = (ev) => {
           if (ev.pointerId !== pointerId) return;
           if (!dragStarted) {
-            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < 6) return;
+            if (Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY) < DRAG_START_THRESHOLD) return;
             beginDrag();
           }
           ev.preventDefault();
@@ -1383,15 +1459,50 @@ window.Abyss.Systems.UI = (function () {
           if (bagPreviewEl && bagPreviewEl.parentNode) bagPreviewEl.parentNode.removeChild(bagPreviewEl);
           if (chestPreviewEl && chestPreviewEl.parentNode) chestPreviewEl.parentNode.removeChild(chestPreviewEl);
           isDraggingGridItem = false;
+          isPointerDownOnGrid = false;
         };
 
         const onEnd = (ev) => {
           if (ev.pointerId !== pointerId) return;
           const wasDrag = dragStarted;
           const mode = dropMode;
+          const travel = Math.hypot(ev.clientX - startClientX, ev.clientY - startClientY);
+          const elapsed = performance.now() - downTime;
           cleanup();
 
-          if (!wasDrag) {
+          const treatAsTap = !wasDrag || (mode === "chest" && chestTargetX === origX && chestTargetY === origY && travel < 20 && elapsed < 260);
+          if (treatAsTap) {
+            // 골드 전리품은 누르면 즉시 골드 획득!
+            if (entry.kind === "gold") {
+              lastChestLootTap = { chestId: null, lootId: null, time: 0, x: 0, y: 0 };
+              Systems.Combat.takeChestLoot(ch.id, entry.id);
+              lastChestRenderKey = "";
+              updateHUD();
+              return;
+            }
+
+            // 두 번 누르면(더블클릭) 즉시 인벤토리로 넣기 (공간 부족 시 알림 표시)
+            const now = performance.now();
+            const isDoubleTap = (
+              lastChestLootTap.chestId === ch.id &&
+              lastChestLootTap.lootId === entry.id &&
+              (now - lastChestLootTap.time) <= 420
+            );
+            if (isDoubleTap) {
+              lastChestLootTap = { chestId: null, lootId: null, time: 0, x: 0, y: 0 };
+              closeItemDetail();
+              quickTakeChestItem(ch.id, entry.id);
+              return;
+            }
+
+            // 첫 번째 클릭: 상세정보 즉시 표시 + 더블클릭 대기 기록
+            lastChestLootTap = {
+              chestId: ch.id,
+              lootId: entry.id,
+              time: now,
+              x: ev.clientX,
+              y: ev.clientY
+            };
             openItemDetail({
               source: "chest",
               chestId: ch.id,
@@ -1405,9 +1516,10 @@ window.Abyss.Systems.UI = (function () {
             if (bagTargetValid) {
               Systems.Combat.takeChestLoot(ch.id, entry.id, bagTargetX, bagTargetY);
               lastChestRenderKey = "";
-              updateChestLootPanel();
+              updateHUD();
             } else {
               Systems.Audio.playHurt();
+              showChestSpaceToast(`가방 공간이 부족합니다! (${w}×${h} 칸 필요)`, true);
             }
           } else if (mode === "chest") {
             if (chestTargetX !== origX || chestTargetY !== origY) {
@@ -1480,7 +1592,18 @@ window.Abyss.Systems.UI = (function () {
 
     const rev = Systems.Combat.getActiveRevealState ? Systems.Combat.getActiveRevealState() : null;
 
-    if (isDraggingGridItem) {
+    // 확인된 골드가 있으면 상단 '골드 획득' 버튼 표시
+    if (el["btn-chest-take-gold"]) {
+      const revealedGold = (ch.lootItems || []).reduce((sum, it) => (
+        it && it.revealed && it.kind === "gold" ? sum + (it.amount || 0) : sum
+      ), 0);
+      el["btn-chest-take-gold"].classList.toggle("hidden", revealedGold <= 0);
+      if (revealedGold > 0) {
+        el["btn-chest-take-gold"].textContent = `💰 골드 획득 (+${Utils.formatNumber(revealedGold)}G)`;
+      }
+    }
+
+    if (isDraggingGridItem || isPointerDownOnGrid) {
       if (rev && el["chest-loot-grid"]) {
         const fill = el["chest-loot-grid"].querySelector(`[data-rev-fill="${rev.lootId}"]`);
         if (fill) fill.style.width = `${Math.min(100, rev.progress * 100).toFixed(1)}%`;

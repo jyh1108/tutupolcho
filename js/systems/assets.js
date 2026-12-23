@@ -32,6 +32,7 @@ window.Abyss.Systems.Assets = (function () {
     item_ring_abyss:        "./assets/items/item_ring_abyss.png",
     item_cloak:             "./assets/items/item_cloak.png",
     item_cloak_wind:        "./assets/items/item_cloak_wind.png",
+    item_cloak_cape:        "./assets/items/item_cloak_cape.png",
     item_potion:            "./assets/items/item_potion.png",
     item_gold:              "./assets/items/item_gold.png"
   };

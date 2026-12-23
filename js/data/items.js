@@ -25,8 +25,8 @@ window.Abyss.Data.Items = (function () {
     boots:      "./assets/items/item_boots.png",
     necklace:   "./assets/items/item_necklace.png",
     ring:       "./assets/items/item_ring.png",
-    cloak:      "./assets/items/item_cloak.png",
-    relic:      "./assets/items/item_cloak.png",
+    cloak:      "./assets/items/item_cloak_cape.png",
+    relic:      "./assets/items/item_cloak_cape.png",
     consumable: "./assets/items/item_potion.png",
     gold:       "./assets/items/item_gold.png"
   };
@@ -57,13 +57,13 @@ window.Abyss.Data.Items = (function () {
     { code: "rg_ruby",     slot: "ring",     icon: "💍", iconImg: "./assets/items/item_ring.png",              name: "진홍의 마력 반지",    gridW: 1, gridH: 1, atk: 17, hp: 75,  def: 4,  crit: 0.05 },
     { code: "rg_slime",    slot: "ring",     icon: "💍", iconImg: "./assets/items/item_ring_abyss.png",        name: "심연 핵 반지",        gridW: 1, gridH: 1, atk: 25, hp: 125, def: 8,  crit: 0.07 },
     // 망토 (2x2)
-    { code: "cl_feather",  slot: "cloak",    icon: "🧥", iconImg: "./assets/items/item_cloak_wind.png",        name: "질풍의 깃털 망토",    gridW: 2, gridH: 2, atk: 16, hp: 120, def: 8,  crit: 0.04 },
-    { code: "cl_shadow",   slot: "cloak",    icon: "🧥", iconImg: "./assets/items/item_cloak.png",             name: "어둠의 수호 망토",    gridW: 2, gridH: 2, atk: 22, hp: 185, def: 14, crit: 0.05 }
+    { code: "cl_feather",  slot: "cloak",    icon: "🧥", iconImg: "./assets/items/item_cloak_cape.png",        name: "질풍의 깃털 망토",    gridW: 2, gridH: 2, atk: 16, hp: 120, def: 8,  crit: 0.04 },
+    { code: "cl_shadow",   slot: "cloak",    icon: "🧥", iconImg: "./assets/items/item_cloak_cape.png",             name: "어둠의 수호 망토",    gridW: 2, gridH: 2, atk: 22, hp: 185, def: 14, crit: 0.05 }
   ];
 
   const LEGACY_CODE_ICON = {
-    rl_feather: "./assets/items/item_cloak_wind.png",
-    rl_heart:   "./assets/items/item_necklace_heart.png"
+    rl_feather: "./assets/items/item_cloak_cape.png",
+    rl_heart:   "./assets/items/item_cloak_cape.png"
   };
 
   function rollRarity(stageIndex, isBossOrChest) {
@@ -89,6 +89,10 @@ window.Abyss.Data.Items = (function () {
 
   function getItemIconSrc(itemOrEntry) {
     if (!itemOrEntry) return SLOT_ICON_SRCS.weapon;
+    const resolvedSlot = itemOrEntry.slot || (itemOrEntry.item && itemOrEntry.item.slot);
+    if (resolvedSlot === "cloak" || resolvedSlot === "relic") {
+      return "./assets/items/item_cloak_cape.png";
+    }
     if (itemOrEntry.iconImg) return itemOrEntry.iconImg;
     if (itemOrEntry.kind === "gold") return SLOT_ICON_SRCS.gold;
     if (isPotionItem(itemOrEntry)) return SLOT_ICON_SRCS.consumable;

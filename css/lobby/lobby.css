@@ -1848,20 +1848,11 @@
   transform: translateY(1px);
 }
 
-/* Expanded calm translucent glass state */
+/* Expanded calm translucent glass state (matches compact transparency exactly) */
 #dnd-lobby-app .lobby-mini-chat.expanded {
   z-index: 45;
   width: min(360px, 44vw);
   height: min(260px, 46vh);
-  background: linear-gradient(
-    180deg,
-    rgba(14, 10, 13, 0.08) 0%,
-    rgba(11, 8, 12, 0.3) 100%
-  );
-  border-color: rgba(217, 166, 76, 0.16);
-  backdrop-filter: blur(2.5px);
-  -webkit-backdrop-filter: blur(2.5px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }
 
 #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-messages {
@@ -1876,7 +1867,6 @@
 #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form {
   padding: 6px 8px;
   gap: 6px;
-  background: rgba(10, 7, 11, 0.2);
 }
 
 #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form input {

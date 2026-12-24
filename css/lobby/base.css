@@ -5,7 +5,7 @@ html {
   position: static;
   width: 100%;
   height: 100%;
-  background-color: #0a090d;
+  background: #0a090d;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -14,7 +14,7 @@ body {
   position: relative;
   width: 100%;
   height: 100%;
-  background-color: #0a090d;
+  background: #0a090d;
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -57,8 +57,6 @@ body {
 
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);

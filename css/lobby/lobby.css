@@ -1881,7 +1881,7 @@
   font-size: 11.5px;
 }
 
-/* Soft keyboard active: float cleanly above keyboard without crushing lobby UI */
+/* Soft keyboard active: float only the chat box cleanly above keyboard; lobby UI stays untouched */
 #dnd-lobby-app .lobby-mini-chat.kb-floating {
   position: fixed;
   left: max(16px, env(safe-area-inset-left));
@@ -1890,18 +1890,7 @@
   z-index: 85;
   transition:
     width 0.3s ease,
-    height 0.3s ease,
-    background 0.3s ease,
-    border-color 0.3s ease;
-}
-
-/* Fallback if a mobile WebView shrinks layout viewport height when keyboard opens */
-body.chat-kb-cramped #dnd-lobby-app .lobby-top-bar,
-body.chat-kb-cramped #dnd-lobby-app .match-card,
-body.chat-kb-cramped #dnd-lobby-app .lobby-bottom-bar {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+    height 0.3s ease;
 }
 
 @media (max-height: 460px) {

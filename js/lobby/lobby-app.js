@@ -93,6 +93,12 @@ window.Abyss.Lobby.App = (function () {
     return !!(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
   }
 
+  function isTouchMobileDevice() {
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    return coarse || mobileUa;
+  }
+
   function markIntentionalFsExit() {
     intentionalFsExitUntil = performance.now() + 1200;
   }
@@ -136,11 +142,12 @@ window.Abyss.Lobby.App = (function () {
     } catch (_) {}
   }
 
-  // Handle unexpected Fullscreen exit (show Exit/Return prompt) + click auto-restore fallback
+  // Handle unexpected Fullscreen exit on mobile (show Exit/Return prompt) + click auto-restore fallback
   function bindFullscreenAutoRestore() {
     if (!isFullscreenSupported()) return;
 
     const onFullscreenChange = () => {
+      resetViewportScroll();
       const nowFs = isFullscreenNow();
       if (nowFs) {
         wasFullscreenActive = true;
@@ -150,6 +157,8 @@ window.Abyss.Lobby.App = (function () {
       if (!wasFullscreenActive) return;
       wasFullscreenActive = false;
 
+      // Desktop PC users should be free to exit fullscreen into windowed mode without nagging
+      if (!isTouchMobileDevice()) return;
       // Skip prompt on intentional exit, login screen, keyboard typing, or dungeon entry loading
       if (allowBrowserExit || userDisabledFullscreen) return;
       if (performance.now() < intentionalFsExitUntil) return;
@@ -166,6 +175,7 @@ window.Abyss.Lobby.App = (function () {
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
     const tryRestore = (e) => {
+      if (!isTouchMobileDevice()) return;
       if (allowBrowserExit || userDisabledFullscreen) return;
       if (currentScreenId === 'screen-login') return;
       if (isExitConfirmOpen()) return;
@@ -1525,8 +1535,13 @@ window.Abyss.Lobby.App = (function () {
       addChatLine(state.nickname || '모험가', txt, false);
       chatInput.value = '';
       expandLobbyChat(true);
-      if (dismissKeyboard && document.activeElement === chatInput) {
-        requestAnimationFrame(() => chatInput.blur());
+      if (dismissKeyboard) {
+        if (document.activeElement === chatInput) {
+          chatInput.blur();
+        }
+        if (isTouchMobileDevice() && isFullscreenSupported() && !userDisabledFullscreen && !isFullscreenNow()) {
+          requestFullscreenAndLandscape();
+        }
       }
     };
 
@@ -1643,12 +1658,10 @@ window.Abyss.Lobby.App = (function () {
     const winH = window.innerHeight || 0;
     const visH = vv ? vv.height : winH;
     const kbHeight = vv ? Math.max(0, winH - vv.height - vv.offsetTop) : 0;
-    const isCramped = stableViewportH > 0 && winH < Math.min(260, stableViewportH * 0.72);
 
-    document.body.classList.toggle('chat-kb-cramped', isCramped);
-    if (kbHeight > 40 || isCramped) {
+    if (kbHeight > 40) {
       chatBox.classList.add('kb-floating');
-      const bottomOffset = Math.round((kbHeight > 40 ? kbHeight : 0) + 8);
+      const bottomOffset = Math.round(kbHeight + 8);
       const maxH = Math.max(88, Math.round(visH - 16));
       chatBox.style.setProperty('--chat-kb-bottom', `${bottomOffset}px`);
       chatBox.style.setProperty('--chat-kb-max-h', `${maxH}px`);
@@ -1660,7 +1673,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function resetChatKeyboardLayout() {
-    document.body.classList.remove('chat-typing', 'chat-kb-cramped');
+    document.body.classList.remove('chat-typing');
     const chatBox = document.getElementById('lobby-mini-chat');
     if (chatBox) {
       chatBox.classList.remove('kb-floating');

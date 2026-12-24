@@ -14,6 +14,62 @@ window.Abyss.Systems.UI = (function () {
     if (node) node.addEventListener(event, handler);
   }
 
+  function bindHudTap(id, handler) {
+    const node = document.getElementById(id);
+    if (!node || typeof handler !== "function") return;
+    let activePid = null;
+    let startX = 0;
+    let startY = 0;
+    let lastTapAt = 0;
+
+    const cleanup = () => {
+      activePid = null;
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+    };
+
+    const onUp = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+      if (node.disabled) return;
+      const rect = node.getBoundingClientRect();
+      const pad = 14;
+      const inside =
+        ev.clientX >= rect.left - pad &&
+        ev.clientX <= rect.right + pad &&
+        ev.clientY >= rect.top - pad &&
+        ev.clientY <= rect.bottom + pad;
+      const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (inside && travel < 36) {
+        lastTapAt = performance.now();
+        handler(ev);
+      }
+    };
+
+    const onCancel = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+    };
+
+    node.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.stopPropagation();
+      if (node.disabled) return;
+      activePid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    });
+
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (node.disabled) return;
+      if (performance.now() - lastTapAt < 450) return;
+      handler(e);
+    });
+  }
+
   function init(callbacks) {
     cb = callbacks || {};
     const ids = [
@@ -51,24 +107,20 @@ window.Abyss.Systems.UI = (function () {
       Systems.Storage.save();
       syncSoundButtons();
     };
-    on("btn-sound", "click", toggleSound);
+    bindHudTap("btn-sound", toggleSound);
 
-    // 인게임 HUD 버튼
-    on("btn-pause", "click", () => cb.onTogglePause());
-    on("btn-menu", "click", () => cb.onOpenInventory());
-    on("btn-inventory", "click", () => cb.onOpenInventory());
-    on("btn-skills", "click", () => cb.onOpenSkills());
-    on("btn-escape", "click", () => cb.onOpenEscape && cb.onOpenEscape());
-    on("btn-boss-reward-preview", "click", () => openRewardPreviewModal());
-    on("btn-close-chest-loot", "pointerdown", (e) => e.stopPropagation());
-    on("btn-close-chest-loot", "click", (e) => {
-      e.stopPropagation();
+    // 인게임 HUD 버튼 (모바일 꾹누름·미세 흔들림·캔버스 관통 방지)
+    bindHudTap("btn-pause", () => cb.onTogglePause());
+    bindHudTap("btn-menu", () => cb.onOpenInventory());
+    bindHudTap("btn-inventory", () => cb.onOpenInventory());
+    bindHudTap("btn-skills", () => cb.onOpenSkills());
+    bindHudTap("btn-escape", () => cb.onOpenEscape && cb.onOpenEscape());
+    bindHudTap("btn-boss-reward-preview", () => openRewardPreviewModal());
+    bindHudTap("btn-close-chest-loot", () => {
       if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
       updateChestLootPanel();
     });
-    on("btn-open-chest", "pointerdown", (e) => e.stopPropagation());
-    on("btn-open-chest", "click", (e) => {
-      e.stopPropagation();
+    bindHudTap("btn-open-chest", () => {
       if (Systems.Combat.openChestLoot) {
         Systems.Combat.openChestLoot();
         updateChestLootPanel();
@@ -94,9 +146,7 @@ window.Abyss.Systems.UI = (function () {
         renderInventoryModal();
       }
     });
-    on("btn-chest-sort", "pointerdown", (e) => e.stopPropagation());
-    on("btn-chest-sort", "click", (e) => {
-      e.stopPropagation();
+    bindHudTap("btn-chest-sort", () => {
       if (Systems.CharacterAdapter.sortInventory && Systems.CharacterAdapter.sortInventory()) {
         Systems.Audio.playLoot();
         closeItemDetail();
@@ -105,9 +155,7 @@ window.Abyss.Systems.UI = (function () {
       }
     });
 
-    on("btn-chest-take-gold", "pointerdown", (e) => e.stopPropagation());
-    on("btn-chest-take-gold", "click", (e) => {
-      e.stopPropagation();
+    bindHudTap("btn-chest-take-gold", () => {
       const ch = Systems.Combat.getActiveChestObject ? Systems.Combat.getActiveChestObject() : null;
       if (ch && Systems.Combat.takeAllRevealedGold) {
         const res = Systems.Combat.takeAllRevealedGold(ch.id);
@@ -126,9 +174,7 @@ window.Abyss.Systems.UI = (function () {
       }
     });
 
-    on("btn-close-item-detail", "pointerdown", (e) => e.stopPropagation());
-    on("btn-close-item-detail", "click", (e) => {
-      e.stopPropagation();
+    bindHudTap("btn-close-item-detail", () => {
       closeItemDetail();
     });
     if (el["item-detail-overlay"]) {
@@ -186,6 +232,7 @@ window.Abyss.Systems.UI = (function () {
     // 닫기 버튼
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        closeItemDetail();
         const target = document.getElementById(btn.getAttribute("data-close-modal"));
         if (target) target.classList.add("hidden");
         if (cb.onModalClosed) cb.onModalClosed();
@@ -1735,6 +1782,7 @@ window.Abyss.Systems.UI = (function () {
 
   // ==================== 모달 제어 ====================
   function hideAllModals() {
+    closeItemDetail();
     [
       "modal-patchnotes", "modal-pause", "modal-escape",
       "modal-inventory", "modal-skills", "modal-skill-pick",
@@ -1743,6 +1791,15 @@ window.Abyss.Systems.UI = (function () {
       const n = document.getElementById(id);
       if (n) n.classList.add("hidden");
     });
+  }
+
+  function isModalOpen(id) {
+    const n = document.getElementById(id);
+    return !!(n && !n.classList.contains("hidden"));
+  }
+
+  function isItemDetailOpen() {
+    return !!(el["item-detail-overlay"] && !el["item-detail-overlay"].classList.contains("hidden"));
   }
 
   function openModal(id) {
@@ -2130,12 +2187,16 @@ window.Abyss.Systems.UI = (function () {
     renderLobby,
     renderEscapeModal,
     updateHUD,
+    updateChestLootPanel,
     syncSoundButtons,
     showBagNotif,
     showSkillNotif,
     showRoomBanner,
     hideAllModals,
     openModal,
+    isModalOpen,
+    isItemDetailOpen,
+    closeItemDetail,
     renderInventoryModal,
     renderSkillsModal,
     openSkillPickModal,

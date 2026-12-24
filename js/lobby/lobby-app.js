@@ -109,8 +109,11 @@ window.Abyss.Lobby.App = (function () {
     } catch (_) {}
   }
 
-  // Automatically re-enter Fullscreen + Landscape on the next tap if mobile Back dropped fullscreen
+  // Automatically re-enter Fullscreen + Landscape AFTER user click completes (never intercept pointerdown!)
   function bindFullscreenAutoRestore() {
+    const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
+    if (!canFs) return;
+
     const tryRestore = (e) => {
       if (allowBrowserExit) return;
       if (currentScreenId === 'screen-login') return;
@@ -123,13 +126,86 @@ window.Abyss.Lobby.App = (function () {
       if (isFs) return;
 
       const now = Date.now();
-      if (now - lastFsAttemptAt < 450) return;
+      if (now - lastFsAttemptAt < 800) return;
       lastFsAttemptAt = now;
       requestFullscreenAndLandscape();
     };
 
-    document.addEventListener('pointerdown', tryRestore, { capture: true, passive: true });
-    document.addEventListener('click', tryRestore, { capture: true, passive: true });
+    document.addEventListener('click', tryRestore, { capture: false, passive: true });
+  }
+
+  // Reliable mobile tap helper: survives slight finger wobble or brief long-press without double-firing
+  function bindReliableTap(el, handler) {
+    if (!el || typeof handler !== 'function') return;
+    let activePid = null;
+    let startX = 0;
+    let startY = 0;
+    let lastTapAt = 0;
+
+    const onWindowUp = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+      if (el.disabled) return;
+      const rect = el.getBoundingClientRect();
+      const pad = 14;
+      const inside =
+        ev.clientX >= rect.left - pad &&
+        ev.clientX <= rect.right + pad &&
+        ev.clientY >= rect.top - pad &&
+        ev.clientY <= rect.bottom + pad;
+      const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (inside && travel < 36) {
+        lastTapAt = performance.now();
+        handler(ev);
+      }
+    };
+
+    const onWindowCancel = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+    };
+
+    const cleanup = () => {
+      activePid = null;
+      window.removeEventListener('pointerup', onWindowUp);
+      window.removeEventListener('pointercancel', onWindowCancel);
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (el.disabled) return;
+      activePid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      window.addEventListener('pointerup', onWindowUp);
+      window.addEventListener('pointercancel', onWindowCancel);
+    });
+
+    el.addEventListener('click', (e) => {
+      if (el.disabled) return;
+      if (performance.now() - lastTapAt < 450) return;
+      handler(e);
+    });
+  }
+
+  function bindGlobalTouchPolish() {
+    document.addEventListener('contextmenu', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape') return;
+      if (!document.body.classList.contains('in-lobby')) return;
+      const { sfx, Panels } = getDeps();
+      if (isExitConfirmOpen()) {
+        closeExitConfirmModal();
+      } else if (Panels && Panels.isModalOpen && Panels.isModalOpen()) {
+        sfx.click();
+        Panels.closeModal();
+      }
+    });
   }
 
   // ===== INIT =====
@@ -191,6 +267,7 @@ window.Abyss.Lobby.App = (function () {
     bindLobbyEvents();
     bindBackButtonHandler();
     bindFullscreenAutoRestore();
+    bindGlobalTouchPolish();
     initAmbientParticles();
     addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }
@@ -652,12 +729,12 @@ window.Abyss.Lobby.App = (function () {
       });
     });
 
-    document.getElementById('btn-create-back').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-create-back'), () => {
       sfx.click();
       showScreen('screen-lobby');
     });
 
-    document.getElementById('btn-create-confirm').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-create-confirm'), () => {
       sfx.confirm();
       state.classId = state.selectedCreateClass;
       syncClassToPolcho(state.classId);
@@ -1192,7 +1269,7 @@ window.Abyss.Lobby.App = (function () {
   function bindLobbyEvents() {
     const { sfx, Panels } = getDeps();
 
-    document.getElementById('btn-switch-char').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-switch-char'), () => {
       sfx.click();
       panelActions.openCharSwitch();
     });
@@ -1202,11 +1279,11 @@ window.Abyss.Lobby.App = (function () {
       sfx.click();
       Panels.openDungeonModal(state, panelActions);
     };
-    document.getElementById('match-dungeon-preview').addEventListener('click', openDungeonSelector);
+    bindReliableTap(document.getElementById('match-dungeon-preview'), openDungeonSelector);
     const changeDungeonBtn = document.getElementById('btn-change-dungeon');
-    if (changeDungeonBtn) changeDungeonBtn.addEventListener('click', openDungeonSelector);
+    if (changeDungeonBtn) bindReliableTap(changeDungeonBtn, openDungeonSelector);
 
-    document.getElementById('btn-match-action').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-match-action'), () => {
       if (state.isSearching) {
         cancelSearch(false);
       } else {
@@ -1215,7 +1292,7 @@ window.Abyss.Lobby.App = (function () {
     });
 
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
+      bindReliableTap(tab, () => {
         const next = tab.dataset.tab;
         if (next === state.activeTab) return;
         sfx.tab();
@@ -1225,22 +1302,22 @@ window.Abyss.Lobby.App = (function () {
       });
     });
 
-    document.getElementById('btn-mail').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-mail'), () => {
       sfx.click();
       Panels.openMailModal(state, panelActions);
     });
     const patchBtn = document.getElementById('btn-lobby-patchnotes');
     if (patchBtn) {
-      patchBtn.addEventListener('click', () => {
+      bindReliableTap(patchBtn, () => {
         sfx.click();
         Panels.openPatchNotesModal();
       });
     }
-    document.getElementById('btn-settings').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-settings'), () => {
       sfx.click();
       Panels.openSettingsModal(state, panelActions);
     });
-    document.getElementById('btn-menu-toggle').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-menu-toggle'), () => {
       sfx.click();
       Panels.openSettingsModal(state, panelActions);
     });

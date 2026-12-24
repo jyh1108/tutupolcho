@@ -53,6 +53,7 @@
   font-family: inherit;
   color: inherit;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #dnd-lobby-app input {
@@ -65,6 +66,14 @@
   cursor: pointer;
   border: none;
   background: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#dnd-lobby-app button > * {
+  pointer-events: none;
 }
 
 #dnd-lobby-app img {
@@ -157,10 +166,10 @@
   box-shadow: 0 2px 0 var(--accent-danger-lip);
 }
 
-/* Toast notifications */
+/* Toast notifications (below top-center patchnotes pill) */
 #dnd-lobby-app #toast-container {
   position: fixed;
-  top: 66px;
+  top: 94px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 900;
@@ -169,6 +178,12 @@
   align-items: center;
   gap: 6px;
   pointer-events: none;
+}
+
+@media (max-height: 460px) {
+  #dnd-lobby-app #toast-container {
+    top: 68px;
+  }
 }
 
 #dnd-lobby-app .toast {

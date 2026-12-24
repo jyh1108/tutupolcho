@@ -1178,6 +1178,9 @@
 
 .match-dungeon-preview {
   position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  touch-action: manipulation;
 }
 
 .match-dungeon-thumb {
@@ -1211,6 +1214,7 @@
 
 /* High-Visibility Clickable "던전 변경" Button */
 .btn-change-dungeon {
+  flex-shrink: 0;
   width: 100%;
   min-height: 30px;
   padding: 5px 10px;
@@ -1228,6 +1232,10 @@
   cursor: pointer;
   box-shadow: 0 2px 0 #0a080d, inset 0 1px 0 rgba(255, 228, 168, 0.2);
   transition: all 0.14s ease;
+}
+
+.btn-match-action {
+  flex-shrink: 0;
 }
 
 .btn-change-dungeon:hover:not(:disabled) {
@@ -1395,6 +1403,8 @@
   gap: 10px;
   max-height: 58vh;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding-right: 4px;
 }
 

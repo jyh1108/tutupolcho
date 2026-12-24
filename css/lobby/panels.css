@@ -414,14 +414,27 @@
 }
 
 .modal-close {
-  width: 30px;
-  height: 30px;
-  border-radius: 5px;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
   background: #26202b;
   border: 1.5px solid #6e583e;
   color: #e2e8f0;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  touch-action: none;
+}
+
+.modal-close::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
 }
 
 .modal-close:hover {
@@ -717,11 +730,11 @@
   padding-top: 4px;
 }
 
-/* === EXIT CONFIRM MODAL (Phone Back Button) === */
+/* === EXIT CONFIRM MODAL (Phone Back Button / Fullscreen Exit) === */
 .exit-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 950;
+  z-index: 1200;
   background: rgba(6, 10, 16, 0.84);
   display: flex;
   align-items: center;
@@ -809,8 +822,11 @@
   padding: 9px 12px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+  justify-content: safe center;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* RAID: Clean 2-col side-by-side compact cards */
@@ -1142,7 +1158,7 @@
 
 @media (max-height: 480px) {
   .subtab-layer {
-    top: 44px;
+    top: 48px;
     bottom: 52px;
     width: min(880px, 96vw);
   }

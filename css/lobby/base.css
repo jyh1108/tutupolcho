@@ -1,4 +1,24 @@
 /* Dark & Dungeon Lobby - Scoped Flat Dark Arcade Base Styles */
+/* Fix Android Chrome/Samsung landscape right-edge white nav bar & growing viewport drift on keyboard open */
+html {
+  color-scheme: dark;
+  position: static;
+  width: 100%;
+  height: 100%;
+  background: #0a090d;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #0a090d;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 #dnd-lobby-app {
   --bg-deep: #0a090d;
   --panel-bg: rgba(20, 18, 24, 0.93);
@@ -37,9 +57,6 @@
 
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
   overflow: hidden;
   background: var(--bg-deep);
   color: var(--text-main);
@@ -53,6 +70,7 @@
   font-family: inherit;
   color: inherit;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #dnd-lobby-app input {
@@ -65,6 +83,25 @@
   cursor: pointer;
   border: none;
   background: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#dnd-lobby-app button > * {
+  pointer-events: none;
+}
+
+#dnd-lobby-app .lobby-top-bar button,
+#dnd-lobby-app .lobby-bottom-bar button,
+#dnd-lobby-app .match-card button {
+  touch-action: none;
+}
+
+#dnd-lobby-app button.is-pressed {
+  transform: translateY(1.5px) scale(0.97);
+  filter: brightness(1.08);
 }
 
 #dnd-lobby-app img {
@@ -157,18 +194,25 @@
   box-shadow: 0 2px 0 var(--accent-danger-lip);
 }
 
-/* Toast notifications */
+/* Toast notifications (centered above bottom bar, never covering patchnotes or character) */
 #dnd-lobby-app #toast-container {
   position: fixed;
-  top: 66px;
+  top: auto;
+  bottom: calc(68px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 900;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: center;
   gap: 6px;
   pointer-events: none;
+}
+
+@media (max-height: 460px) {
+  #dnd-lobby-app #toast-container {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+  }
 }
 
 #dnd-lobby-app .toast {
@@ -180,17 +224,21 @@
   font-size: 13px;
   font-weight: 700;
   box-shadow: 0 4px 0 #090d14, 0 8px 18px rgba(0,0,0,0.55);
-  animation: toastIn 0.2s ease, toastOut 0.25s ease 2.1s forwards;
+  animation: toastIn 0.18s ease forwards;
+}
+
+#dnd-lobby-app .toast.is-leaving {
+  animation: toastOut 0.25s ease forwards;
 }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(-10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes toastOut {
   from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 0; transform: translateY(6px); }
 }
 
 /* Portrait orientation guide: NEVER shown on Login screen (so mobile users can type comfortably in portrait!) */

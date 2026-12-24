@@ -79,10 +79,18 @@ window.Abyss.Engine = (function () {
       dash:  () => gameState === "PLAYING" && Systems.Combat.useDash(),
       potion:() => gameState === "PLAYING" && Systems.Combat.usePotion(),
       toggleInventory: () => {
-        if (gameState === "PLAYING" || gameState === "PAUSED") openInventory();
+        if (Systems.UI.isModalOpen && Systems.UI.isModalOpen("modal-inventory")) {
+          resumeGame();
+        } else if (gameState === "PLAYING" || gameState === "PAUSED") {
+          openInventory();
+        }
       },
       toggleSkills: () => {
-        if (gameState === "PLAYING" || gameState === "PAUSED") openSkills();
+        if (Systems.UI.isModalOpen && Systems.UI.isModalOpen("modal-skills")) {
+          resumeGame();
+        } else if (gameState === "PLAYING" || gameState === "PAUSED") {
+          openSkills();
+        }
       },
       togglePause: () => {
         if (gameState === "PLAYING" || gameState === "PAUSED") togglePause();
@@ -307,6 +315,15 @@ window.Abyss.Engine = (function () {
 
 
   function handleBackButton() {
+    if (Systems.UI.isItemDetailOpen && Systems.UI.isItemDetailOpen()) {
+      if (Systems.UI.closeItemDetail) Systems.UI.closeItemDetail();
+      return;
+    }
+    if (Systems.Combat.getActiveChestObject && Systems.Combat.getActiveChestObject()) {
+      if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
+      if (Systems.UI.updateChestLootPanel) Systems.UI.updateChestLootPanel();
+      return;
+    }
     if (gameState === "PAUSED") {
       resumeGame();
       return;

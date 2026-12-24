@@ -1178,6 +1178,9 @@
 
 .match-dungeon-preview {
   position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  touch-action: manipulation;
 }
 
 .match-dungeon-thumb {
@@ -1211,6 +1214,7 @@
 
 /* High-Visibility Clickable "던전 변경" Button */
 .btn-change-dungeon {
+  flex-shrink: 0;
   width: 100%;
   min-height: 30px;
   padding: 5px 10px;
@@ -1228,6 +1232,10 @@
   cursor: pointer;
   box-shadow: 0 2px 0 #0a080d, inset 0 1px 0 rgba(255, 228, 168, 0.2);
   transition: all 0.14s ease;
+}
+
+.btn-match-action {
+  flex-shrink: 0;
 }
 
 .btn-change-dungeon:hover:not(:disabled) {
@@ -1395,6 +1403,8 @@
   gap: 10px;
   max-height: 58vh;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   padding-right: 4px;
 }
 
@@ -1453,3 +1463,485 @@
   line-height: 1.5;
   color: #cbd5e1;
 }
+
+/* =========================================================
+   MOBILE HITBOX & SAFE-AREA OVERHAUL
+   - Safe-area insets so corner buttons never sit in phone bezel/gesture edge
+   - Full-card profile switch hitbox
+   - Single unified dungeon selector card + bigger entry button
+   - Large 44px+ hit targets on mail, settings, patchnotes, bottom menu
+   ========================================================= */
+.lobby-top-bar {
+  z-index: 30;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    0
+    max(18px, env(safe-area-inset-left));
+}
+
+.lobby-middle {
+  padding:
+    8px
+    max(18px, env(safe-area-inset-right))
+    clamp(8px, 1.8vh, 16px)
+    max(18px, env(safe-area-inset-left));
+}
+
+/* Full profile card acts as a single large character-switch button on Lobby tab */
+#dnd-lobby-app button.profile-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: var(--panel-bg);
+  border: 2px solid var(--border-main);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-arcade);
+  transition: border-color 0.14s ease, transform 0.08s ease, background 0.14s ease;
+}
+
+#dnd-lobby-app button.profile-card:hover {
+  border-color: var(--accent-gold);
+  background: rgba(34, 29, 40, 0.96);
+}
+
+#dnd-lobby-app button.profile-card:active,
+#dnd-lobby-app button.profile-card.is-pressed {
+  border-color: #f4d38b;
+  transform: translateY(1.5px) scale(0.98);
+}
+
+#screen-lobby.in-subtab button.profile-card {
+  cursor: default;
+}
+
+#screen-lobby.in-subtab button.profile-card:hover,
+#screen-lobby.in-subtab button.profile-card:active,
+#screen-lobby.in-subtab button.profile-card.is-pressed {
+  border-color: var(--border-main);
+  background: var(--panel-bg);
+  transform: none;
+  filter: none;
+}
+
+/* Top-right mail & settings buttons: larger visuals + expanded invisible touch pad */
+.top-right-hud {
+  gap: 10px;
+}
+
+#dnd-lobby-app .hud-icon-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  background: var(--panel-bg);
+  border: 2px solid #6b5a4e;
+  border-radius: var(--radius-md);
+  color: #e2e8f0;
+  box-shadow: 0 3px 0 #090d14;
+}
+
+#dnd-lobby-app .hud-icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
+}
+
+#dnd-lobby-app .hud-icon-btn:active,
+#dnd-lobby-app .hud-icon-btn.is-pressed {
+  border-color: var(--accent-gold);
+  background: var(--panel-hover);
+  color: #ffffff;
+}
+
+/* Patchnotes pill expanded vertical touch pad */
+#dnd-lobby-app .btn-lobby-patchnotes {
+  position: relative;
+  min-height: 28px;
+  padding: 4px 12px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
+}
+
+/* Single unified dungeon selector card button */
+#dnd-lobby-app button.match-dungeon-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  background: #0c0a0f;
+  border: 2px solid #755b3a;
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65), 0 2px 0 #09080c;
+  transition: border-color 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app button.match-dungeon-preview:hover:not(:disabled) {
+  border-color: #e6ba6a;
+}
+
+#dnd-lobby-app button.match-dungeon-preview:active:not(:disabled),
+#dnd-lobby-app button.match-dungeon-preview.is-pressed:not(:disabled) {
+  border-color: #f4d38b;
+  transform: translateY(1px) scale(0.99);
+}
+
+#dnd-lobby-app button.match-dungeon-preview:disabled {
+  cursor: default;
+}
+
+.match-change-chip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  background: rgba(15, 11, 18, 0.92);
+  border: 1.5px solid #d4a34c;
+  color: #f8e3b0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.match-card.searching .match-change-chip {
+  opacity: 0.4;
+}
+
+/* Bigger, easier-to-tap primary dungeon entry button */
+#dnd-lobby-app .btn-match-action {
+  min-height: clamp(50px, 8.2vh, 60px);
+  padding: 7px 12px;
+}
+
+/* Bottom bar: 6 evenly aligned tabs across full width (duplicate bottom menu button removed) */
+.lobby-bottom-bar {
+  z-index: 30;
+  height: auto;
+  min-height: clamp(54px, 10.5vh, 70px);
+  padding:
+    0
+    max(18px, env(safe-area-inset-right))
+    env(safe-area-inset-bottom)
+    max(18px, env(safe-area-inset-left));
+  grid-template-columns: 1fr;
+  gap: 0;
+}
+
+@media (max-height: 460px) {
+  .lobby-top-bar {
+    padding:
+      max(6px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      0
+      max(16px, env(safe-area-inset-left));
+  }
+  .lobby-middle {
+    padding:
+      4px
+      max(16px, env(safe-area-inset-right))
+      6px
+      max(16px, env(safe-area-inset-left));
+  }
+  #dnd-lobby-app .hud-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .top-right-hud {
+    gap: 8px;
+  }
+  .match-card {
+    width: 212px;
+    padding: 13px 10px 9px;
+    gap: 7px;
+  }
+  .match-dungeon-thumb {
+    height: clamp(58px, 16vh, 84px);
+  }
+  #dnd-lobby-app .btn-match-action {
+    min-height: 46px;
+    padding: 5px 10px;
+  }
+  #dnd-lobby-app .btn-match-action .main-lbl {
+    font-size: 14.5px;
+  }
+  .lobby-bottom-bar {
+    height: auto;
+    min-height: 52px;
+    padding:
+      0
+      max(16px, env(safe-area-inset-right))
+      env(safe-area-inset-bottom)
+      max(16px, env(safe-area-inset-left));
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 360px) {
+  .match-dungeon-thumb {
+    height: 48px;
+  }
+  #dnd-lobby-app .btn-match-action {
+    min-height: 42px;
+  }
+}
+
+/* =========================================================
+   SUBTAB COMPACT PROFILE PILL (never intrudes on subtab panels)
+   ========================================================= */
+#screen-lobby.in-subtab button.profile-card {
+  padding: 2px 8px 2px 3px;
+  gap: 5px;
+  border-width: 1px;
+  border-color: rgba(112, 98, 111, 0.5);
+  background: rgba(16, 13, 20, 0.68);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+#screen-lobby.in-subtab .profile-emblem {
+  width: 20px;
+  height: 20px;
+  border-width: 1px;
+  border-radius: 4px;
+}
+
+#screen-lobby.in-subtab .profile-meta {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+#screen-lobby.in-subtab .profile-lvl {
+  font-size: 9px;
+  color: rgba(203, 213, 225, 0.78);
+}
+
+#screen-lobby.in-subtab .profile-nick {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* =========================================================
+   TRANSLUCENT FLOATING LOBBY CHAT (BLENDS WITH TAVERN BG)
+   - Headerless, clutter-free, smooth unhurried transition
+   - Detached from flex flow so expanding never shifts match card
+   - Stable positioning above soft keyboard when typing
+   ========================================================= */
+.lobby-middle .match-card {
+  margin-left: auto;
+}
+
+#dnd-lobby-app .lobby-mini-chat {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: clamp(8px, 1.8vh, 16px);
+  z-index: 24;
+  width: clamp(174px, 20vw, 232px);
+  height: clamp(102px, 26vh, 166px);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 9, 11, 0) 0%,
+    rgba(12, 9, 11, 0.08) 65%,
+    rgba(10, 8, 11, 0.22) 100%
+  );
+  border: 1px solid rgba(218, 186, 134, 0.07);
+  border-radius: 10px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    width 0.46s cubic-bezier(0.22, 0.72, 0.28, 1),
+    height 0.46s cubic-bezier(0.22, 0.72, 0.28, 1),
+    background 0.4s ease,
+    border-color 0.4s ease,
+    box-shadow 0.4s ease;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-messages {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 9px 6px;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 1.4;
+  background: transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.9) 18%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.9) 18%, #000 100%);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-messages .chat-line {
+  color: rgba(246, 242, 235, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96), 0 0 8px rgba(0, 0, 0, 0.72);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-messages .chat-line .nick {
+  color: #f0c97a;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-messages .chat-line.sys {
+  color: #9dd9f8;
+  font-weight: 600;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  background: rgba(10, 7, 11, 0.12);
+  border-top: 1px solid rgba(218, 186, 134, 0.07);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  background: rgba(8, 6, 10, 0.18);
+  border: 1px solid rgba(218, 186, 134, 0.12);
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  color: #f8f4ec;
+  transition: border-color 0.25s ease, background 0.25s ease, height 0.35s ease;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form input::placeholder {
+  color: rgba(218, 206, 190, 0.48);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form input:focus {
+  background: rgba(8, 6, 10, 0.36);
+  border-color: rgba(217, 166, 76, 0.42);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-send {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: rgba(217, 166, 76, 0.12);
+  border: 1px solid rgba(217, 166, 76, 0.28);
+  color: rgba(243, 219, 166, 0.9);
+  font-size: 10.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease, height 0.35s ease;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-send:active {
+  background: rgba(217, 166, 76, 0.3);
+  border-color: rgba(244, 211, 139, 0.65);
+  transform: translateY(1px);
+}
+
+/* Expanded calm translucent glass state (matches compact transparency exactly) */
+#dnd-lobby-app .lobby-mini-chat.expanded {
+  z-index: 45;
+  width: min(360px, 44vw);
+  height: min(260px, 46vh);
+}
+
+#dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-messages {
+  font-size: 12px;
+  line-height: 1.48;
+  padding: 10px 11px 7px;
+  gap: 5px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.95) 10%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.95) 10%, #000 100%);
+}
+
+#dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form {
+  padding: 6px 8px;
+  gap: 6px;
+}
+
+#dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form input {
+  height: 30px;
+  font-size: 12.5px;
+  padding: 0 10px;
+}
+
+#dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-send {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
+/* Soft keyboard active: float only the chat box cleanly above keyboard; lobby UI stays untouched */
+#dnd-lobby-app .lobby-mini-chat.kb-floating {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: var(--chat-kb-bottom, 8px);
+  max-height: var(--chat-kb-max-h, 52vh);
+  z-index: 85;
+  transition:
+    width 0.3s ease,
+    height 0.3s ease;
+}
+
+@media (max-height: 460px) {
+  #dnd-lobby-app .lobby-mini-chat {
+    left: max(16px, env(safe-area-inset-left));
+    bottom: 6px;
+    width: 170px;
+    height: 94px;
+  }
+  #dnd-lobby-app .lobby-mini-chat .mini-chat-messages {
+    padding: 7px 7px 4px;
+    font-size: 10px;
+  }
+  #dnd-lobby-app .lobby-mini-chat .mini-chat-form {
+    padding: 4px 5px;
+  }
+  #dnd-lobby-app .lobby-mini-chat .mini-chat-form input {
+    height: 23px;
+    font-size: 10.5px;
+  }
+  #dnd-lobby-app .lobby-mini-chat .mini-chat-send {
+    height: 23px;
+    padding: 0 8px;
+    font-size: 10px;
+  }
+  #dnd-lobby-app .lobby-mini-chat.expanded {
+    width: min(330px, 52vw, calc(100% - 230px));
+    height: min(192px, 54vh);
+  }
+  #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-messages {
+    font-size: 11.5px;
+    padding: 8px 9px 5px;
+  }
+  #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form input {
+    height: 28px;
+    font-size: 12px;
+  }
+  #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-send {
+    height: 28px;
+    padding: 0 11px;
+    font-size: 11px;
+  }
+}
+
+/* Prevent iOS Safari auto-zoom on chat input focus */
+@supports (-webkit-touch-callout: none) {
+  #dnd-lobby-app .lobby-mini-chat.expanded .mini-chat-form input {
+    font-size: 16px;
+    height: 32px;
+  }
+}
+
+
+

@@ -20,6 +20,11 @@ window.Abyss.Lobby.App = (function () {
   let idleHeadTimer = null;
   let idleGearTimer = null;
   let gearAltToggle = false;
+  const CHAT_COLLAPSE_DELAY = 6000;
+  let lobbyChatCollapseTimer = null;
+  let chatBlurResetTimer = null;
+  let lastChatActionAt = 0;
+  let stableViewportH = window.innerHeight || 0;
 
   const TAB_TITLES = {
     lobby: '로비',
@@ -72,10 +77,37 @@ window.Abyss.Lobby.App = (function () {
 
 
   // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
+  let wasFullscreenActive = false;
+  let userDisabledFullscreen = false;
+  let intentionalFsExitUntil = 0;
+
+  function isFullscreenNow() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+  }
+
+  function isFullscreenSupported() {
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
+  }
+
+  function isStandaloneMode() {
+    return !!(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  }
+
+  function isTouchMobileDevice() {
+    const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    return coarse || mobileUa;
+  }
+
+  function markIntentionalFsExit() {
+    intentionalFsExitUntil = performance.now() + 1200;
+  }
+
   function requestFullscreenAndLandscape() {
+    userDisabledFullscreen = false;
     const docEl = document.documentElement;
     const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen;
-    if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (reqFs && !isFullscreenNow()) {
       try {
         const p = reqFs.call(docEl);
         if (p && typeof p.then === 'function') {
@@ -100,6 +132,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function exitFullscreenSafe() {
+    markIntentionalFsExit();
     try {
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
@@ -109,27 +142,169 @@ window.Abyss.Lobby.App = (function () {
     } catch (_) {}
   }
 
-  // Automatically re-enter Fullscreen + Landscape on the next tap if mobile Back dropped fullscreen
+  // Handle unexpected Fullscreen exit on mobile (show Exit/Return prompt) + click auto-restore fallback
   function bindFullscreenAutoRestore() {
-    const tryRestore = (e) => {
-      if (allowBrowserExit) return;
+    if (!isFullscreenSupported()) return;
+
+    const onFullscreenChange = () => {
+      resetViewportScroll();
+      const nowFs = isFullscreenNow();
+      if (nowFs) {
+        wasFullscreenActive = true;
+        userDisabledFullscreen = false;
+        return;
+      }
+      if (!wasFullscreenActive) return;
+      wasFullscreenActive = false;
+
+      // Desktop PC users should be free to exit fullscreen into windowed mode without nagging
+      if (!isTouchMobileDevice()) return;
+      // Skip prompt on intentional exit, login screen, keyboard typing, or dungeon entry loading
+      if (allowBrowserExit || userDisabledFullscreen) return;
+      if (performance.now() < intentionalFsExitUntil) return;
       if (currentScreenId === 'screen-login') return;
       if (isExitConfirmOpen()) return;
+      if (document.body.classList.contains('chat-typing')) return;
+      if (performance.now() - lastChatActionAt < 900) return;
+      if (state && state.isEnteringDungeon) return;
+
+      openExitConfirmModal();
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+    const tryRestore = (e) => {
+      if (!isTouchMobileDevice()) return;
+      if (allowBrowserExit || userDisabledFullscreen) return;
+      if (currentScreenId === 'screen-login') return;
+      if (isExitConfirmOpen()) return;
+      if (document.body.classList.contains('chat-typing')) return;
 
       const t = e && e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-
-      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
-      if (isFs) return;
+      if (isFullscreenNow()) return;
 
       const now = Date.now();
-      if (now - lastFsAttemptAt < 450) return;
+      if (now - lastFsAttemptAt < 800) return;
       lastFsAttemptAt = now;
       requestFullscreenAndLandscape();
     };
 
-    document.addEventListener('pointerdown', tryRestore, { capture: true, passive: true });
-    document.addEventListener('click', tryRestore, { capture: true, passive: true });
+    document.addEventListener('click', tryRestore, { capture: false, passive: true });
+  }
+
+  // Global ghost-click shield: prevents a mobile browser's trailing synthetic click
+  // from closing a just-opened modal or clicking a button revealed after screen switch
+  let ghostClickUntil = 0;
+  let ghostClickX = 0;
+  let ghostClickY = 0;
+
+  function armGhostClickShield(x, y) {
+    ghostClickUntil = performance.now() + 500;
+    ghostClickX = x;
+    ghostClickY = y;
+  }
+
+  // Reliable mobile tap helper: instant press feedback, survives thumb wobble/long-press without double-firing
+  function bindReliableTap(el, handler, opts) {
+    if (!el || typeof handler !== 'function') return;
+    const scrollSafe = !!(opts && opts.scrollSafe);
+    const pad = scrollSafe ? 8 : 18;
+    const maxTravel = scrollSafe ? 16 : 48;
+
+    let activePid = null;
+    let startX = 0;
+    let startY = 0;
+    let lastTapAt = 0;
+
+    const cleanup = () => {
+      activePid = null;
+      el.classList.remove('is-pressed');
+      window.removeEventListener('pointerup', onWindowUp);
+      window.removeEventListener('pointercancel', onWindowCancel);
+    };
+
+    const onWindowUp = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+      if (el.disabled) return;
+      const rect = el.getBoundingClientRect();
+      const inside =
+        ev.clientX >= rect.left - pad &&
+        ev.clientX <= rect.right + pad &&
+        ev.clientY >= rect.top - pad &&
+        ev.clientY <= rect.bottom + pad;
+      const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (inside && travel < maxTravel) {
+        if (!scrollSafe && document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+          document.activeElement.blur();
+        }
+        lastTapAt = performance.now();
+        armGhostClickShield(ev.clientX, ev.clientY);
+        handler(ev);
+      }
+    };
+
+    const onWindowCancel = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid) return;
+      cleanup();
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (el.disabled) return;
+      activePid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      el.classList.add('is-pressed');
+      window.addEventListener('pointerup', onWindowUp);
+      window.addEventListener('pointercancel', onWindowCancel);
+    });
+
+    el.addEventListener('click', (e) => {
+      if (el.disabled) return;
+      if (performance.now() - lastTapAt < 500) return;
+      handler(e);
+    });
+  }
+
+  window.Abyss.Lobby.bindTap = bindReliableTap;
+
+  function bindGlobalTouchPolish() {
+    // Absorb trailing synthetic click at the exact spot a pointerup tap just fired
+    document.addEventListener('click', (e) => {
+      if (performance.now() >= ghostClickUntil) return;
+      if (e.detail === 0 && e.clientX === 0 && e.clientY === 0) return; // keep keyboard/programmatic clicks intact
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (Math.hypot(e.clientX - ghostClickX, e.clientY - ghostClickY) < 64) {
+        ghostClickUntil = 0; // consume the single trailing synthetic click
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+      }
+    }, { capture: true });
+
+    document.addEventListener('contextmenu', (e) => {
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      e.preventDefault();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Escape') return;
+      if (!document.body.classList.contains('in-lobby')) return;
+      const { sfx, Panels } = getDeps();
+      if (isExitConfirmOpen()) {
+        closeExitConfirmModal();
+      } else if (Panels && Panels.isModalOpen && Panels.isModalOpen()) {
+        sfx.click();
+        Panels.closeModal();
+      } else if (isLobbyChatExpanded()) {
+        collapseLobbyChat();
+      }
+    });
   }
 
   // ===== INIT =====
@@ -163,6 +338,9 @@ window.Abyss.Lobby.App = (function () {
     const polchoSave = window.Abyss.Systems.Storage.get();
     if (polchoSave) {
       state.level = polchoSave.level || 1;
+      if (typeof polchoSave.soundEnabled === 'boolean' && getDeps().sfx) {
+        getDeps().sfx.enabled = polchoSave.soundEnabled;
+      }
     }
 
     const bgUri = `url("${ASSETS.bg.tavern}")`;
@@ -187,16 +365,32 @@ window.Abyss.Lobby.App = (function () {
     const cornerVer = document.getElementById('login-corner-ver');
     if (cornerVer) cornerVer.textContent = `BUILD ${appVer}`;
 
+    const loginNote = document.querySelector('#screen-login .login-footnote');
+    if (loginNote) {
+      if (isStandaloneMode()) {
+        loginNote.textContent = '※ 홈 화면 전체화면 앱 모드로 실행 중입니다.';
+      } else if (!isFullscreenSupported()) {
+        loginNote.textContent = "※ 아이폰은 Safari 공유(□↑) → '홈 화면에 추가' 후 가로로 돌리면 전체화면으로 플레이됩니다.";
+      }
+    }
+
     bindEntryEvents();
     bindLobbyEvents();
     bindBackButtonHandler();
     bindFullscreenAutoRestore();
+    bindGlobalTouchPolish();
     initAmbientParticles();
     addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }
 
   // ===== SCREEN TRANSITIONS =====
   function showScreen(id) {
+    const { Panels } = getDeps();
+    if (Panels && typeof Panels.closeModal === 'function') {
+      Panels.closeModal();
+    }
+    collapseLobbyChat();
+
     currentScreenId = id;
     document.querySelectorAll('#dnd-lobby-app .screen').forEach(sc => sc.classList.remove('active'));
     document.getElementById(id).classList.add('active');
@@ -235,11 +429,35 @@ window.Abyss.Lobby.App = (function () {
 
   function showToast(msg) {
     const wrap = document.getElementById('toast-container');
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = msg;
-    wrap.appendChild(el);
-    setTimeout(() => el.remove(), 2400);
+    if (!wrap) return;
+    const text = String(msg);
+
+    // Same notification already visible -> extend its duration instead of stacking duplicates
+    let el = Array.from(wrap.children).find(node => node.dataset && node.dataset.msg === text);
+    if (el) {
+      if (el._fadeTimer) clearTimeout(el._fadeTimer);
+      if (el._removeTimer) clearTimeout(el._removeTimer);
+      el.classList.remove('is-leaving');
+    } else {
+      while (wrap.children.length >= 2) {
+        const oldest = wrap.firstElementChild;
+        if (oldest._fadeTimer) clearTimeout(oldest._fadeTimer);
+        if (oldest._removeTimer) clearTimeout(oldest._removeTimer);
+        oldest.remove();
+      }
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.dataset.msg = text;
+      el.textContent = text;
+      wrap.appendChild(el);
+    }
+
+    el._fadeTimer = setTimeout(() => {
+      el.classList.add('is-leaving');
+    }, 2150);
+    el._removeTimer = setTimeout(() => {
+      el.remove();
+    }, 2400);
   }
 
   // ===== REAL-TIME AMBIENT CANVAS (Window Snow + Subtle Hearth Embers) =====
@@ -267,11 +485,17 @@ window.Abyss.Lobby.App = (function () {
     const canvas = document.getElementById('lobby-ambient-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const heroAnchor = document.querySelector('.lobby-character-anchor');
+    const charFrame = heroAnchor ? heroAnchor.querySelector('.lobby-char-frame') : null;
+    const candleEl = document.querySelector('.candle-flicker');
+    let lastLayoutW = 0;
+    let lastLayoutH = 0;
     let lastT = performance.now();
 
     function frame(now) {
       ambientRaf = requestAnimationFrame(frame);
       if (!document.body.classList.contains('in-lobby') || currentScreenId !== 'screen-lobby') return;
+      if (document.body.classList.contains('chat-typing') && lastLayoutW > 0 && lastLayoutH > 0) return;
 
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
@@ -296,22 +520,23 @@ window.Abyss.Lobby.App = (function () {
       const sx = (nx) => offX + nx * drawW;
       const sy = (ny) => offY + ny * drawH;
 
-      // Keep hero seated squarely on the carved wooden chair behind the oak table edge across ALL aspect ratios
-      const heroAnchor = document.querySelector('.lobby-character-anchor');
-      if (heroAnchor) {
-        heroAnchor.style.left = `${sx(0.408)}px`;
-        heroAnchor.style.top = `${sy(0.728)}px`;
-        const charFrame = heroAnchor.querySelector('.lobby-char-frame');
-        if (charFrame) {
-          const fh = Math.round(drawH * 0.415);
-          charFrame.style.height = `${fh}px`;
-          charFrame.style.width = `${Math.round(fh * 1.28)}px`;
+      // Update hero & candle layout only when viewport dimensions change (avoid 60fps DOM layout thrash)
+      if (cw !== lastLayoutW || ch !== lastLayoutH) {
+        lastLayoutW = cw;
+        lastLayoutH = ch;
+        if (heroAnchor) {
+          heroAnchor.style.left = `${sx(0.408)}px`;
+          heroAnchor.style.top = `${sy(0.728)}px`;
+          if (charFrame) {
+            const fh = Math.round(drawH * 0.415);
+            charFrame.style.height = `${fh}px`;
+            charFrame.style.width = `${Math.round(fh * 1.28)}px`;
+          }
         }
-      }
-      const candleEl = document.querySelector('.candle-flicker');
-      if (candleEl) {
-        candleEl.style.left = `${sx(0.582)}px`;
-        candleEl.style.top = `${sy(0.544)}px`;
+        if (candleEl) {
+          candleEl.style.left = `${sx(0.582)}px`;
+          candleEl.style.top = `${sy(0.544)}px`;
+        }
       }
 
       // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
@@ -499,16 +724,20 @@ window.Abyss.Lobby.App = (function () {
     const btnNo = document.getElementById('btn-exit-no');
     const btnYes = document.getElementById('btn-exit-yes');
 
-    btnNo.addEventListener('click', () => {
+    bindReliableTap(btnNo, () => {
       sfx.click();
       closeExitConfirmModal();
-      // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen on Back!
-      if (currentScreenId !== 'screen-login') {
+      // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen
+      if (currentScreenId !== 'screen-login' || document.body.classList.contains('in-dungeon')) {
+        userDisabledFullscreen = false;
         requestFullscreenAndLandscape();
+        if (document.body.classList.contains('in-dungeon') && window.Abyss && window.Abyss.Engine && typeof window.Abyss.Engine.updateViewportLayout === 'function') {
+          setTimeout(() => window.Abyss.Engine.updateViewportLayout(), 120);
+        }
       }
     });
 
-    btnYes.addEventListener('click', () => {
+    bindReliableTap(btnYes, () => {
       sfx.cancel();
       closeExitConfirmModal();
       allowBrowserExit = true;
@@ -574,12 +803,17 @@ window.Abyss.Lobby.App = (function () {
           Panels.renderSubTab('lobby', state, panelActions);
           return;
         }
-        // 5b. Actively searching dungeon -> cancel search first
+        // 5b. Expanded chat -> collapse first
+        if (isLobbyChatExpanded()) {
+          collapseLobbyChat();
+          return;
+        }
+        // 5c. Actively searching dungeon -> cancel search first
         if (state.isSearching) {
           cancelSearch(false);
           return;
         }
-        // 5c. Main lobby idle -> ask to exit game
+        // 5d. Main lobby idle -> ask to exit game
         sfx.click();
         openExitConfirmModal();
         return;
@@ -652,12 +886,12 @@ window.Abyss.Lobby.App = (function () {
       });
     });
 
-    document.getElementById('btn-create-back').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-create-back'), () => {
       sfx.click();
       showScreen('screen-lobby');
     });
 
-    document.getElementById('btn-create-confirm').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-create-confirm'), () => {
       sfx.confirm();
       state.classId = state.selectedCreateClass;
       syncClassToPolcho(state.classId);
@@ -812,12 +1046,25 @@ window.Abyss.Lobby.App = (function () {
     `).join('');
 
     listEl.querySelectorAll('.class-option').forEach(btn => {
-      btn.addEventListener('click', () => {
+      bindReliableTap(btn, () => {
+        if (state.selectedCreateClass === btn.dataset.cid) return;
         sfx.click();
         state.selectedCreateClass = btn.dataset.cid;
-        renderCreateScreen();
-      });
+        updateCreateDetails();
+      }, { scrollSafe: true });
     });
+
+    updateCreateDetails();
+  }
+
+  function updateCreateDetails() {
+    const { DATA } = getDeps();
+    const listEl = document.getElementById('create-class-list');
+    if (listEl) {
+      listEl.querySelectorAll('.class-option').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.cid === state.selectedCreateClass);
+      });
+    }
 
     const active = DATA.CLASSES.find(c => c.id === state.selectedCreateClass) || DATA.CLASSES[0];
     if (mountRigSvg('create-char-rig', active.id)) {
@@ -913,8 +1160,8 @@ window.Abyss.Lobby.App = (function () {
 
     const timeStr = formatElapsed(state.searchSeconds);
 
-    const changeBtn = document.getElementById('btn-change-dungeon');
-    if (changeBtn) changeBtn.disabled = !!state.isSearching;
+    const dungeonCardBtn = document.getElementById('match-dungeon-preview');
+    if (dungeonCardBtn) dungeonCardBtn.disabled = !!state.isSearching;
 
     if (state.isSearching) {
       card.classList.add('searching');
@@ -1111,6 +1358,8 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
     const lobbyScreen = document.getElementById('screen-lobby');
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
+    const profileSwitchBtn = document.getElementById('btn-profile-switch');
+    if (profileSwitchBtn) profileSwitchBtn.disabled = isSubtab;
   }
 
   const panelActions = {
@@ -1177,12 +1426,18 @@ window.Abyss.Lobby.App = (function () {
       showToast('우편 보상 +500 골드를 수령했습니다.');
     },
     enterFullscreen() {
+      userDisabledFullscreen = false;
       requestFullscreenAndLandscape();
+    },
+    exitFullscreen() {
+      userDisabledFullscreen = true;
+      exitFullscreenSafe();
     },
     notify(msg) {
       showToast(msg);
     },
     logout() {
+      markIntentionalFsExit();
       cancelSearch(true);
       showScreen('screen-login');
       showToast('가상 로그아웃되었습니다.');
@@ -1192,7 +1447,8 @@ window.Abyss.Lobby.App = (function () {
   function bindLobbyEvents() {
     const { sfx, Panels } = getDeps();
 
-    document.getElementById('btn-switch-char').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-profile-switch'), () => {
+      if (state.activeTab !== 'lobby') return;
       sfx.click();
       panelActions.openCharSwitch();
     });
@@ -1202,11 +1458,9 @@ window.Abyss.Lobby.App = (function () {
       sfx.click();
       Panels.openDungeonModal(state, panelActions);
     };
-    document.getElementById('match-dungeon-preview').addEventListener('click', openDungeonSelector);
-    const changeDungeonBtn = document.getElementById('btn-change-dungeon');
-    if (changeDungeonBtn) changeDungeonBtn.addEventListener('click', openDungeonSelector);
+    bindReliableTap(document.getElementById('match-dungeon-preview'), openDungeonSelector);
 
-    document.getElementById('btn-match-action').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-match-action'), () => {
       if (state.isSearching) {
         cancelSearch(false);
       } else {
@@ -1215,9 +1469,10 @@ window.Abyss.Lobby.App = (function () {
     });
 
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
+      bindReliableTap(tab, () => {
         const next = tab.dataset.tab;
         if (next === state.activeTab) return;
+        collapseLobbyChat();
         sfx.tab();
         state.activeTab = next;
         updateNavTabs();
@@ -1225,43 +1480,256 @@ window.Abyss.Lobby.App = (function () {
       });
     });
 
-    document.getElementById('btn-mail').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-mail'), () => {
       sfx.click();
       Panels.openMailModal(state, panelActions);
     });
     const patchBtn = document.getElementById('btn-lobby-patchnotes');
     if (patchBtn) {
-      patchBtn.addEventListener('click', () => {
+      bindReliableTap(patchBtn, () => {
         sfx.click();
         Panels.openPatchNotesModal();
       });
     }
-    document.getElementById('btn-settings').addEventListener('click', () => {
-      sfx.click();
-      Panels.openSettingsModal(state, panelActions);
-    });
-    document.getElementById('btn-menu-toggle').addEventListener('click', () => {
+    bindReliableTap(document.getElementById('btn-settings'), () => {
       sfx.click();
       Panels.openSettingsModal(state, panelActions);
     });
 
-    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
-      if (e.target.id === 'modal-backdrop') {
-        sfx.click();
-        Panels.closeModal();
+    const backdrop = document.getElementById('modal-backdrop');
+    let backdropDownOnSelf = false;
+    backdrop.addEventListener('pointerdown', (e) => {
+      backdropDownOnSelf = (e.target.id === 'modal-backdrop');
+    });
+    backdrop.addEventListener('pointercancel', () => {
+      backdropDownOnSelf = false;
+    });
+    backdrop.addEventListener('click', (e) => {
+      const wasDownOnSelf = backdropDownOnSelf;
+      backdropDownOnSelf = false;
+      if (!wasDownOnSelf || e.target.id !== 'modal-backdrop') return;
+      const openedAt = (Panels && typeof Panels.getModalOpenedAt === 'function') ? Panels.getModalOpenedAt() : 0;
+      if (performance.now() - openedAt < 350) return;
+      sfx.click();
+      armGhostClickShield(e.clientX, e.clientY);
+      Panels.closeModal();
+    });
+
+    // Translucent floating lobby chat: calm expand on tap, keyboard-safe, 6s auto-collapse
+    const chatBox = document.getElementById('lobby-mini-chat');
+    const chatInput = document.getElementById('chat-input');
+    const chatMessages = document.getElementById('chat-messages');
+    const chatSendBtn = document.getElementById('btn-chat-send');
+    let lastSendAt = 0;
+
+    const submitChatMessage = (dismissKeyboard) => {
+      if (!chatInput) return;
+      lastChatActionAt = performance.now();
+      const txt = chatInput.value.trim();
+      if (!txt) {
+        expandLobbyChat();
+        return;
       }
-    });
-
-    // Always-open compact left mini chat form
-    document.getElementById('chat-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = document.getElementById('chat-input');
-      const txt = input.value.trim();
-      if (!txt) return;
+      lastSendAt = performance.now();
       sfx.click();
       addChatLine(state.nickname || '모험가', txt, false);
-      input.value = '';
+      chatInput.value = '';
+      expandLobbyChat(true);
+      if (dismissKeyboard) {
+        if (document.activeElement === chatInput) {
+          chatInput.blur();
+        }
+        if (isTouchMobileDevice() && isFullscreenSupported() && !userDisabledFullscreen && !isFullscreenNow()) {
+          requestFullscreenAndLandscape();
+        }
+      }
+    };
+
+    if (chatBox) {
+      chatBox.addEventListener('pointerdown', () => {
+        lastChatActionAt = performance.now();
+        expandLobbyChat();
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!isLobbyChatExpanded()) return;
+        if (performance.now() - lastChatActionAt < 500) return;
+        if (!chatBox.contains(e.target)) {
+          collapseLobbyChat();
+        }
+      });
+    }
+
+    if (chatSendBtn) {
+      chatSendBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        submitChatMessage(true);
+      });
+    }
+
+    if (chatMessages) {
+      chatMessages.addEventListener('scroll', () => {
+        if (isLobbyChatExpanded()) {
+          lastChatActionAt = performance.now();
+          scheduleLobbyChatCollapse();
+        }
+      }, { passive: true });
+    }
+
+    if (chatInput) {
+      chatInput.addEventListener('focus', () => {
+        if (chatBlurResetTimer) {
+          clearTimeout(chatBlurResetTimer);
+          chatBlurResetTimer = null;
+        }
+        lastChatActionAt = performance.now();
+        document.body.classList.add('chat-typing');
+        expandLobbyChat();
+        clearLobbyChatTimer();
+        syncChatKeyboardPosition();
+        setTimeout(syncChatKeyboardPosition, 180);
+        setTimeout(syncChatKeyboardPosition, 360);
+      });
+      chatInput.addEventListener('input', () => {
+        lastChatActionAt = performance.now();
+        if (!isLobbyChatExpanded()) expandLobbyChat();
+        clearLobbyChatTimer();
+      });
+      chatInput.addEventListener('blur', () => {
+        lastChatActionAt = performance.now();
+        if (chatBlurResetTimer) clearTimeout(chatBlurResetTimer);
+        chatBlurResetTimer = setTimeout(() => {
+          chatBlurResetTimer = null;
+          resetChatKeyboardLayout();
+          resetViewportScroll();
+          setTimeout(resetViewportScroll, 180);
+          setTimeout(resetViewportScroll, 420);
+          if (isLobbyChatExpanded()) {
+            scheduleLobbyChatCollapse();
+          }
+        }, 100);
+      });
+    }
+
+    document.getElementById('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (performance.now() - lastSendAt < 400) return;
+      submitChatMessage(true);
     });
+
+    const onViewportChange = () => {
+      resetViewportScroll();
+      if (document.body.classList.contains('chat-typing')) {
+        syncChatKeyboardPosition();
+      } else {
+        stableViewportH = window.innerHeight || stableViewportH;
+      }
+    };
+    window.addEventListener('resize', onViewportChange, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onViewportChange, { passive: true });
+      window.visualViewport.addEventListener('scroll', onViewportChange, { passive: true });
+    }
+  }
+
+  // ===== EXPANDABLE LOBBY CHAT & KEYBOARD STABILITY HELPERS =====
+  function resetViewportScroll() {
+    try {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (document.documentElement) {
+        if (document.documentElement.scrollLeft !== 0) document.documentElement.scrollLeft = 0;
+        if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+      }
+      if (document.body) {
+        if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
+        if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+      }
+    } catch (_) {}
+  }
+
+  function syncChatKeyboardPosition() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox || !document.body.classList.contains('chat-typing')) return;
+    resetViewportScroll();
+    const vv = window.visualViewport;
+    const winH = window.innerHeight || 0;
+    const visH = vv ? vv.height : winH;
+    const kbHeight = vv ? Math.max(0, winH - vv.height - vv.offsetTop) : 0;
+
+    if (kbHeight > 40) {
+      chatBox.classList.add('kb-floating');
+      const bottomOffset = Math.round(kbHeight + 8);
+      const maxH = Math.max(88, Math.round(visH - 16));
+      chatBox.style.setProperty('--chat-kb-bottom', `${bottomOffset}px`);
+      chatBox.style.setProperty('--chat-kb-max-h', `${maxH}px`);
+    } else {
+      chatBox.classList.remove('kb-floating');
+      chatBox.style.removeProperty('--chat-kb-bottom');
+      chatBox.style.removeProperty('--chat-kb-max-h');
+    }
+  }
+
+  function resetChatKeyboardLayout() {
+    document.body.classList.remove('chat-typing');
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (chatBox) {
+      chatBox.classList.remove('kb-floating');
+      chatBox.style.removeProperty('--chat-kb-bottom');
+      chatBox.style.removeProperty('--chat-kb-max-h');
+    }
+    resetViewportScroll();
+  }
+
+  function isLobbyChatExpanded() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    return !!(chatBox && chatBox.classList.contains('expanded'));
+  }
+
+  function clearLobbyChatTimer() {
+    if (lobbyChatCollapseTimer) {
+      clearTimeout(lobbyChatCollapseTimer);
+      lobbyChatCollapseTimer = null;
+    }
+  }
+
+  function collapseLobbyChat() {
+    clearLobbyChatTimer();
+    if (chatBlurResetTimer) {
+      clearTimeout(chatBlurResetTimer);
+      chatBlurResetTimer = null;
+    }
+    resetChatKeyboardLayout();
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox) return;
+    chatBox.classList.remove('expanded');
+  }
+
+  function scheduleLobbyChatCollapse(force) {
+    clearLobbyChatTimer();
+    const input = document.getElementById('chat-input');
+    if (!force && input && document.activeElement === input) return;
+    lobbyChatCollapseTimer = setTimeout(() => {
+      lobbyChatCollapseTimer = null;
+      const inp = document.getElementById('chat-input');
+      if (inp && document.activeElement === inp) return;
+      collapseLobbyChat();
+    }, CHAT_COLLAPSE_DELAY);
+  }
+
+  function expandLobbyChat(forceSchedule) {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox) return;
+    if (!chatBox.classList.contains('expanded')) {
+      chatBox.classList.add('expanded');
+      const msgBox = document.getElementById('chat-messages');
+      if (msgBox) {
+        requestAnimationFrame(() => { msgBox.scrollTop = msgBox.scrollHeight; });
+      }
+    }
+    scheduleLobbyChatCollapse(forceSchedule);
   }
 
   function addChatLine(sender, text, isSystem) {

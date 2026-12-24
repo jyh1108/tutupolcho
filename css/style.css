@@ -21,6 +21,7 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html, body {
@@ -3302,3 +3303,53 @@ body.in-dungeon .potion-btn .skill-icon {
   border: 1.5px solid #5ef28f;
   color: #dcffe8;
 }
+
+/* =========================================================
+   MOBILE TOUCH POLISH (NO BLUE HIGHLIGHT / RELIABLE TAPS / SCROLL)
+   ========================================================= */
+.side-tool-btn,
+.icon-circle-btn,
+.boss-reward-banner,
+.open-chest-btn,
+.chest-gold-btn,
+.chest-close-btn,
+.chest-sort-btn {
+  touch-action: none;
+}
+
+.mini-gold-btn,
+.mini-dark-btn,
+.primary-gold-btn,
+.secondary-btn,
+.danger-btn,
+.close-x-btn,
+.detail-btn {
+  touch-action: manipulation;
+}
+
+.icon-circle-btn,
+.close-x-btn,
+.chest-close-btn {
+  position: relative;
+}
+
+.icon-circle-btn::after,
+.close-x-btn::after,
+.chest-close-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
+}
+
+.side-tool-btn > *,
+.icon-circle-btn > *,
+.open-chest-btn > * {
+  pointer-events: none;
+}
+
+.chest-col .chest-loot-list {
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+

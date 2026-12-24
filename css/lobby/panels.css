@@ -1158,7 +1158,7 @@
 
 @media (max-height: 480px) {
   .subtab-layer {
-    top: 44px;
+    top: 48px;
     bottom: 52px;
     width: min(880px, 96vw);
   }

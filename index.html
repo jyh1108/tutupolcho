@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-visual" />
   <meta name="theme-color" content="#0c1017" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
@@ -11,12 +11,12 @@
 
   <!-- Polcho 던전 게임 스타일 -->
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=35" />
+  <link rel="stylesheet" href="./css/style.css?v=36" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
-  <link rel="stylesheet" href="./css/lobby/base.css?v=35" />
-  <link rel="stylesheet" href="./css/lobby/screens.css?v=35" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=35" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=35" />
+  <link rel="stylesheet" href="./css/lobby/base.css?v=36" />
+  <link rel="stylesheet" href="./css/lobby/screens.css?v=36" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=36" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=36" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -227,16 +227,12 @@
 
       <!-- MIDDLE LOBBY CONTROLS: Compact Always-Open Left Chat + Right Dungeon Match Card -->
       <main id="lobby-main-controls" class="lobby-middle">
-        <!-- Left: Compact, Tidy, Always-Open Mini Chat (Expands on tap, auto-collapses) -->
+        <!-- Left: Translucent Floating Mini Chat (Headerless, expands calmly on tap) -->
         <section id="lobby-mini-chat" class="lobby-mini-chat" aria-label="선술집 채팅">
-          <div class="mini-chat-head">
-            <span><span class="chat-dot"></span>선술집 채팅</span>
-            <span id="chat-size-badge" class="chat-size-badge">터치 확대</span>
-          </div>
           <div id="chat-messages" class="mini-chat-messages"></div>
           <form id="chat-form" class="mini-chat-form" autocomplete="off">
-            <input type="text" id="chat-input" maxlength="50" placeholder="채팅 입력..." />
-            <button type="submit" class="mini-chat-send">전송</button>
+            <input type="text" id="chat-input" maxlength="50" placeholder="채팅 입력..." enterkeyhint="send" />
+            <button type="submit" id="btn-chat-send" class="mini-chat-send">전송</button>
           </form>
         </section>
 
@@ -277,7 +273,7 @@
       <!-- SUB-TAB OVERLAY CONTAINER (Raid / Class / Stash / Shop / Ranking) -->
       <div id="subtab-layer" class="subtab-layer hidden"></div>
 
-      <!-- BOTTOM NAVIGATION BAR: 6 Evenly Aligned Tabs (로비 · 레이드 · 클래스 · 보관함 · 상점 · 랭킹) + Right Menu -->
+      <!-- BOTTOM NAVIGATION BAR: 6 Evenly Aligned Tabs (로비 · 레이드 · 클래스 · 보관함 · 상점 · 랭킹) -->
       <nav class="lobby-bottom-bar" aria-label="메인 메뉴">
         <div class="bottom-tabs">
           <button type="button" class="nav-tab active" data-tab="lobby">
@@ -328,13 +324,6 @@
             <span>랭킹</span>
           </button>
         </div>
-
-        <button type="button" id="btn-menu-toggle" class="bottom-corner-btn" title="메뉴 / 설정" aria-label="메뉴 / 설정">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
-            <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
-          </svg>
-          <span>메뉴</span>
-        </button>
       </nav>
     </section>
 
@@ -789,8 +778,8 @@
   <script src="./js/lobby/assets-data.js"></script>
   <script src="./js/lobby/audio.js"></script>
   <script src="./js/lobby/game-data.js"></script>
-  <script src="./js/lobby/ui-panels.js?v=35"></script>
-  <script src="./js/lobby/lobby-app.js?v=35"></script>
+  <script src="./js/lobby/ui-panels.js?v=36"></script>
+  <script src="./js/lobby/lobby-app.js?v=36"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

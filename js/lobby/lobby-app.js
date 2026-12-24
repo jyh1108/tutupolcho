@@ -20,8 +20,11 @@ window.Abyss.Lobby.App = (function () {
   let idleHeadTimer = null;
   let idleGearTimer = null;
   let gearAltToggle = false;
-  const CHAT_COLLAPSE_DELAY = 5000;
+  const CHAT_COLLAPSE_DELAY = 6000;
   let lobbyChatCollapseTimer = null;
+  let chatBlurResetTimer = null;
+  let lastChatActionAt = 0;
+  let stableViewportH = window.innerHeight || 0;
 
   const TAB_TITLES = {
     lobby: '로비',
@@ -404,6 +407,7 @@ window.Abyss.Lobby.App = (function () {
     function frame(now) {
       ambientRaf = requestAnimationFrame(frame);
       if (!document.body.classList.contains('in-lobby') || currentScreenId !== 'screen-lobby') return;
+      if (document.body.classList.contains('chat-typing') && lastLayoutW > 0 && lastLayoutH > 0) return;
 
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
@@ -1393,10 +1397,6 @@ window.Abyss.Lobby.App = (function () {
       sfx.click();
       Panels.openSettingsModal(state, panelActions);
     });
-    bindReliableTap(document.getElementById('btn-menu-toggle'), () => {
-      sfx.click();
-      Panels.openSettingsModal(state, panelActions);
-    });
 
     const backdrop = document.getElementById('modal-backdrop');
     let backdropDownOnSelf = false;
@@ -1417,36 +1417,58 @@ window.Abyss.Lobby.App = (function () {
       Panels.closeModal();
     });
 
-    // Expandable left mini chat (auto-collapses 5s after last interaction)
+    // Translucent floating lobby chat: calm expand on tap, keyboard-safe, 6s auto-collapse
     const chatBox = document.getElementById('lobby-mini-chat');
     const chatInput = document.getElementById('chat-input');
     const chatMessages = document.getElementById('chat-messages');
+    const chatSendBtn = document.getElementById('btn-chat-send');
+    let lastSendAt = 0;
+
+    const submitChatMessage = (dismissKeyboard) => {
+      if (!chatInput) return;
+      lastChatActionAt = performance.now();
+      const txt = chatInput.value.trim();
+      if (!txt) {
+        expandLobbyChat();
+        return;
+      }
+      lastSendAt = performance.now();
+      sfx.click();
+      addChatLine(state.nickname || '모험가', txt, false);
+      chatInput.value = '';
+      expandLobbyChat(true);
+      if (dismissKeyboard && document.activeElement === chatInput) {
+        requestAnimationFrame(() => chatInput.blur());
+      }
+    };
 
     if (chatBox) {
-      chatBox.addEventListener('pointerdown', (e) => {
-        if (e.target && e.target.closest('#chat-size-badge')) {
-          if (isLobbyChatExpanded()) {
-            collapseLobbyChat();
-            armGhostClickShield(e.clientX, e.clientY);
-          } else {
-            expandLobbyChat();
-          }
-          return;
-        }
+      chatBox.addEventListener('pointerdown', () => {
+        lastChatActionAt = performance.now();
         expandLobbyChat();
       });
 
       document.addEventListener('pointerdown', (e) => {
         if (!isLobbyChatExpanded()) return;
+        if (performance.now() - lastChatActionAt < 500) return;
         if (!chatBox.contains(e.target)) {
           collapseLobbyChat();
         }
       });
     }
 
+    if (chatSendBtn) {
+      chatSendBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        submitChatMessage(true);
+      });
+    }
+
     if (chatMessages) {
       chatMessages.addEventListener('scroll', () => {
         if (isLobbyChatExpanded()) {
+          lastChatActionAt = performance.now();
           scheduleLobbyChatCollapse();
         }
       }, { passive: true });
@@ -1454,33 +1476,90 @@ window.Abyss.Lobby.App = (function () {
 
     if (chatInput) {
       chatInput.addEventListener('focus', () => {
+        if (chatBlurResetTimer) {
+          clearTimeout(chatBlurResetTimer);
+          chatBlurResetTimer = null;
+        }
+        lastChatActionAt = performance.now();
+        document.body.classList.add('chat-typing');
         expandLobbyChat();
         clearLobbyChatTimer();
+        syncChatKeyboardPosition();
+        setTimeout(syncChatKeyboardPosition, 180);
+        setTimeout(syncChatKeyboardPosition, 360);
       });
       chatInput.addEventListener('input', () => {
+        lastChatActionAt = performance.now();
         if (!isLobbyChatExpanded()) expandLobbyChat();
         clearLobbyChatTimer();
       });
       chatInput.addEventListener('blur', () => {
-        if (isLobbyChatExpanded()) {
-          scheduleLobbyChatCollapse();
-        }
+        lastChatActionAt = performance.now();
+        if (chatBlurResetTimer) clearTimeout(chatBlurResetTimer);
+        chatBlurResetTimer = setTimeout(() => {
+          chatBlurResetTimer = null;
+          resetChatKeyboardLayout();
+          if (isLobbyChatExpanded()) {
+            scheduleLobbyChatCollapse();
+          }
+        }, 100);
       });
     }
 
     document.getElementById('chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const input = document.getElementById('chat-input');
-      const txt = input.value.trim();
-      if (!txt) return;
-      sfx.click();
-      addChatLine(state.nickname || '모험가', txt, false);
-      input.value = '';
-      expandLobbyChat();
+      if (performance.now() - lastSendAt < 400) return;
+      submitChatMessage(true);
     });
+
+    const onViewportChange = () => {
+      if (document.body.classList.contains('chat-typing')) {
+        syncChatKeyboardPosition();
+      } else {
+        stableViewportH = window.innerHeight || stableViewportH;
+      }
+    };
+    window.addEventListener('resize', onViewportChange, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onViewportChange, { passive: true });
+      window.visualViewport.addEventListener('scroll', onViewportChange, { passive: true });
+    }
   }
 
-  // ===== EXPANDABLE LOBBY CHAT HELPERS =====
+  // ===== EXPANDABLE LOBBY CHAT & KEYBOARD STABILITY HELPERS =====
+  function syncChatKeyboardPosition() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox || !document.body.classList.contains('chat-typing')) return;
+    const vv = window.visualViewport;
+    const winH = window.innerHeight || 0;
+    const visH = vv ? vv.height : winH;
+    const kbHeight = vv ? Math.max(0, winH - vv.height - vv.offsetTop) : 0;
+    const isCramped = stableViewportH > 0 && winH < Math.min(260, stableViewportH * 0.72);
+
+    document.body.classList.toggle('chat-kb-cramped', isCramped);
+    if (kbHeight > 40 || isCramped) {
+      chatBox.classList.add('kb-floating');
+      const bottomOffset = Math.round((kbHeight > 40 ? kbHeight : 0) + 8);
+      const maxH = Math.max(88, Math.round(visH - 16));
+      chatBox.style.setProperty('--chat-kb-bottom', `${bottomOffset}px`);
+      chatBox.style.setProperty('--chat-kb-max-h', `${maxH}px`);
+    } else {
+      chatBox.classList.remove('kb-floating');
+      chatBox.style.removeProperty('--chat-kb-bottom');
+      chatBox.style.removeProperty('--chat-kb-max-h');
+    }
+  }
+
+  function resetChatKeyboardLayout() {
+    document.body.classList.remove('chat-typing', 'chat-kb-cramped');
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (chatBox) {
+      chatBox.classList.remove('kb-floating');
+      chatBox.style.removeProperty('--chat-kb-bottom');
+      chatBox.style.removeProperty('--chat-kb-max-h');
+    }
+  }
+
   function isLobbyChatExpanded() {
     const chatBox = document.getElementById('lobby-mini-chat');
     return !!(chatBox && chatBox.classList.contains('expanded'));
@@ -1495,17 +1574,20 @@ window.Abyss.Lobby.App = (function () {
 
   function collapseLobbyChat() {
     clearLobbyChatTimer();
+    if (chatBlurResetTimer) {
+      clearTimeout(chatBlurResetTimer);
+      chatBlurResetTimer = null;
+    }
+    resetChatKeyboardLayout();
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     chatBox.classList.remove('expanded');
-    const badge = document.getElementById('chat-size-badge');
-    if (badge) badge.textContent = '터치 확대';
   }
 
-  function scheduleLobbyChatCollapse() {
+  function scheduleLobbyChatCollapse(force) {
     clearLobbyChatTimer();
     const input = document.getElementById('chat-input');
-    if (input && document.activeElement === input) return;
+    if (!force && input && document.activeElement === input) return;
     lobbyChatCollapseTimer = setTimeout(() => {
       lobbyChatCollapseTimer = null;
       const inp = document.getElementById('chat-input');
@@ -1514,19 +1596,17 @@ window.Abyss.Lobby.App = (function () {
     }, CHAT_COLLAPSE_DELAY);
   }
 
-  function expandLobbyChat() {
+  function expandLobbyChat(forceSchedule) {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     if (!chatBox.classList.contains('expanded')) {
       chatBox.classList.add('expanded');
-      const badge = document.getElementById('chat-size-badge');
-      if (badge) badge.textContent = '축소 ▾';
       const msgBox = document.getElementById('chat-messages');
       if (msgBox) {
         requestAnimationFrame(() => { msgBox.scrollTop = msgBox.scrollHeight; });
       }
     }
-    scheduleLobbyChatCollapse();
+    scheduleLobbyChatCollapse(forceSchedule);
   }
 
   function addChatLine(sender, text, isSystem) {

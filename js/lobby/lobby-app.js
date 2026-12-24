@@ -20,6 +20,8 @@ window.Abyss.Lobby.App = (function () {
   let idleHeadTimer = null;
   let idleGearTimer = null;
   let gearAltToggle = false;
+  const CHAT_COLLAPSE_DELAY = 5000;
+  let lobbyChatCollapseTimer = null;
 
   const TAB_TITLES = {
     lobby: '로비',
@@ -134,6 +136,18 @@ window.Abyss.Lobby.App = (function () {
     document.addEventListener('click', tryRestore, { capture: false, passive: true });
   }
 
+  // Global ghost-click shield: prevents a mobile browser's trailing synthetic click
+  // from closing a just-opened modal or clicking a button revealed after screen switch
+  let ghostClickUntil = 0;
+  let ghostClickX = 0;
+  let ghostClickY = 0;
+
+  function armGhostClickShield(x, y) {
+    ghostClickUntil = performance.now() + 500;
+    ghostClickX = x;
+    ghostClickY = y;
+  }
+
   // Reliable mobile tap helper: instant press feedback, survives thumb wobble/long-press without double-firing
   function bindReliableTap(el, handler, opts) {
     if (!el || typeof handler !== 'function') return;
@@ -169,6 +183,7 @@ window.Abyss.Lobby.App = (function () {
           document.activeElement.blur();
         }
         lastTapAt = performance.now();
+        armGhostClickShield(ev.clientX, ev.clientY);
         handler(ev);
       }
     };
@@ -191,7 +206,7 @@ window.Abyss.Lobby.App = (function () {
 
     el.addEventListener('click', (e) => {
       if (el.disabled) return;
-      if (performance.now() - lastTapAt < 450) return;
+      if (performance.now() - lastTapAt < 500) return;
       handler(e);
     });
   }
@@ -199,6 +214,20 @@ window.Abyss.Lobby.App = (function () {
   window.Abyss.Lobby.bindTap = bindReliableTap;
 
   function bindGlobalTouchPolish() {
+    // Absorb trailing synthetic click at the exact spot a pointerup tap just fired
+    document.addEventListener('click', (e) => {
+      if (performance.now() >= ghostClickUntil) return;
+      if (e.detail === 0 && e.clientX === 0 && e.clientY === 0) return; // keep keyboard/programmatic clicks intact
+      const t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (Math.hypot(e.clientX - ghostClickX, e.clientY - ghostClickY) < 64) {
+        ghostClickUntil = 0; // consume the single trailing synthetic click
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+      }
+    }, { capture: true });
+
     document.addEventListener('contextmenu', (e) => {
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
@@ -214,6 +243,8 @@ window.Abyss.Lobby.App = (function () {
       } else if (Panels && Panels.isModalOpen && Panels.isModalOpen()) {
         sfx.click();
         Panels.closeModal();
+      } else if (isLobbyChatExpanded()) {
+        collapseLobbyChat();
       }
     });
   }
@@ -249,6 +280,9 @@ window.Abyss.Lobby.App = (function () {
     const polchoSave = window.Abyss.Systems.Storage.get();
     if (polchoSave) {
       state.level = polchoSave.level || 1;
+      if (typeof polchoSave.soundEnabled === 'boolean' && getDeps().sfx) {
+        getDeps().sfx.enabled = polchoSave.soundEnabled;
+      }
     }
 
     const bgUri = `url("${ASSETS.bg.tavern}")`;
@@ -284,6 +318,12 @@ window.Abyss.Lobby.App = (function () {
 
   // ===== SCREEN TRANSITIONS =====
   function showScreen(id) {
+    const { Panels } = getDeps();
+    if (Panels && typeof Panels.closeModal === 'function') {
+      Panels.closeModal();
+    }
+    collapseLobbyChat();
+
     currentScreenId = id;
     document.querySelectorAll('#dnd-lobby-app .screen').forEach(sc => sc.classList.remove('active'));
     document.getElementById(id).classList.add('active');
@@ -354,6 +394,11 @@ window.Abyss.Lobby.App = (function () {
     const canvas = document.getElementById('lobby-ambient-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
+    const heroAnchor = document.querySelector('.lobby-character-anchor');
+    const charFrame = heroAnchor ? heroAnchor.querySelector('.lobby-char-frame') : null;
+    const candleEl = document.querySelector('.candle-flicker');
+    let lastLayoutW = 0;
+    let lastLayoutH = 0;
     let lastT = performance.now();
 
     function frame(now) {
@@ -383,22 +428,23 @@ window.Abyss.Lobby.App = (function () {
       const sx = (nx) => offX + nx * drawW;
       const sy = (ny) => offY + ny * drawH;
 
-      // Keep hero seated squarely on the carved wooden chair behind the oak table edge across ALL aspect ratios
-      const heroAnchor = document.querySelector('.lobby-character-anchor');
-      if (heroAnchor) {
-        heroAnchor.style.left = `${sx(0.408)}px`;
-        heroAnchor.style.top = `${sy(0.728)}px`;
-        const charFrame = heroAnchor.querySelector('.lobby-char-frame');
-        if (charFrame) {
-          const fh = Math.round(drawH * 0.415);
-          charFrame.style.height = `${fh}px`;
-          charFrame.style.width = `${Math.round(fh * 1.28)}px`;
+      // Update hero & candle layout only when viewport dimensions change (avoid 60fps DOM layout thrash)
+      if (cw !== lastLayoutW || ch !== lastLayoutH) {
+        lastLayoutW = cw;
+        lastLayoutH = ch;
+        if (heroAnchor) {
+          heroAnchor.style.left = `${sx(0.408)}px`;
+          heroAnchor.style.top = `${sy(0.728)}px`;
+          if (charFrame) {
+            const fh = Math.round(drawH * 0.415);
+            charFrame.style.height = `${fh}px`;
+            charFrame.style.width = `${Math.round(fh * 1.28)}px`;
+          }
         }
-      }
-      const candleEl = document.querySelector('.candle-flicker');
-      if (candleEl) {
-        candleEl.style.left = `${sx(0.582)}px`;
-        candleEl.style.top = `${sy(0.544)}px`;
+        if (candleEl) {
+          candleEl.style.left = `${sx(0.582)}px`;
+          candleEl.style.top = `${sy(0.544)}px`;
+        }
       }
 
       // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
@@ -586,7 +632,7 @@ window.Abyss.Lobby.App = (function () {
     const btnNo = document.getElementById('btn-exit-no');
     const btnYes = document.getElementById('btn-exit-yes');
 
-    btnNo.addEventListener('click', () => {
+    bindReliableTap(btnNo, () => {
       sfx.click();
       closeExitConfirmModal();
       // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen on Back!
@@ -595,7 +641,7 @@ window.Abyss.Lobby.App = (function () {
       }
     });
 
-    btnYes.addEventListener('click', () => {
+    bindReliableTap(btnYes, () => {
       sfx.cancel();
       closeExitConfirmModal();
       allowBrowserExit = true;
@@ -661,12 +707,17 @@ window.Abyss.Lobby.App = (function () {
           Panels.renderSubTab('lobby', state, panelActions);
           return;
         }
-        // 5b. Actively searching dungeon -> cancel search first
+        // 5b. Expanded chat -> collapse first
+        if (isLobbyChatExpanded()) {
+          collapseLobbyChat();
+          return;
+        }
+        // 5c. Actively searching dungeon -> cancel search first
         if (state.isSearching) {
           cancelSearch(false);
           return;
         }
-        // 5c. Main lobby idle -> ask to exit game
+        // 5d. Main lobby idle -> ask to exit game
         sfx.click();
         openExitConfirmModal();
         return;
@@ -899,12 +950,25 @@ window.Abyss.Lobby.App = (function () {
     `).join('');
 
     listEl.querySelectorAll('.class-option').forEach(btn => {
-      btn.addEventListener('click', () => {
+      bindReliableTap(btn, () => {
+        if (state.selectedCreateClass === btn.dataset.cid) return;
         sfx.click();
         state.selectedCreateClass = btn.dataset.cid;
-        renderCreateScreen();
-      });
+        updateCreateDetails();
+      }, { scrollSafe: true });
     });
+
+    updateCreateDetails();
+  }
+
+  function updateCreateDetails() {
+    const { DATA } = getDeps();
+    const listEl = document.getElementById('create-class-list');
+    if (listEl) {
+      listEl.querySelectorAll('.class-option').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.cid === state.selectedCreateClass);
+      });
+    }
 
     const active = DATA.CLASSES.find(c => c.id === state.selectedCreateClass) || DATA.CLASSES[0];
     if (mountRigSvg('create-char-rig', active.id)) {
@@ -1306,6 +1370,7 @@ window.Abyss.Lobby.App = (function () {
       bindReliableTap(tab, () => {
         const next = tab.dataset.tab;
         if (next === state.activeTab) return;
+        collapseLobbyChat();
         sfx.tab();
         state.activeTab = next;
         updateNavTabs();
@@ -1333,14 +1398,76 @@ window.Abyss.Lobby.App = (function () {
       Panels.openSettingsModal(state, panelActions);
     });
 
-    document.getElementById('modal-backdrop').addEventListener('click', (e) => {
-      if (e.target.id === 'modal-backdrop') {
-        sfx.click();
-        Panels.closeModal();
-      }
+    const backdrop = document.getElementById('modal-backdrop');
+    let backdropDownOnSelf = false;
+    backdrop.addEventListener('pointerdown', (e) => {
+      backdropDownOnSelf = (e.target.id === 'modal-backdrop');
+    });
+    backdrop.addEventListener('pointercancel', () => {
+      backdropDownOnSelf = false;
+    });
+    backdrop.addEventListener('click', (e) => {
+      const wasDownOnSelf = backdropDownOnSelf;
+      backdropDownOnSelf = false;
+      if (!wasDownOnSelf || e.target.id !== 'modal-backdrop') return;
+      const openedAt = (Panels && typeof Panels.getModalOpenedAt === 'function') ? Panels.getModalOpenedAt() : 0;
+      if (performance.now() - openedAt < 350) return;
+      sfx.click();
+      armGhostClickShield(e.clientX, e.clientY);
+      Panels.closeModal();
     });
 
-    // Always-open compact left mini chat form
+    // Expandable left mini chat (auto-collapses 5s after last interaction)
+    const chatBox = document.getElementById('lobby-mini-chat');
+    const chatInput = document.getElementById('chat-input');
+    const chatMessages = document.getElementById('chat-messages');
+
+    if (chatBox) {
+      chatBox.addEventListener('pointerdown', (e) => {
+        if (e.target && e.target.closest('#chat-size-badge')) {
+          if (isLobbyChatExpanded()) {
+            collapseLobbyChat();
+            armGhostClickShield(e.clientX, e.clientY);
+          } else {
+            expandLobbyChat();
+          }
+          return;
+        }
+        expandLobbyChat();
+      });
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!isLobbyChatExpanded()) return;
+        if (!chatBox.contains(e.target)) {
+          collapseLobbyChat();
+        }
+      });
+    }
+
+    if (chatMessages) {
+      chatMessages.addEventListener('scroll', () => {
+        if (isLobbyChatExpanded()) {
+          scheduleLobbyChatCollapse();
+        }
+      }, { passive: true });
+    }
+
+    if (chatInput) {
+      chatInput.addEventListener('focus', () => {
+        expandLobbyChat();
+        clearLobbyChatTimer();
+      });
+      chatInput.addEventListener('input', () => {
+        if (!isLobbyChatExpanded()) expandLobbyChat();
+        clearLobbyChatTimer();
+      });
+      chatInput.addEventListener('blur', () => {
+        if (isLobbyChatExpanded()) {
+          scheduleLobbyChatCollapse();
+        }
+      });
+    }
+
     document.getElementById('chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const input = document.getElementById('chat-input');
@@ -1349,7 +1476,57 @@ window.Abyss.Lobby.App = (function () {
       sfx.click();
       addChatLine(state.nickname || '모험가', txt, false);
       input.value = '';
+      expandLobbyChat();
     });
+  }
+
+  // ===== EXPANDABLE LOBBY CHAT HELPERS =====
+  function isLobbyChatExpanded() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    return !!(chatBox && chatBox.classList.contains('expanded'));
+  }
+
+  function clearLobbyChatTimer() {
+    if (lobbyChatCollapseTimer) {
+      clearTimeout(lobbyChatCollapseTimer);
+      lobbyChatCollapseTimer = null;
+    }
+  }
+
+  function collapseLobbyChat() {
+    clearLobbyChatTimer();
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox) return;
+    chatBox.classList.remove('expanded');
+    const badge = document.getElementById('chat-size-badge');
+    if (badge) badge.textContent = '터치 확대';
+  }
+
+  function scheduleLobbyChatCollapse() {
+    clearLobbyChatTimer();
+    const input = document.getElementById('chat-input');
+    if (input && document.activeElement === input) return;
+    lobbyChatCollapseTimer = setTimeout(() => {
+      lobbyChatCollapseTimer = null;
+      const inp = document.getElementById('chat-input');
+      if (inp && document.activeElement === inp) return;
+      collapseLobbyChat();
+    }, CHAT_COLLAPSE_DELAY);
+  }
+
+  function expandLobbyChat() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (!chatBox) return;
+    if (!chatBox.classList.contains('expanded')) {
+      chatBox.classList.add('expanded');
+      const badge = document.getElementById('chat-size-badge');
+      if (badge) badge.textContent = '축소 ▾';
+      const msgBox = document.getElementById('chat-messages');
+      if (msgBox) {
+        requestAnimationFrame(() => { msgBox.scrollTop = msgBox.scrollHeight; });
+      }
+    }
+    scheduleLobbyChatCollapse();
   }
 
   function addChatLine(sender, text, isSystem) {

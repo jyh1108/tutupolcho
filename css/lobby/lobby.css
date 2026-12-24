@@ -1725,3 +1725,97 @@
   }
 }
 
+/* =========================================================
+   EXPANDABLE LOBBY CHAT & BOTTOM MENU LABEL POLISH
+   ========================================================= */
+.lobby-mini-chat {
+  position: relative;
+  z-index: 22;
+  transition:
+    width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.lobby-mini-chat .chat-size-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.lobby-mini-chat.expanded {
+  z-index: 45;
+  width: min(390px, 44vw);
+  height: min(290px, 48vh);
+  background: rgba(14, 11, 19, 0.94);
+  border-color: var(--accent-gold);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(217, 166, 76, 0.35);
+}
+
+.lobby-mini-chat.expanded .chat-size-badge {
+  color: #11161f;
+  background: var(--accent-gold);
+}
+
+.lobby-mini-chat.expanded .mini-chat-messages {
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  gap: 5px;
+}
+
+.lobby-mini-chat.expanded .mini-chat-form {
+  padding: 6px 8px;
+  gap: 6px;
+}
+
+.lobby-mini-chat.expanded .mini-chat-form input {
+  height: 32px;
+  font-size: 12.5px;
+  padding: 0 9px;
+}
+
+.lobby-mini-chat.expanded .mini-chat-send {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
+@media (max-height: 460px) {
+  .lobby-mini-chat.expanded {
+    width: min(350px, 54vw, calc(100% - 224px));
+    height: min(215px, 56vh);
+  }
+  .lobby-mini-chat.expanded .mini-chat-messages {
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+  .lobby-mini-chat.expanded .mini-chat-form input {
+    height: 28px;
+    font-size: 11.5px;
+  }
+  .lobby-mini-chat.expanded .mini-chat-send {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+}
+
+#dnd-lobby-app .bottom-corner-btn {
+  flex-direction: column;
+  gap: 2px;
+}
+
+#dnd-lobby-app .bottom-corner-btn span {
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+

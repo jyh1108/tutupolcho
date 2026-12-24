@@ -105,10 +105,10 @@ window.Abyss.Lobby.Panels = (function () {
         </div>
       `;
       layer.querySelectorAll('.raid-soon-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        bindPanelTap(btn, () => {
           sfx.click();
           if (actions.notify) actions.notify('레이드 콘텐츠는 추후 업데이트 예정입니다.');
-        });
+        }, true);
       });
       return;
     }
@@ -211,7 +211,7 @@ window.Abyss.Lobby.Panels = (function () {
       `;
 
       layer.querySelectorAll('.item-slot[data-src]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        bindPanelTap(btn, () => {
           sfx.click();
           const src = btn.dataset.src;
           const idx = Number(btn.dataset.idx);
@@ -223,7 +223,7 @@ window.Abyss.Lobby.Panels = (function () {
             <span><strong style="color:#ffffff;">${escapeHtml(item.name)}</strong> · ${escapeHtml(item.stat)}</span>
             <span style="color:${gradeColor(item.grade)};font-weight:800;">${gradeKorean(item.grade)}</span>
           `;
-        });
+        }, true);
       });
       return;
     }
@@ -255,11 +255,11 @@ window.Abyss.Lobby.Panels = (function () {
       `;
 
       layer.querySelectorAll('.shop-buy-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        bindPanelTap(btn, () => {
           const item = DATA.SHOP_ITEMS.find(i => i.id === btn.dataset.shopId);
           if (!item) return;
           actions.buyShopItem(item);
-        });
+        }, true);
       });
       return;
     }
@@ -305,13 +305,23 @@ window.Abyss.Lobby.Panels = (function () {
       `;
 
       layer.querySelectorAll('.rank-filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
+        bindPanelTap(btn, () => {
           sfx.tab();
           state.rankFilter = btn.dataset.rf;
           renderSubTab('ranking', state, actions);
-        });
+        }, true);
       });
     }
+  }
+
+  let modalOpenedAt = 0;
+
+  function markModalOpened() {
+    modalOpenedAt = performance.now();
+  }
+
+  function getModalOpenedAt() {
+    return modalOpenedAt;
   }
 
   function bindPanelTap(el, handler, scrollSafe) {
@@ -328,66 +338,73 @@ window.Abyss.Lobby.Panels = (function () {
     const backdrop = document.getElementById('modal-backdrop');
     let tempId = state.dungeonId;
 
-    function draw() {
-      const selected = DATA.DUNGEONS.find(d => d.id === tempId) || DATA.DUNGEONS[0];
-      backdrop.innerHTML = `
-        <div class="modal-box dungeon-select-modal">
-          <div class="modal-header">
-            <h3>던전 선택</h3>
-            <button type="button" class="modal-close" id="modal-close-btn">×</button>
-          </div>
-          <div class="modal-content">
-            <div class="dungeon-modal-grid">
-              ${DATA.DUNGEONS.map(d => `
-                <div class="dungeon-card ${d.id === tempId ? 'selected' : ''}" data-did="${d.id}">
-                  <img src="${ASSETS.dungeons[d.id]}" alt="${d.name}">
-                  <div class="dungeon-card-body">
-                    <div class="dungeon-card-top">
-                      <strong>${d.name}</strong>
-                      <span class="diff-pill" style="color:${d.diffColor};">${d.difficulty}</span>
-                    </div>
-                    <div class="dungeon-card-meta">${d.players}</div>
-                    <div class="dungeon-card-desc">${d.desc}</div>
+    const getSelected = () => DATA.DUNGEONS.find(d => d.id === tempId) || DATA.DUNGEONS[0];
+    const initial = getSelected();
+
+    backdrop.innerHTML = `
+      <div class="modal-box dungeon-select-modal">
+        <div class="modal-header">
+          <h3>던전 선택</h3>
+          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+        </div>
+        <div class="modal-content">
+          <div class="dungeon-modal-grid">
+            ${DATA.DUNGEONS.map(d => `
+              <div class="dungeon-card ${d.id === tempId ? 'selected' : ''}" data-did="${d.id}">
+                <img src="${ASSETS.dungeons[d.id]}" alt="${d.name}">
+                <div class="dungeon-card-body">
+                  <div class="dungeon-card-top">
+                    <strong>${d.name}</strong>
+                    <span class="diff-pill" style="color:${d.diffColor};">${d.difficulty}</span>
                   </div>
+                  <div class="dungeon-card-meta">${d.players}</div>
+                  <div class="dungeon-card-desc">${d.desc}</div>
                 </div>
-              `).join('')}
-            </div>
-          </div>
-          <div class="dungeon-modal-footer">
-            <div class="dungeon-footer-summary">
-              선택: <strong>${selected.name}</strong> · ${selected.reward}
-            </div>
-            <div class="dungeon-footer-actions">
-              <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold" style="min-height:42px;padding:8px 18px;">이 던전 선택</button>
-            </div>
+              </div>
+            `).join('')}
           </div>
         </div>
-      `;
+        <div class="dungeon-modal-footer">
+          <div id="dungeon-footer-summary" class="dungeon-footer-summary">
+            선택: <strong>${initial.name}</strong> · ${initial.reward}
+          </div>
+          <div class="dungeon-footer-actions">
+            <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold" style="min-height:42px;padding:8px 18px;">이 던전 선택</button>
+          </div>
+        </div>
+      </div>
+    `;
 
-      backdrop.classList.remove('hidden');
+    markModalOpened();
+    backdrop.classList.remove('hidden');
 
-      bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
-      backdrop.querySelectorAll('.dungeon-card').forEach(card => {
-        bindPanelTap(card, () => {
-          sfx.click();
-          tempId = card.dataset.did;
-          draw();
-        }, true);
-      });
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
+    const cards = backdrop.querySelectorAll('.dungeon-card');
+    const summaryEl = backdrop.querySelector('#dungeon-footer-summary');
 
-      bindPanelTap(backdrop.querySelector('#btn-dungeon-select-only'), () => {
-        sfx.confirm();
-        actions.selectDungeon(tempId, false);
-        closeModal();
-      }, false);
-    }
+    cards.forEach(card => {
+      bindPanelTap(card, () => {
+        sfx.click();
+        tempId = card.dataset.did;
+        cards.forEach(c => c.classList.toggle('selected', c.dataset.did === tempId));
+        const sel = getSelected();
+        if (summaryEl) {
+          summaryEl.innerHTML = `선택: <strong>${sel.name}</strong> · ${sel.reward}`;
+        }
+      }, true);
+    });
 
-    draw();
+    bindPanelTap(backdrop.querySelector('#btn-dungeon-select-only'), () => {
+      sfx.confirm();
+      actions.selectDungeon(tempId, false);
+      closeModal();
+    }, false);
   }
 
   function openSettingsModal(state, actions) {
     const { sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
+    const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
     backdrop.innerHTML = `
       <div class="modal-box compact">
         <div class="modal-header">
@@ -405,7 +422,7 @@ window.Abyss.Lobby.Panels = (function () {
             <div class="setting-row">
               <span>전체화면 전환</span>
               <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;">
-                ${document.fullscreenElement ? '해제' : '전체화면'}
+                ${isFs ? '해제' : '전체화면'}
               </button>
             </div>
             <div class="setting-row">
@@ -416,6 +433,7 @@ window.Abyss.Lobby.Panels = (function () {
         </div>
       </div>
     `;
+    markModalOpened();
     backdrop.classList.remove('hidden');
 
     bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
@@ -425,15 +443,24 @@ window.Abyss.Lobby.Panels = (function () {
       if (window.Abyss && window.Abyss.Systems && window.Abyss.Systems.Audio) {
         window.Abyss.Systems.Audio.setEnabled(sfx.enabled);
       }
+      if (window.Abyss && window.Abyss.Systems && window.Abyss.Systems.Storage) {
+        const s = window.Abyss.Systems.Storage.get();
+        if (s) {
+          s.soundEnabled = sfx.enabled;
+          window.Abyss.Systems.Storage.save();
+        }
+      }
       if (sfxBtn) sfxBtn.textContent = sfx.enabled ? '켜짐 ON' : '꺼짐 OFF';
       if (sfx.enabled) sfx.click();
     }, true);
     bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
       sfx.click();
-      if (!document.fullscreenElement) {
+      const currentlyFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+      if (!currentlyFs) {
         if (actions.enterFullscreen) actions.enterFullscreen();
       } else {
-        document.exitFullscreen?.().catch(() => {});
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
       }
       closeModal();
     }, true);
@@ -468,6 +495,7 @@ window.Abyss.Lobby.Panels = (function () {
         </div>
       </div>
     `;
+    markModalOpened();
     backdrop.classList.remove('hidden');
     bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
     const claimBtn = backdrop.querySelector('#btn-claim-mail');
@@ -520,6 +548,7 @@ window.Abyss.Lobby.Panels = (function () {
       </div>
     `;
 
+    markModalOpened();
     backdrop.classList.remove('hidden');
     const closeBtn = document.getElementById('modal-close-btn');
     const okBtn = document.getElementById('btn-patch-confirm');
@@ -548,6 +577,7 @@ window.Abyss.Lobby.Panels = (function () {
     openPatchNotesModal,
     closeModal,
     isModalOpen,
+    getModalOpenedAt,
     escapeHtml
   };
 })();

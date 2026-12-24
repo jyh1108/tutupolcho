@@ -176,15 +176,16 @@
   box-shadow: 0 2px 0 var(--accent-danger-lip);
 }
 
-/* Toast notifications (below top-center patchnotes pill) */
+/* Toast notifications (centered above bottom bar, never covering patchnotes or character) */
 #dnd-lobby-app #toast-container {
   position: fixed;
-  top: 94px;
+  top: auto;
+  bottom: calc(68px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 900;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: center;
   gap: 6px;
   pointer-events: none;
@@ -192,7 +193,7 @@
 
 @media (max-height: 460px) {
   #dnd-lobby-app #toast-container {
-    top: 68px;
+    bottom: calc(60px + env(safe-area-inset-bottom));
   }
 }
 

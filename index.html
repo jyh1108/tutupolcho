@@ -11,12 +11,12 @@
 
   <!-- Polcho 던전 게임 스타일 -->
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./css/style.css?v=34" />
+  <link rel="stylesheet" href="./css/style.css?v=35" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
-  <link rel="stylesheet" href="./css/lobby/base.css?v=34" />
-  <link rel="stylesheet" href="./css/lobby/screens.css?v=34" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=34" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=34" />
+  <link rel="stylesheet" href="./css/lobby/base.css?v=35" />
+  <link rel="stylesheet" href="./css/lobby/screens.css?v=35" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=35" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=35" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -227,11 +227,11 @@
 
       <!-- MIDDLE LOBBY CONTROLS: Compact Always-Open Left Chat + Right Dungeon Match Card -->
       <main id="lobby-main-controls" class="lobby-middle">
-        <!-- Left: Compact, Tidy, Always-Open Mini Chat -->
-        <section class="lobby-mini-chat" aria-label="선술집 채팅">
+        <!-- Left: Compact, Tidy, Always-Open Mini Chat (Expands on tap, auto-collapses) -->
+        <section id="lobby-mini-chat" class="lobby-mini-chat" aria-label="선술집 채팅">
           <div class="mini-chat-head">
             <span><span class="chat-dot"></span>선술집 채팅</span>
-            <span>전체</span>
+            <span id="chat-size-badge" class="chat-size-badge">터치 확대</span>
           </div>
           <div id="chat-messages" class="mini-chat-messages"></div>
           <form id="chat-form" class="mini-chat-form" autocomplete="off">
@@ -322,17 +322,18 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
               <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-              <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+              <path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"/>
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
             </svg>
             <span>랭킹</span>
           </button>
         </div>
 
-        <button type="button" id="btn-menu-toggle" class="bottom-corner-btn" title="메뉴 / 설정">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <button type="button" id="btn-menu-toggle" class="bottom-corner-btn" title="메뉴 / 설정" aria-label="메뉴 / 설정">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
             <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
           </svg>
+          <span>메뉴</span>
         </button>
       </nav>
     </section>
@@ -788,8 +789,8 @@
   <script src="./js/lobby/assets-data.js"></script>
   <script src="./js/lobby/audio.js"></script>
   <script src="./js/lobby/game-data.js"></script>
-  <script src="./js/lobby/ui-panels.js?v=34"></script>
-  <script src="./js/lobby/lobby-app.js?v=34"></script>
+  <script src="./js/lobby/ui-panels.js?v=35"></script>
+  <script src="./js/lobby/lobby-app.js?v=35"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

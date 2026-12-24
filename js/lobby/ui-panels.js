@@ -314,6 +314,15 @@ window.Abyss.Lobby.Panels = (function () {
     }
   }
 
+  function bindPanelTap(el, handler, scrollSafe) {
+    if (!el) return;
+    if (window.Abyss && window.Abyss.Lobby && typeof window.Abyss.Lobby.bindTap === 'function') {
+      window.Abyss.Lobby.bindTap(el, handler, { scrollSafe: !!scrollSafe });
+    } else {
+      el.addEventListener('click', handler);
+    }
+  }
+
   function openDungeonModal(state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
@@ -349,7 +358,7 @@ window.Abyss.Lobby.Panels = (function () {
               선택: <strong>${selected.name}</strong> · ${selected.reward}
             </div>
             <div class="dungeon-footer-actions">
-              <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold">이 던전 선택</button>
+              <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold" style="min-height:42px;padding:8px 18px;">이 던전 선택</button>
             </div>
           </div>
         </div>
@@ -357,20 +366,20 @@ window.Abyss.Lobby.Panels = (function () {
 
       backdrop.classList.remove('hidden');
 
-      backdrop.querySelector('#modal-close-btn').addEventListener('click', closeModal);
+      bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
       backdrop.querySelectorAll('.dungeon-card').forEach(card => {
-        card.addEventListener('click', () => {
+        bindPanelTap(card, () => {
           sfx.click();
           tempId = card.dataset.did;
           draw();
-        });
+        }, true);
       });
 
-      backdrop.querySelector('#btn-dungeon-select-only').addEventListener('click', () => {
+      bindPanelTap(backdrop.querySelector('#btn-dungeon-select-only'), () => {
         sfx.confirm();
         actions.selectDungeon(tempId, false);
         closeModal();
-      });
+      }, false);
     }
 
     draw();
@@ -389,19 +398,19 @@ window.Abyss.Lobby.Panels = (function () {
           <div class="settings-list">
             <div class="setting-row">
               <span>UI / 전투 효과음</span>
-              <button type="button" id="btn-toggle-sfx" class="btn-arcade" style="padding:5px 12px;font-size:12px;">
+              <button type="button" id="btn-toggle-sfx" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;">
                 ${sfx.enabled ? '켜짐 ON' : '꺼짐 OFF'}
               </button>
             </div>
             <div class="setting-row">
               <span>전체화면 전환</span>
-              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="padding:5px 12px;font-size:12px;">
+              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;">
                 ${document.fullscreenElement ? '해제' : '전체화면'}
               </button>
             </div>
             <div class="setting-row">
               <span>가상 로그인 화면으로</span>
-              <button type="button" id="btn-virtual-logout" class="btn-arcade btn-danger" style="padding:5px 12px;font-size:12px;">로그아웃</button>
+              <button type="button" id="btn-virtual-logout" class="btn-arcade btn-danger" style="min-height:38px;padding:7px 14px;font-size:12.5px;">로그아웃</button>
             </div>
           </div>
         </div>
@@ -409,16 +418,17 @@ window.Abyss.Lobby.Panels = (function () {
     `;
     backdrop.classList.remove('hidden');
 
-    backdrop.querySelector('#modal-close-btn').addEventListener('click', closeModal);
-    backdrop.querySelector('#btn-toggle-sfx').addEventListener('click', (e) => {
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
+    const sfxBtn = backdrop.querySelector('#btn-toggle-sfx');
+    bindPanelTap(sfxBtn, () => {
       sfx.enabled = !sfx.enabled;
       if (window.Abyss && window.Abyss.Systems && window.Abyss.Systems.Audio) {
         window.Abyss.Systems.Audio.setEnabled(sfx.enabled);
       }
-      e.currentTarget.textContent = sfx.enabled ? '켜짐 ON' : '꺼짐 OFF';
+      if (sfxBtn) sfxBtn.textContent = sfx.enabled ? '켜짐 ON' : '꺼짐 OFF';
       if (sfx.enabled) sfx.click();
-    });
-    backdrop.querySelector('#btn-toggle-fs').addEventListener('click', () => {
+    }, true);
+    bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
       sfx.click();
       if (!document.fullscreenElement) {
         if (actions.enterFullscreen) actions.enterFullscreen();
@@ -426,12 +436,12 @@ window.Abyss.Lobby.Panels = (function () {
         document.exitFullscreen?.().catch(() => {});
       }
       closeModal();
-    });
-    backdrop.querySelector('#btn-virtual-logout').addEventListener('click', () => {
+    }, true);
+    bindPanelTap(backdrop.querySelector('#btn-virtual-logout'), () => {
       sfx.cancel();
       closeModal();
       actions.logout();
-    });
+    }, true);
   }
 
   function openMailModal(state, actions) {
@@ -450,7 +460,7 @@ window.Abyss.Lobby.Panels = (function () {
                 <span style="font-size:11px;color:#94a3b8;">운영자</span>
               </div>
               <p style="font-size:12px;color:#cbd5e1;font-weight:500;">다크 앤 던전 로비에 오신 것을 환영합니다. 따듯한 선술집에서 던전을 준비하세요.</p>
-              <button type="button" id="btn-claim-mail" class="btn-arcade ${state.mailClaimed ? '' : 'btn-gold'}" style="width:100%;padding:6px;font-size:12px;" ${state.mailClaimed ? 'disabled' : ''}>
+              <button type="button" id="btn-claim-mail" class="btn-arcade ${state.mailClaimed ? '' : 'btn-gold'}" style="width:100%;min-height:40px;padding:8px;font-size:12.5px;" ${state.mailClaimed ? 'disabled' : ''}>
                 ${state.mailClaimed ? '수령 완료 (+500 골드)' : '보상 수령 (+500 골드)'}
               </button>
             </div>
@@ -459,13 +469,13 @@ window.Abyss.Lobby.Panels = (function () {
       </div>
     `;
     backdrop.classList.remove('hidden');
-    backdrop.querySelector('#modal-close-btn').addEventListener('click', closeModal);
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
     const claimBtn = backdrop.querySelector('#btn-claim-mail');
     if (!state.mailClaimed) {
-      claimBtn.addEventListener('click', () => {
+      bindPanelTap(claimBtn, () => {
         actions.claimMail();
         closeModal();
-      });
+      }, true);
     }
   }
 
@@ -505,7 +515,7 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
             `).join('')}
           </div>
-          <button type="button" id="btn-patch-confirm" class="btn-arcade btn-gold" style="width:100%;margin-top:10px;padding:8px;font-size:12.5px;">확인</button>
+          <button type="button" id="btn-patch-confirm" class="btn-arcade btn-gold" style="width:100%;min-height:42px;margin-top:10px;padding:9px;font-size:13px;">확인</button>
         </div>
       </div>
     `;
@@ -514,8 +524,8 @@ window.Abyss.Lobby.Panels = (function () {
     const closeBtn = document.getElementById('modal-close-btn');
     const okBtn = document.getElementById('btn-patch-confirm');
     const doClose = () => { sfx.click(); closeModal(); };
-    if (closeBtn) closeBtn.addEventListener('click', doClose);
-    if (okBtn) okBtn.addEventListener('click', doClose);
+    if (closeBtn) bindPanelTap(closeBtn, doClose, false);
+    if (okBtn) bindPanelTap(okBtn, doClose, false);
   }
 
   function closeModal() {

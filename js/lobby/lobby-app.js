@@ -134,27 +134,40 @@ window.Abyss.Lobby.App = (function () {
     document.addEventListener('click', tryRestore, { capture: false, passive: true });
   }
 
-  // Reliable mobile tap helper: survives slight finger wobble or brief long-press without double-firing
-  function bindReliableTap(el, handler) {
+  // Reliable mobile tap helper: instant press feedback, survives thumb wobble/long-press without double-firing
+  function bindReliableTap(el, handler, opts) {
     if (!el || typeof handler !== 'function') return;
+    const scrollSafe = !!(opts && opts.scrollSafe);
+    const pad = scrollSafe ? 8 : 18;
+    const maxTravel = scrollSafe ? 16 : 48;
+
     let activePid = null;
     let startX = 0;
     let startY = 0;
     let lastTapAt = 0;
+
+    const cleanup = () => {
+      activePid = null;
+      el.classList.remove('is-pressed');
+      window.removeEventListener('pointerup', onWindowUp);
+      window.removeEventListener('pointercancel', onWindowCancel);
+    };
 
     const onWindowUp = (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
       cleanup();
       if (el.disabled) return;
       const rect = el.getBoundingClientRect();
-      const pad = 14;
       const inside =
         ev.clientX >= rect.left - pad &&
         ev.clientX <= rect.right + pad &&
         ev.clientY >= rect.top - pad &&
         ev.clientY <= rect.bottom + pad;
       const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (inside && travel < 36) {
+      if (inside && travel < maxTravel) {
+        if (!scrollSafe && document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
+          document.activeElement.blur();
+        }
         lastTapAt = performance.now();
         handler(ev);
       }
@@ -165,18 +178,13 @@ window.Abyss.Lobby.App = (function () {
       cleanup();
     };
 
-    const cleanup = () => {
-      activePid = null;
-      window.removeEventListener('pointerup', onWindowUp);
-      window.removeEventListener('pointercancel', onWindowCancel);
-    };
-
     el.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (el.disabled) return;
       activePid = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
+      el.classList.add('is-pressed');
       window.addEventListener('pointerup', onWindowUp);
       window.addEventListener('pointercancel', onWindowCancel);
     });
@@ -187,6 +195,8 @@ window.Abyss.Lobby.App = (function () {
       handler(e);
     });
   }
+
+  window.Abyss.Lobby.bindTap = bindReliableTap;
 
   function bindGlobalTouchPolish() {
     document.addEventListener('contextmenu', (e) => {
@@ -990,8 +1000,8 @@ window.Abyss.Lobby.App = (function () {
 
     const timeStr = formatElapsed(state.searchSeconds);
 
-    const changeBtn = document.getElementById('btn-change-dungeon');
-    if (changeBtn) changeBtn.disabled = !!state.isSearching;
+    const dungeonCardBtn = document.getElementById('match-dungeon-preview');
+    if (dungeonCardBtn) dungeonCardBtn.disabled = !!state.isSearching;
 
     if (state.isSearching) {
       card.classList.add('searching');
@@ -1188,6 +1198,8 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
     const lobbyScreen = document.getElementById('screen-lobby');
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
+    const profileSwitchBtn = document.getElementById('btn-profile-switch');
+    if (profileSwitchBtn) profileSwitchBtn.disabled = isSubtab;
   }
 
   const panelActions = {
@@ -1269,7 +1281,8 @@ window.Abyss.Lobby.App = (function () {
   function bindLobbyEvents() {
     const { sfx, Panels } = getDeps();
 
-    bindReliableTap(document.getElementById('btn-switch-char'), () => {
+    bindReliableTap(document.getElementById('btn-profile-switch'), () => {
+      if (state.activeTab !== 'lobby') return;
       sfx.click();
       panelActions.openCharSwitch();
     });
@@ -1280,8 +1293,6 @@ window.Abyss.Lobby.App = (function () {
       Panels.openDungeonModal(state, panelActions);
     };
     bindReliableTap(document.getElementById('match-dungeon-preview'), openDungeonSelector);
-    const changeDungeonBtn = document.getElementById('btn-change-dungeon');
-    if (changeDungeonBtn) bindReliableTap(changeDungeonBtn, openDungeonSelector);
 
     bindReliableTap(document.getElementById('btn-match-action'), () => {
       if (state.isSearching) {

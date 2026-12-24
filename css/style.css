@@ -3313,7 +3313,10 @@ body.in-dungeon .potion-btn .skill-icon {
 .open-chest-btn,
 .chest-gold-btn,
 .chest-close-btn,
-.chest-sort-btn,
+.chest-sort-btn {
+  touch-action: none;
+}
+
 .mini-gold-btn,
 .mini-dark-btn,
 .primary-gold-btn,
@@ -3322,6 +3325,21 @@ body.in-dungeon .potion-btn .skill-icon {
 .close-x-btn,
 .detail-btn {
   touch-action: manipulation;
+}
+
+.icon-circle-btn,
+.close-x-btn,
+.chest-close-btn {
+  position: relative;
+}
+
+.icon-circle-btn::after,
+.close-x-btn::after,
+.chest-close-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
 }
 
 .side-tool-btn > *,

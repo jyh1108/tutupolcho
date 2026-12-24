@@ -1463,3 +1463,265 @@
   line-height: 1.5;
   color: #cbd5e1;
 }
+
+/* =========================================================
+   MOBILE HITBOX & SAFE-AREA OVERHAUL
+   - Safe-area insets so corner buttons never sit in phone bezel/gesture edge
+   - Full-card profile switch hitbox
+   - Single unified dungeon selector card + bigger entry button
+   - Large 44px+ hit targets on mail, settings, patchnotes, bottom menu
+   ========================================================= */
+.lobby-top-bar {
+  z-index: 30;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(18px, env(safe-area-inset-right))
+    0
+    max(18px, env(safe-area-inset-left));
+}
+
+.lobby-middle {
+  padding:
+    8px
+    max(18px, env(safe-area-inset-right))
+    clamp(8px, 1.8vh, 16px)
+    max(18px, env(safe-area-inset-left));
+}
+
+/* Full profile card acts as a single large character-switch button on Lobby tab */
+#dnd-lobby-app button.profile-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  background: var(--panel-bg);
+  border: 2px solid var(--border-main);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-arcade);
+  transition: border-color 0.14s ease, transform 0.08s ease, background 0.14s ease;
+}
+
+#dnd-lobby-app button.profile-card:hover {
+  border-color: var(--accent-gold);
+  background: rgba(34, 29, 40, 0.96);
+}
+
+#dnd-lobby-app button.profile-card:active,
+#dnd-lobby-app button.profile-card.is-pressed {
+  border-color: #f4d38b;
+  transform: translateY(1.5px) scale(0.98);
+}
+
+#screen-lobby.in-subtab button.profile-card {
+  cursor: default;
+}
+
+#screen-lobby.in-subtab button.profile-card:hover,
+#screen-lobby.in-subtab button.profile-card:active,
+#screen-lobby.in-subtab button.profile-card.is-pressed {
+  border-color: var(--border-main);
+  background: var(--panel-bg);
+  transform: none;
+  filter: none;
+}
+
+/* Top-right mail & settings buttons: larger visuals + expanded invisible touch pad */
+.top-right-hud {
+  gap: 10px;
+}
+
+#dnd-lobby-app .hud-icon-btn {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  background: var(--panel-bg);
+  border: 2px solid #6b5a4e;
+  border-radius: var(--radius-md);
+  color: #e2e8f0;
+  box-shadow: 0 3px 0 #090d14;
+}
+
+#dnd-lobby-app .hud-icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
+}
+
+#dnd-lobby-app .hud-icon-btn:active,
+#dnd-lobby-app .hud-icon-btn.is-pressed {
+  border-color: var(--accent-gold);
+  background: var(--panel-hover);
+  color: #ffffff;
+}
+
+/* Patchnotes pill expanded vertical touch pad */
+#dnd-lobby-app .btn-lobby-patchnotes {
+  position: relative;
+  min-height: 28px;
+  padding: 4px 12px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  pointer-events: auto;
+}
+
+/* Single unified dungeon selector card button */
+#dnd-lobby-app button.match-dungeon-preview {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  background: #0c0a0f;
+  border: 2px solid #755b3a;
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.65), 0 2px 0 #09080c;
+  transition: border-color 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app button.match-dungeon-preview:hover:not(:disabled) {
+  border-color: #e6ba6a;
+}
+
+#dnd-lobby-app button.match-dungeon-preview:active:not(:disabled),
+#dnd-lobby-app button.match-dungeon-preview.is-pressed:not(:disabled) {
+  border-color: #f4d38b;
+  transform: translateY(1px) scale(0.99);
+}
+
+#dnd-lobby-app button.match-dungeon-preview:disabled {
+  cursor: default;
+}
+
+.match-change-chip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  background: rgba(15, 11, 18, 0.92);
+  border: 1.5px solid #d4a34c;
+  color: #f8e3b0;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+
+.match-card.searching .match-change-chip {
+  opacity: 0.4;
+}
+
+/* Bigger, easier-to-tap primary dungeon entry button */
+#dnd-lobby-app .btn-match-action {
+  min-height: clamp(50px, 8.2vh, 60px);
+  padding: 7px 12px;
+}
+
+/* Bottom bar with safe-area padding so right-corner hamburger is never trapped in bezel */
+.lobby-bottom-bar {
+  z-index: 30;
+  height: auto;
+  min-height: clamp(54px, 10.5vh, 70px);
+  padding:
+    0
+    max(18px, env(safe-area-inset-right))
+    env(safe-area-inset-bottom)
+    max(18px, env(safe-area-inset-left));
+  grid-template-columns: 1fr 64px;
+  gap: 6px;
+}
+
+#dnd-lobby-app .bottom-corner-btn {
+  position: relative;
+  min-width: 58px;
+  min-height: 48px;
+  background: rgba(34, 29, 44, 0.85);
+  border: 1.5px solid #5c4b3f;
+  border-radius: 7px;
+  margin: 4px 0;
+  color: #f1f5f9;
+  box-shadow: 0 2px 0 #090d14;
+}
+
+#dnd-lobby-app .bottom-corner-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px -10px;
+  pointer-events: auto;
+}
+
+#dnd-lobby-app .bottom-corner-btn:active,
+#dnd-lobby-app .bottom-corner-btn.is-pressed {
+  background: var(--panel-hover);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+@media (max-height: 460px) {
+  .lobby-top-bar {
+    padding:
+      max(6px, env(safe-area-inset-top))
+      max(16px, env(safe-area-inset-right))
+      0
+      max(16px, env(safe-area-inset-left));
+  }
+  .lobby-middle {
+    padding:
+      4px
+      max(16px, env(safe-area-inset-right))
+      6px
+      max(16px, env(safe-area-inset-left));
+  }
+  #dnd-lobby-app .hud-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .top-right-hud {
+    gap: 8px;
+  }
+  .match-card {
+    width: 212px;
+    padding: 13px 10px 9px;
+    gap: 7px;
+  }
+  .match-dungeon-thumb {
+    height: clamp(58px, 16vh, 84px);
+  }
+  #dnd-lobby-app .btn-match-action {
+    min-height: 46px;
+    padding: 5px 10px;
+  }
+  #dnd-lobby-app .btn-match-action .main-lbl {
+    font-size: 14.5px;
+  }
+  .lobby-bottom-bar {
+    height: auto;
+    min-height: 52px;
+    padding:
+      0
+      max(16px, env(safe-area-inset-right))
+      env(safe-area-inset-bottom)
+      max(16px, env(safe-area-inset-left));
+    grid-template-columns: 1fr 58px;
+  }
+  #dnd-lobby-app .bottom-corner-btn {
+    min-width: 54px;
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 360px) {
+  .match-dungeon-thumb {
+    height: 48px;
+  }
+  #dnd-lobby-app .btn-match-action {
+    min-height: 42px;
+  }
+}
+

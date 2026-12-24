@@ -77,10 +77,31 @@ window.Abyss.Lobby.App = (function () {
 
 
   // ===== FULLSCREEN + LANDSCAPE LOCK HELPER =====
+  let wasFullscreenActive = false;
+  let userDisabledFullscreen = false;
+  let intentionalFsExitUntil = 0;
+
+  function isFullscreenNow() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+  }
+
+  function isFullscreenSupported() {
+    return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
+  }
+
+  function isStandaloneMode() {
+    return !!(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  }
+
+  function markIntentionalFsExit() {
+    intentionalFsExitUntil = performance.now() + 1200;
+  }
+
   function requestFullscreenAndLandscape() {
+    userDisabledFullscreen = false;
     const docEl = document.documentElement;
     const reqFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen;
-    if (reqFs && !document.fullscreenElement && !document.webkitFullscreenElement) {
+    if (reqFs && !isFullscreenNow()) {
       try {
         const p = reqFs.call(docEl);
         if (p && typeof p.then === 'function') {
@@ -105,6 +126,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function exitFullscreenSafe() {
+    markIntentionalFsExit();
     try {
       if (document.fullscreenElement && document.exitFullscreen) {
         document.exitFullscreen().catch(() => {});
@@ -114,21 +136,44 @@ window.Abyss.Lobby.App = (function () {
     } catch (_) {}
   }
 
-  // Automatically re-enter Fullscreen + Landscape AFTER user click completes (never intercept pointerdown!)
+  // Handle unexpected Fullscreen exit (show Exit/Return prompt) + click auto-restore fallback
   function bindFullscreenAutoRestore() {
-    const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
-    if (!canFs) return;
+    if (!isFullscreenSupported()) return;
 
-    const tryRestore = (e) => {
-      if (allowBrowserExit) return;
+    const onFullscreenChange = () => {
+      const nowFs = isFullscreenNow();
+      if (nowFs) {
+        wasFullscreenActive = true;
+        userDisabledFullscreen = false;
+        return;
+      }
+      if (!wasFullscreenActive) return;
+      wasFullscreenActive = false;
+
+      // Skip prompt on intentional exit, login screen, keyboard typing, or dungeon entry loading
+      if (allowBrowserExit || userDisabledFullscreen) return;
+      if (performance.now() < intentionalFsExitUntil) return;
       if (currentScreenId === 'screen-login') return;
       if (isExitConfirmOpen()) return;
+      if (document.body.classList.contains('chat-typing')) return;
+      if (performance.now() - lastChatActionAt < 900) return;
+      if (state && state.isEnteringDungeon) return;
+
+      openExitConfirmModal();
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+    const tryRestore = (e) => {
+      if (allowBrowserExit || userDisabledFullscreen) return;
+      if (currentScreenId === 'screen-login') return;
+      if (isExitConfirmOpen()) return;
+      if (document.body.classList.contains('chat-typing')) return;
 
       const t = e && e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-
-      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
-      if (isFs) return;
+      if (isFullscreenNow()) return;
 
       const now = Date.now();
       if (now - lastFsAttemptAt < 800) return;
@@ -309,6 +354,15 @@ window.Abyss.Lobby.App = (function () {
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
     if (cornerVer) cornerVer.textContent = `BUILD ${appVer}`;
+
+    const loginNote = document.querySelector('#screen-login .login-footnote');
+    if (loginNote) {
+      if (isStandaloneMode()) {
+        loginNote.textContent = '※ 홈 화면 전체화면 앱 모드로 실행 중입니다.';
+      } else if (!isFullscreenSupported()) {
+        loginNote.textContent = "※ 아이폰은 Safari 공유(□↑) → '홈 화면에 추가' 후 가로로 돌리면 전체화면으로 플레이됩니다.";
+      }
+    }
 
     bindEntryEvents();
     bindLobbyEvents();
@@ -639,9 +693,13 @@ window.Abyss.Lobby.App = (function () {
     bindReliableTap(btnNo, () => {
       sfx.click();
       closeExitConfirmModal();
-      // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen on Back!
-      if (currentScreenId !== 'screen-login') {
+      // Restore fullscreen & landscape immediately on user tap if OS exited fullscreen
+      if (currentScreenId !== 'screen-login' || document.body.classList.contains('in-dungeon')) {
+        userDisabledFullscreen = false;
         requestFullscreenAndLandscape();
+        if (document.body.classList.contains('in-dungeon') && window.Abyss && window.Abyss.Engine && typeof window.Abyss.Engine.updateViewportLayout === 'function') {
+          setTimeout(() => window.Abyss.Engine.updateViewportLayout(), 120);
+        }
       }
     });
 
@@ -1334,12 +1392,18 @@ window.Abyss.Lobby.App = (function () {
       showToast('우편 보상 +500 골드를 수령했습니다.');
     },
     enterFullscreen() {
+      userDisabledFullscreen = false;
       requestFullscreenAndLandscape();
+    },
+    exitFullscreen() {
+      userDisabledFullscreen = true;
+      exitFullscreenSafe();
     },
     notify(msg) {
       showToast(msg);
     },
     logout() {
+      markIntentionalFsExit();
       cancelSearch(true);
       showScreen('screen-login');
       showToast('가상 로그아웃되었습니다.');

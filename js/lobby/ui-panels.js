@@ -404,7 +404,11 @@ window.Abyss.Lobby.Panels = (function () {
   function openSettingsModal(state, actions) {
     const { sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
+    const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
+    const isStandalone = !!(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
     const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+    const fsLabel = isStandalone ? '앱 전체화면 중' : (!canFs ? '사용법 보기' : (isFs ? '해제' : '전체화면'));
+
     backdrop.innerHTML = `
       <div class="modal-box compact">
         <div class="modal-header">
@@ -421,8 +425,8 @@ window.Abyss.Lobby.Panels = (function () {
             </div>
             <div class="setting-row">
               <span>전체화면 전환</span>
-              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;">
-                ${isFs ? '해제' : '전체화면'}
+              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;" ${isStandalone ? 'disabled' : ''}>
+                ${fsLabel}
               </button>
             </div>
             <div class="setting-row">
@@ -455,9 +459,19 @@ window.Abyss.Lobby.Panels = (function () {
     }, true);
     bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
       sfx.click();
+      if (isStandalone) return;
+      if (!canFs) {
+        closeModal();
+        if (actions.notify) {
+          actions.notify("아이폰은 Safari 공유(□↑) → '홈 화면에 추가' 후 가로로 돌리면 전체화면으로 실행됩니다.");
+        }
+        return;
+      }
       const currentlyFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
       if (!currentlyFs) {
         if (actions.enterFullscreen) actions.enterFullscreen();
+      } else if (actions.exitFullscreen) {
+        actions.exitFullscreen();
       } else {
         if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
         else if (document.webkitExitFullscreen) document.webkitExitFullscreen();

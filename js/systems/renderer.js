@@ -116,6 +116,7 @@ window.Abyss.Systems.Renderer = (function () {
       drawBullets(world.playerBullets, world.enemyBullets);
       drawParticles(world.particles);
       drawChannelingOverlay(localPlayer);
+      drawLootChannelOverlay(localPlayer, world);
       drawFloatTexts(world.floatTexts);
     }
 
@@ -664,8 +665,14 @@ window.Abyss.Systems.Renderer = (function () {
       markers.push({ x: room.boss.x, y: room.boss.y, color: "#ff3355", label: "BOSS" });
     }
     room.chests.forEach((ch) => {
-      if (!ch.opened) {
+      const hasLoot = !ch.opened || (Array.isArray(ch.lootItems) && ch.lootItems.length > 0);
+      if (hasLoot) {
         markers.push({ x: ch.x, y: ch.y, color: ch.locked ? "#ff8296" : "#ffd859", label: ch.locked ? "🔒" : "📦" });
+      }
+    });
+    (room.drops || []).forEach((pile) => {
+      if (pile && pile.isGroundDrop && Array.isArray(pile.lootItems) && pile.lootItems.length > 0) {
+        markers.push({ x: pile.x, y: pile.y, color: "#78e0ff", label: "🎒" });
       }
     });
     Systems.Portal.getPortalsForRoom(room).forEach((pt) => {
@@ -866,22 +873,63 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.restore();
   }
 
+  function drawLootChannelOverlay(p, world) {
+    const rev = Systems.Combat.getActiveRevealState ? Systems.Combat.getActiveRevealState() : null;
+    if (!rev) return;
+    const prog = Math.min(1, rev.progress);
+    const yOff = (p.channeling && p.channeling.active) ? -104 : -76;
+
+    ctx.save();
+    ctx.translate(p.x, p.y + yOff);
+    const bw = 96, bh = 9;
+    ctx.fillStyle = "rgba(10, 8, 22, 0.92)";
+    ctx.strokeStyle = "#f4c96b";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+
+    ctx.fillStyle = "#f4c96b";
+    ctx.fillRect(-bw / 2 + 1.5, -bh / 2 + 1.5, (bw - 3) * prog, bh - 3);
+    ctx.restore();
+  }
+
   function drawChests(room) {
     const remaining = room.enemies.length + (room.boss ? 1 : 0);
     room.chests.forEach((ch) => {
       ctx.save();
       ctx.translate(ch.x, ch.y);
       const img = Systems.Assets.get("chest");
-      const bob = ch.opened || ch.locked ? 0 : Math.sin(ch.pulse) * 3;
+      const lootCount = Array.isArray(ch.lootItems) ? ch.lootItems.length : 0;
+      const isEmpty = ch.opened && lootCount === 0;
+      const bob = isEmpty || ch.locked ? 0 : Math.sin(ch.pulse) * 3;
 
-      if (ch.opened) {
+      if (isEmpty) {
         ctx.globalAlpha = 0.35;
         if (img) ctx.drawImage(img, -28, -28, 56, 56);
         ctx.globalAlpha = 0.8;
         ctx.fillStyle = "#9d92b8";
         ctx.font = "bold 10px sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("열림", 0, -30);
+        ctx.fillText("비어있음", 0, -30);
+        ctx.restore();
+        return;
+      }
+
+      if (ch.opened && lootCount > 0) {
+        ctx.shadowColor = "#ffd85e";
+        ctx.shadowBlur = 16;
+        if (img) ctx.drawImage(img, -33, -33 + bob, 66, 66);
+        else { ctx.fillStyle = "#e0a52c"; ctx.fillRect(-20, -14, 40, 28); }
+        ctx.shadowBlur = 0;
+
+        ctx.font = "bold 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#000";
+        const lbl = `전리품 (${lootCount})`;
+        ctx.strokeText(lbl, 0, -36);
+        ctx.fillStyle = "#ffe58a";
+        ctx.fillText(lbl, 0, -36);
         ctx.restore();
         return;
       }
@@ -1089,15 +1137,20 @@ window.Abyss.Systems.Renderer = (function () {
 
     const curWorld = Systems.Combat.getWorld();
     const frozenIntro = !!(curWorld && curWorld.intro && curWorld.intro.active);
-    const bob = frozenIntro ? 0 : Math.sin(e.animPhase) * (e.typeKey === "bat" ? 6 : 2.5);
+    const isSlime = e.typeKey === "slime";
+    const bounce = frozenIntro ? 0 : Math.sin(e.animPhase);
+    const bob = frozenIntro ? 0 : (isSlime ? -Math.max(0, -bounce) * 5.5 : bounce * (e.typeKey === "bat" ? 6 : 2.5));
     ctx.save();
     ctx.translate(0, bob);
+    if (isSlime && !frozenIntro) {
+      ctx.scale(1 + bounce * 0.08, 1 - bounce * 0.08);
+    }
 
-    const customSprite = Systems.Assets.get("monster_" + e.typeKey);
+    const customSprite = (e.spriteKey && Systems.Assets.get(e.spriteKey)) || Systems.Assets.get("monster_" + e.typeKey);
     if (customSprite) {
       if (e.hitFlash > 0) ctx.filter = "brightness(2.3)";
-      const sz = e.radius * 2.6;
-      ctx.drawImage(customSprite, -sz / 2, -sz / 2, sz, sz);
+      const sz = e.radius * (isSlime ? 2.85 : 2.6);
+      ctx.drawImage(customSprite, -sz / 2, -sz / 2 - (isSlime ? 4 : 0), sz, sz);
     } else {
       drawFantasyMonsterVector(e, time);
     }
@@ -1129,7 +1182,21 @@ window.Abyss.Systems.Renderer = (function () {
     const main = flash ? "#ffffff" : e.primaryColor;
     const acc = flash ? "#ffffff" : e.accentColor;
 
-    if (e.typeKey === "skeleton_warrior" || e.typeKey === "skeleton_archer") {
+    if (e.typeKey === "slime") {
+      ctx.fillStyle = main;
+      ctx.strokeStyle = "#162918";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 2, r * 0.88, Math.PI, 0);
+      ctx.quadraticCurveTo(r * 0.95, r * 0.82, 0, r * 0.82);
+      ctx.quadraticCurveTo(-r * 0.95, r * 0.82, -r * 0.88, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffe86b";
+      ctx.beginPath(); ctx.arc(-r * 0.28, -r * 0.08, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.28, -r * 0.08, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else if (e.typeKey === "skeleton_warrior" || e.typeKey === "skeleton_archer") {
       ctx.fillStyle = "#2b2538";
       ctx.beginPath(); ctx.arc(0, 3, r * 0.65, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = main;
@@ -1258,28 +1325,59 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawDrops(drops) {
-    drops.forEach((d) => {
+    (drops || []).forEach((pile) => {
+      if (!pile || !pile.isGroundDrop || !Array.isArray(pile.lootItems) || pile.lootItems.length === 0) return;
+
+      // 내용물과 상관없이 모든 바닥 전리품을 동일한 가방 모양으로 렌더링
+      const bagCol = "#e6b85c";
+      const bob = Math.sin(pile.pulse || 0) * 2.5;
+
       ctx.save();
-      ctx.translate(d.x, d.y + Math.sin(d.bob) * 4);
-      if (d.kind === "gold") {
-        ctx.shadowColor = "#ffd447"; ctx.shadowBlur = 10;
-        ctx.fillStyle = "#ffd84d";
-        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-      } else if (d.kind === "potion") {
-        ctx.shadowColor = "#ff4b64"; ctx.shadowBlur = 12;
-        ctx.fillStyle = "#ff4b64";
-        ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
-      } else if (d.kind === "item") {
-        const col = Config.RARITIES[d.payload.rarity]?.color || "#fff";
-        const beam = ctx.createLinearGradient(0, 0, 0, -52);
-        beam.addColorStop(0, col); beam.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = beam; ctx.globalAlpha = 0.55;
-        ctx.fillRect(-7, -52, 14, 52);
-        ctx.globalAlpha = 1;
-        ctx.shadowColor = col; ctx.shadowBlur = 14;
-        ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(pile.x, pile.y);
+
+      // 바닥 그림자
+      ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 21, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 통일된 가방 발광 테두리 링
+      ctx.strokeStyle = bagCol;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 11, 22, 9.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 통일된 가방 PNG 스프라이트
+      const bagImg = Systems.Assets.get("loot_bag");
+      ctx.shadowColor = bagCol;
+      ctx.shadowBlur = 10;
+      if (bagImg) {
+        ctx.drawImage(bagImg, -20, -24 + bob, 40, 40);
+      } else {
+        // 이미지 로딩 전 폴백 가방 도형
+        ctx.fillStyle = "#7a4a24";
+        ctx.strokeStyle = "#e6b85c";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-14, -14 + bob, 28, 26, 6);
+        ctx.fill();
+        ctx.stroke();
       }
+      ctx.shadowBlur = 0;
+
+      // 전리품 개수 라벨
+      const lbl = `전리품 (${pile.lootItems.length})`;
+      ctx.font = "bold 10.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#000";
+      ctx.strokeText(lbl, 0, -28);
+      ctx.fillStyle = "#ffe59e";
+      ctx.fillText(lbl, 0, -28);
+
       ctx.restore();
     });
   }

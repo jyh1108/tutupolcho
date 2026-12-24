@@ -880,6 +880,14 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('hud-gold').textContent = state.gold.toLocaleString();
     document.getElementById('hud-gem').textContent = state.gem.toLocaleString();
     document.getElementById('mail-dot').classList.toggle('hidden', state.mailClaimed);
+    const pn = window.Abyss && window.Abyss.Data && window.Abyss.Data.PatchNotes;
+    const patchVerEl = document.getElementById('lobby-patch-ver');
+    const patchDotEl = document.getElementById('lobby-patch-dot');
+    if (pn && patchVerEl) patchVerEl.textContent = pn.CURRENT_VERSION;
+    if (pn && patchDotEl && window.Abyss.Systems && window.Abyss.Systems.Storage) {
+      const ps = window.Abyss.Systems.Storage.get();
+      patchDotEl.classList.toggle('hidden', ps.lastSeenPatch === pn.CURRENT_VERSION);
+    }
 
     document.getElementById('match-dungeon-thumb').src = ASSETS.dungeons[dungeon.id];
     document.getElementById('match-dungeon-name').textContent = dungeon.name;
@@ -1033,13 +1041,13 @@ window.Abyss.Lobby.App = (function () {
     lootList.forEach(item => {
       if (!item || item.isSkillBook) return;
       const gradeMap = {
-        common: 'common', rare: 'rare', epic: 'epic', legendary: 'legendary', mythic: 'mythic'
+        common: 'common', uncommon: 'uncommon', rare: 'rare', epic: 'epic', legendary: 'legendary', mythic: 'mythic'
       };
       const glyphMap = {
         weapon: 'WPN', armor: 'ARM', ring: 'RNG', relic: 'RLC'
       };
       const colorMap = {
-        common: '#cbd5e1', rare: '#38bdf8', epic: '#a855f7', legendary: '#f5b82e', mythic: '#ff4769'
+        common: '#cbd5e1', uncommon: '#22c55e', rare: '#38bdf8', epic: '#a855f7', legendary: '#f5b82e', mythic: '#ff4769'
       };
       const entry = {
         id: 'loot_' + (item.uid || Date.now() + Math.random()),
@@ -1221,6 +1229,13 @@ window.Abyss.Lobby.App = (function () {
       sfx.click();
       Panels.openMailModal(state, panelActions);
     });
+    const patchBtn = document.getElementById('btn-lobby-patchnotes');
+    if (patchBtn) {
+      patchBtn.addEventListener('click', () => {
+        sfx.click();
+        Panels.openPatchNotesModal();
+      });
+    }
     document.getElementById('btn-settings').addEventListener('click', () => {
       sfx.click();
       Panels.openSettingsModal(state, panelActions);

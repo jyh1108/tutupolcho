@@ -919,6 +919,7 @@ html, body {
 .result-stats, .loot-box { background: rgba(10, 7, 20, 0.72); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; margin: 8px 0; font-size: 12px; line-height: 1.65; }
 
 .rarity-common { border-color: #9ba3b5 !important; }
+.rarity-uncommon { border-color: #22c55e !important; }
 .rarity-rare { border-color: #4aa8ff !important; }
 .rarity-epic { border-color: #c25bff !important; }
 .rarity-legendary { border-color: #ffbd38 !important; }
@@ -1796,4 +1797,1508 @@ body.in-dungeon .potion-btn {
 }
 body.in-dungeon .potion-btn .skill-icon {
   font-size: 19px;
+}
+
+
+/* =========================================================
+   v12.1 TREASURE CHEST MANUAL LOOT PANEL & GRADE CHANNELING
+   ========================================================= */
+.chest-loot-panel {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 312px;
+  max-height: 224px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 9px;
+  background: linear-gradient(180deg, rgba(22, 18, 30, 0.95) 0%, rgba(12, 10, 18, 0.96) 100%);
+  border: 1.8px solid #c59b48;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 224, 150, 0.16);
+  pointer-events: auto;
+  z-index: 22;
+}
+
+.chest-loot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #f4c96b;
+}
+
+.chest-loot-head-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chest-bag-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(34, 28, 48, 0.92);
+  border: 1px solid rgba(197, 155, 72, 0.5);
+  color: #e6ddf5;
+  white-space: nowrap;
+}
+
+.chest-bag-badge.is-full {
+  background: rgba(125, 20, 38, 0.95);
+  border-color: #ff5c72;
+  color: #ffe2e7;
+}
+
+.chest-close-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #9b7834;
+  background: #241b35;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.chest-loot-status {
+  display: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 6px;
+  line-height: 1.3;
+}
+.chest-loot-status.show { display: block; }
+.chest-loot-status.type-info {
+  background: rgba(35, 28, 56, 0.82);
+  color: #d8cef2;
+  border: 1px solid rgba(160, 140, 210, 0.35);
+}
+.chest-loot-status.type-channeling {
+  background: rgba(24, 52, 74, 0.88);
+  color: #9ceeff;
+  border: 1px solid rgba(80, 210, 255, 0.55);
+}
+.chest-loot-status.type-success {
+  background: rgba(20, 68, 42, 0.88);
+  color: #8effb4;
+  border: 1px solid rgba(72, 224, 130, 0.55);
+}
+.chest-loot-status.type-warn {
+  background: rgba(94, 54, 16, 0.9);
+  color: #ffd58a;
+  border: 1px solid rgba(255, 185, 72, 0.55);
+}
+.chest-loot-status.type-error {
+  background: rgba(118, 20, 36, 0.94);
+  color: #ffd2d9;
+  border: 1px solid #ff5c72;
+}
+
+.chest-loot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.chest-loot-row {
+  background: rgba(14, 11, 22, 0.92);
+  border: 1.4px solid #443a63;
+  border-radius: 8px;
+  padding: 6px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.chest-loot-row.channeling {
+  box-shadow: 0 0 12px rgba(244, 201, 107, 0.32);
+}
+
+.chest-loot-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.chest-loot-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.chest-loot-name {
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chest-grade-pill {
+  font-size: 8.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid;
+  flex-shrink: 0;
+}
+
+.chest-loot-stat {
+  font-size: 9.5px;
+  color: #b7accf;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chest-take-btn {
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid #f4c96b;
+  background: linear-gradient(180deg, #4b386b, #291e3e);
+  color: #ffe69c;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.chest-take-btn:active { transform: scale(0.95); }
+
+.chest-take-btn.is-channeling {
+  border-color: #ff6e7f;
+  background: rgba(128, 22, 40, 0.92);
+  color: #ffdce1;
+}
+
+.chest-take-btn.is-full {
+  border-color: #ff5c72;
+  background: rgba(96, 18, 30, 0.88);
+  color: #ffb8c3;
+}
+
+.chest-take-btn.is-disabled {
+  border-color: #4c4362;
+  background: #231e30;
+  color: #867b9e;
+  cursor: not-allowed;
+}
+
+.chest-chan-track {
+  position: relative;
+  height: 14px;
+  background: #140f20;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.chest-chan-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.05s linear;
+}
+
+.chest-chan-txt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+
+
+/* =========================================================
+   v12.2 MANUAL '상자 열기' INTERACT BUTTON
+   ========================================================= */
+.open-chest-btn {
+  position: absolute;
+  bottom: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid #ffe49c;
+  background: linear-gradient(180deg, #e5b34b 0%, #a8711c 100%);
+  color: #1a1003;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), 0 0 18px rgba(244, 201, 107, 0.52);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 24;
+  white-space: nowrap;
+  animation: chestBtnPulse 1.5s ease-in-out infinite;
+}
+
+.open-chest-btn:active {
+  transform: translateX(-50%) scale(0.94);
+}
+
+.open-chest-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+@keyframes chestBtnPulse {
+  0%, 100% {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72), 0 0 14px rgba(244, 201, 107, 0.45);
+  }
+  50% {
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.75), 0 0 24px rgba(255, 224, 130, 0.85);
+  }
+}
+
+
+/* =========================================================
+   v12.3 SPLIT CHEST LOOT (LEFT) + MY BAG (RIGHT) & SEQUENTIAL REVEAL
+   ========================================================= */
+.chest-loot-panel {
+  top: 46px;
+  width: 576px;
+  max-width: calc(100% - 28px);
+  max-height: 292px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.chest-reveal-summary {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(44, 34, 66, 0.92);
+  border: 1px solid rgba(244, 201, 107, 0.5);
+  color: #ffe39c;
+  white-space: nowrap;
+}
+
+.chest-split-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+
+.chest-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  max-height: 212px;
+  background: rgba(9, 7, 15, 0.62);
+  border: 1px solid rgba(197, 155, 72, 0.28);
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.chest-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #f4c96b;
+  flex-shrink: 0;
+}
+
+.chest-col-head small {
+  font-size: 8.5px;
+  font-weight: 700;
+  color: #9e93b8;
+  white-space: nowrap;
+}
+
+.chest-col .chest-loot-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 176px;
+  overflow-y: auto;
+}
+
+.chest-loot-row.is-searching {
+  border-color: #f4c96b !important;
+  background: rgba(28, 22, 42, 0.94);
+  box-shadow: 0 0 10px rgba(244, 201, 107, 0.2);
+}
+
+.chest-loot-row.is-queued {
+  border-color: #362e4b !important;
+  opacity: 0.72;
+}
+
+.chest-loot-name.unknown-name {
+  color: #c8bfe0;
+}
+
+.chest-q-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  background: rgba(244, 201, 107, 0.16);
+  border: 1px solid rgba(244, 201, 107, 0.65);
+  color: #ffe394;
+  font-size: 10.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.chest-wait-pill {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #231d33;
+  border: 1px solid #493e66;
+  color: #9e93b8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.chest-wait-pill.searching {
+  background: rgba(88, 62, 18, 0.85);
+  border-color: #f4c96b;
+  color: #ffe69c;
+}
+
+.chest-chan-fill.reveal-fill {
+  background: linear-gradient(90deg, #c98a26, #ffe078);
+}
+
+.chest-bag-empty {
+  font-size: 10px;
+  color: #998eb5;
+  text-align: center;
+  padding: 24px 8px;
+  line-height: 1.5;
+}
+
+.chest-bag-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.chest-mini-equip-btn,
+.chest-mini-drop-btn {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chest-mini-equip-btn {
+  border: 1px solid #59c98d;
+  background: rgba(24, 72, 48, 0.92);
+  color: #9effc7;
+}
+
+.chest-mini-drop-btn {
+  border: 1px solid #d97a4a;
+  background: rgba(78, 34, 22, 0.92);
+  color: #ffd0b5;
+}
+
+.chest-mini-equip-btn:active,
+.chest-mini-drop-btn:active {
+  transform: scale(0.94);
+}
+
+.cmp-tag {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+}
+.cmp-tag.up { color: #5ef28f; }
+.cmp-tag.down { color: #ff7082; }
+.cmp-tag.eq { color: #a89ec0; }
+
+
+/* =========================================================
+   v12.4 FIXED-LAYOUT CHEST PANEL (ZERO JITTER) & POTION USE BUTTON
+   ========================================================= */
+.chest-loot-panel {
+  top: 48px;
+  width: 576px;
+  max-width: calc(100% - 28px);
+  height: 276px;
+  min-height: 276px;
+  max-height: 276px;
+  padding: 8px 10px;
+  gap: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.chest-loot-header {
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.chest-split-body {
+  flex: 1;
+  min-height: 0;
+  height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.chest-col {
+  height: 100%;
+  max-height: none;
+  min-height: 0;
+  overflow: hidden;
+  padding: 6px;
+  gap: 6px;
+}
+
+.chest-col-head {
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.chest-col .chest-loot-list {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  height: 0;
+  overflow-y: auto;
+  gap: 5px;
+}
+
+/* 모든 상자/가방 칸을 동일한 고정 높이(52px)로 맞춰 탐색 중 흔들림 완전 차단 */
+.chest-loot-row {
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  flex-shrink: 0;
+  padding: 6px 8px;
+  gap: 0;
+  justify-content: center;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.chest-loot-row-top {
+  height: 100%;
+  align-items: center;
+}
+
+.chest-loot-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* 숫자 없이 깔끔하게 차오르는 인라인 탐색 게이지 */
+.chest-chan-track.inline-gauge {
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(14, 10, 24, 0.95);
+  border: 1px solid rgba(244, 201, 107, 0.42);
+}
+
+.chest-mini-use-btn {
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid #ff7287;
+  background: rgba(108, 22, 42, 0.92);
+  color: #ffd6dd;
+}
+
+.chest-mini-use-btn:active {
+  transform: scale(0.94);
+}
+
+.bag-item-btn.potion-use-btn {
+  border-color: #ff7287;
+  background: rgba(108, 22, 42, 0.92);
+  color: #ffd6dd;
+}
+
+
+/* =========================================================
+   v12.5 CHARACTER PAPER-DOLL EQUIPMENT & 8x5 SPATIAL GRID BAG
+   ========================================================= */
+.inv-split-modal {
+  width: 704px !important;
+  max-width: 704px !important;
+  height: 392px !important;
+  max-height: 392px !important;
+  padding: 10px 12px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, #1d1633 0%, #100c1f 100%);
+}
+
+.inv-top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.inv-char-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.inv-char-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.inv-char-lv {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #e5a93c;
+  color: #1a0f02;
+}
+
+.inv-gold-pill {
+  font-size: 11px;
+  font-weight: 800;
+  color: #f4c96b;
+  background: rgba(14, 10, 26, 0.85);
+  border: 1px solid rgba(244, 201, 107, 0.45);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.inv-split-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 306px 1fr;
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* === Left: Character Paper-Doll Pane === */
+.inv-paperdoll-pane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(11, 8, 22, 0.72);
+  border: 1.5px solid rgba(197, 155, 72, 0.4);
+  border-radius: 12px;
+  padding: 8px;
+  min-height: 0;
+}
+
+.paperdoll-main {
+  display: grid;
+  grid-template-columns: 58px 1fr 58px;
+  gap: 6px;
+  height: 204px;
+  flex-shrink: 0;
+}
+
+.paperdoll-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.paperdoll-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  background: radial-gradient(circle at 50% 52%, rgba(92, 52, 168, 0.34) 0%, rgba(16, 12, 28, 0.9) 76%);
+  border: 1px solid rgba(185, 118, 255, 0.28);
+  border-radius: 10px;
+  padding: 5px 4px;
+  overflow: hidden;
+}
+
+.paperdoll-cp-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffe294;
+  background: rgba(16, 11, 30, 0.86);
+  border: 1px solid rgba(244, 201, 107, 0.45);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.paperdoll-cp-pill strong {
+  color: #fff3c2;
+  font-size: 11px;
+}
+
+.paperdoll-stage {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.paperdoll-pedestal {
+  position: absolute;
+  bottom: 8px;
+  width: 96px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(195, 110, 255, 0.72);
+  background: radial-gradient(circle, rgba(165, 80, 255, 0.35), transparent 72%);
+  box-shadow: 0 0 16px rgba(185, 86, 255, 0.55);
+}
+
+#inv-char-img {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.75));
+}
+
+.paperdoll-stats-mini {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px 4px;
+  background: rgba(10, 7, 20, 0.82);
+  border-radius: 6px;
+  padding: 3px 5px;
+  font-size: 9px;
+  color: #bfb5db;
+  text-align: center;
+}
+.paperdoll-stats-mini strong {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.paperdoll-bottom-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+/* Paper-doll individual equipment slot */
+.pd-slot {
+  position: relative;
+  height: 64px;
+  border-radius: 9px;
+  border: 1.8px solid rgba(110, 96, 150, 0.45);
+  background: rgba(18, 14, 30, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
+}
+
+.pd-slot.empty {
+  border-style: dashed;
+  border-color: rgba(120, 108, 158, 0.42);
+  background: rgba(13, 10, 22, 0.68);
+  cursor: default;
+}
+
+.pd-slot.filled:hover {
+  box-shadow: 0 0 12px rgba(244, 201, 107, 0.35);
+}
+.pd-slot.filled:active {
+  transform: scale(0.95);
+}
+
+.pd-empty-icon {
+  font-size: 20px;
+  opacity: 0.25;
+  filter: grayscale(0.8);
+}
+
+.pd-item-icon {
+  font-size: 24px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.7));
+}
+
+.pd-slot-label {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #8b80a8;
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-slot-label.filled {
+  background: rgba(10, 7, 18, 0.72);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.pd-enh-badge {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #ffe285;
+  text-shadow: 0 1px 2px #000;
+}
+
+.pd-up-mini {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1px solid #f4c96b;
+  background: rgba(58, 42, 16, 0.92);
+  color: #ffe38f;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 3;
+}
+.pd-up-mini:active { transform: scale(0.9); }
+
+.inv-feedback-bar {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  border-radius: 6px;
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(24, 19, 40, 0.9);
+  color: #c8bfe2;
+  border: 1px solid rgba(150, 130, 200, 0.28);
+}
+.inv-feedback-bar.type-success {
+  background: rgba(18, 66, 40, 0.9);
+  color: #8effb4;
+  border-color: rgba(74, 224, 132, 0.55);
+}
+.inv-feedback-bar.type-error {
+  background: rgba(112, 20, 36, 0.92);
+  color: #ffd0d8;
+  border-color: #ff5c72;
+}
+
+/* === Right: 8x5 Spatial Grid Backpack Pane === */
+.inv-bag-pane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  background: rgba(11, 8, 22, 0.72);
+  border: 1.5px solid rgba(197, 155, 72, 0.4);
+  border-radius: 12px;
+  padding: 8px 9px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.inv-bag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.inv-bag-title {
+  font-size: 12px;
+  font-weight: 900;
+  color: #f4c96b;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.inv-bag-cap {
+  font-size: 10px;
+  font-weight: 800;
+  color: #d8cef2;
+  background: rgba(28, 22, 46, 0.95);
+  border: 1px solid rgba(197, 155, 72, 0.45);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+.inv-bag-cap.is-full {
+  background: rgba(120, 20, 36, 0.95);
+  border-color: #ff5c72;
+  color: #ffd6dd;
+}
+
+.spatial-grid-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.spatial-bag-grid {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.grid-bg-cell {
+  position: absolute;
+  border-radius: 6px;
+  background: rgba(18, 15, 30, 0.92);
+  border: 1px solid rgba(116, 102, 156, 0.34);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.grid-item-tile {
+  position: absolute;
+  border-radius: 7px;
+  border: 1.8px solid #8a7cb0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.08s ease, box-shadow 0.12s ease;
+  z-index: 2;
+}
+
+.grid-item-tile:active {
+  transform: scale(0.96);
+}
+
+.grid-item-tile.selected {
+  box-shadow: 0 0 0 2px #fff2a8, 0 0 14px rgba(255, 214, 96, 0.65);
+  z-index: 4;
+}
+
+.tile-icon {
+  line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.78));
+}
+
+.tile-name {
+  margin-top: 2px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  max-width: 96%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+
+.tile-size {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 8px;
+  font-weight: 900;
+  color: rgba(242, 236, 255, 0.82);
+  background: rgba(8, 6, 16, 0.62);
+  padding: 0 3px;
+  border-radius: 3px;
+  line-height: 1.25;
+}
+
+.tile-enh {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-size: 8px;
+  font-weight: 900;
+  color: #ffe27a;
+  text-shadow: 0 1px 2px #000;
+}
+
+.inv-bag-footer {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 12, 26, 0.85);
+  border: 1px solid rgba(150, 130, 200, 0.25);
+  border-radius: 6px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.bag-action-hint {
+  font-size: 9.5px;
+  color: #a89ec0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* === Chest Loot Panel (Left Loot List + Right 8x5 Spatial Grid) === */
+.chest-loot-panel {
+  top: 42px;
+  width: 656px;
+  max-width: calc(100% - 20px);
+  height: 294px;
+  min-height: 294px;
+  max-height: 294px;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.chest-split-body {
+  grid-template-columns: 292px 1fr;
+  gap: 8px;
+}
+
+.chest-sort-btn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(197, 155, 72, 0.65);
+  background: rgba(36, 28, 56, 0.92);
+  color: #ffe39c;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.chest-sort-btn:active { transform: scale(0.95); }
+
+.chest-bag-action-bar {
+  height: 26px;
+  min-height: 26px;
+  max-height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px;
+  background: rgba(16, 12, 28, 0.92);
+  border: 1px solid rgba(197, 155, 72, 0.35);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bag-sel-info {
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bag-sel-info small {
+  color: #b7accf;
+  font-weight: 700;
+}
+
+.loot-size-pill {
+  display: inline-block;
+  font-size: 8.5px;
+  font-weight: 900;
+  color: #e6ddf5;
+  background: rgba(44, 36, 68, 0.95);
+  border: 1px solid rgba(165, 148, 212, 0.45);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-right: 2px;
+}
+
+
+/* =========================================================
+   v12.6 DUAL SPATIAL GRID CHEST, DRAG-AND-DROP, ITEM DETAIL & PNG ICONS
+   ========================================================= */
+
+/* 전리품 창: 화면 중앙 안전 영역 안에 완전히 들어오도록 위치·크기 조정 (상단 잘림 해결) */
+.chest-loot-panel {
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 656px !important;
+  max-width: calc(100% - 20px) !important;
+  height: 296px !important;
+  min-height: 296px !important;
+  max-height: calc(100% - 40px) !important;
+  padding: 8px 10px !important;
+  gap: 6px !important;
+  z-index: 36 !important;
+}
+
+.chest-split-body {
+  grid-template-columns: 248px 1fr !important;
+  gap: 8px !important;
+}
+
+.chest-col-foot {
+  height: 20px;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 11, 24, 0.85);
+  border: 1px solid rgba(150, 130, 200, 0.22);
+  border-radius: 5px;
+  padding: 0 6px;
+  flex-shrink: 0;
+}
+
+/* PNG 아이템 이미지 (페이퍼돌 슬롯 & 격자 타일) */
+.pd-item-png {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
+}
+
+.pd-empty-png {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  opacity: 0.22;
+  filter: grayscale(1) brightness(1.35);
+  pointer-events: none;
+}
+
+.grid-item-tile {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.tile-png-img {
+  width: 78%;
+  height: 70%;
+  max-width: calc(100% - 6px);
+  max-height: calc(100% - 14px);
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.82));
+}
+
+.grid-item-tile:not(:has(.tile-name)) .tile-png-img {
+  width: 84%;
+  height: 84%;
+  max-height: calc(100% - 4px);
+}
+
+/* 상자 격자 내 미확인(?) 및 탐색 로딩 타일 */
+.chest-mystery-tile {
+  border-color: #4b4166 !important;
+  background: rgba(17, 14, 28, 0.94) !important;
+  cursor: default;
+}
+
+.chest-mystery-tile.is-searching {
+  border-color: #f4c96b !important;
+  background: radial-gradient(circle, rgba(96, 70, 24, 0.45) 0%, rgba(18, 14, 30, 0.96) 80%) !important;
+  box-shadow: 0 0 12px rgba(244, 201, 107, 0.35);
+}
+
+.chest-mystery-tile.is-queued {
+  opacity: 0.72;
+}
+
+.mystery-q {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffe394;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  line-height: 1;
+}
+
+.tile-reveal-track {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(8, 6, 16, 0.92);
+  border: 1px solid rgba(244, 201, 107, 0.55);
+  overflow: hidden;
+}
+
+.tile-reveal-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #d18d22, #ffe588);
+  transition: width 0.05s linear;
+}
+
+.grid-item-tile.cant-fit {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 86, 112, 0.75), 0 3px 8px rgba(0, 0, 0, 0.65);
+}
+
+.tile-nofit-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 7.5px;
+  font-weight: 900;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(155, 22, 42, 0.94);
+  color: #ffe2e7;
+  z-index: 3;
+}
+
+/* 가방 꾹 눌러 드래그 이동 피드백 */
+.grid-item-tile.dragging-origin {
+  opacity: 0.28;
+  filter: grayscale(0.5);
+}
+
+.grid-drag-ghost {
+  opacity: 0.92;
+  transform: scale(1.05);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85), 0 0 14px rgba(255, 224, 130, 0.6) !important;
+  z-index: 30 !important;
+}
+
+.grid-drop-preview {
+  position: absolute;
+  border-radius: 7px;
+  border: 2px dashed #5ef28f;
+  background: rgba(54, 212, 112, 0.22);
+  pointer-events: none;
+  z-index: 20;
+  box-sizing: border-box;
+}
+
+.grid-drop-preview.invalid {
+  border-color: #ff5c72;
+  background: rgba(235, 58, 86, 0.28);
+}
+
+/* 아이템 상세정보 팝업 */
+.item-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 4, 14, 0.66);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 65;
+  pointer-events: auto;
+}
+
+.item-detail-card {
+  width: 286px;
+  max-width: calc(100% - 28px);
+  background: linear-gradient(180deg, #1f1836 0%, #110d20 100%);
+  border: 2px solid #c59b48;
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.detail-icon-box {
+  width: 54px;
+  height: 54px;
+  border-radius: 9px;
+  border: 1.8px solid #c59b48;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.detail-icon-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8));
+}
+
+.detail-title-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detail-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.detail-rarity-badge,
+.detail-slot-badge,
+.detail-size-badge {
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(170, 154, 214, 0.4);
+  background: rgba(28, 22, 46, 0.92);
+  color: #ddd4f5;
+  white-space: nowrap;
+}
+
+.detail-item-name {
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(10, 8, 19, 0.85);
+  border: 1px solid rgba(160, 142, 210, 0.25);
+  border-radius: 8px;
+  padding: 7px 9px;
+}
+
+.detail-stat-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #bfb5db;
+}
+.detail-stat-line strong {
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.detail-compare-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: #a99ec2;
+  background: rgba(18, 14, 32, 0.88);
+  border: 1px solid rgba(160, 142, 210, 0.22);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail-btn {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.detail-btn:active { transform: scale(0.96); }
+
+.detail-btn.primary {
+  border: 1.5px solid #ffe28c;
+  background: linear-gradient(180deg, #e5b34b 0%, #a56e1a 100%);
+  color: #190e02;
+}
+
+.detail-btn.heal {
+  border: 1.5px solid #ff7c92;
+  background: linear-gradient(180deg, #b82542 0%, #731328 100%);
+  color: #ffe6ea;
+}
+
+.detail-btn.warn {
+  border: 1.5px solid #e0834d;
+  background: rgba(88, 38, 22, 0.94);
+  color: #ffd5bc;
+}
+
+.detail-btn.danger {
+  border: 1.5px solid #ff5c72;
+  background: rgba(98, 18, 32, 0.9);
+  color: #ffc2cc;
+  cursor: not-allowed;
+}
+
+.detail-btn.ghost {
+  flex: 0.65;
+  border: 1px solid #564a78;
+  background: rgba(30, 24, 48, 0.92);
+  color: #d6ccef;
+}
+
+
+/* =========================================================
+   v12.7 INSTANT DRAG GHOST (UNCLIPPED) & PAPER-DOLL DROP ZONES
+   ========================================================= */
+.pd-slot {
+  touch-action: none;
+}
+
+.pd-slot.dragging-origin {
+  opacity: 0.3;
+  filter: grayscale(0.5);
+}
+
+.pd-slot.drop-ready {
+  border-color: #ffe285 !important;
+  box-shadow: 0 0 12px rgba(255, 224, 120, 0.55), inset 0 0 10px rgba(255, 224, 120, 0.22);
+}
+
+.pd-slot.drop-valid,
+.paperdoll-center.drop-valid {
+  border-color: #5ef28f !important;
+  box-shadow: 0 0 16px rgba(94, 242, 143, 0.72), inset 0 0 12px rgba(94, 242, 143, 0.25) !important;
+}
+
+.pd-slot.drop-invalid {
+  border-color: #ff5c72 !important;
+  box-shadow: 0 0 14px rgba(255, 92, 114, 0.72), inset 0 0 10px rgba(255, 92, 114, 0.25) !important;
+}
+
+.inv-bag-pane.drop-zone-hover,
+.spatial-bag-grid.drop-zone-hover {
+  box-shadow: 0 0 0 2px #5ef28f, 0 0 16px rgba(94, 242, 143, 0.45);
+  border-radius: 10px;
+}
+
+.grid-drag-ghost {
+  position: absolute !important;
+  z-index: 95 !important;
+  pointer-events: none !important;
+  opacity: 0.92;
+  transform: scale(1.04);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.85), 0 0 16px rgba(255, 224, 130, 0.65) !important;
+}
+
+
+/* =========================================================
+   v12.9 GOLD COLLECT BUTTON & NON-SHIFTING SPACE SHORTAGE TOAST
+   ========================================================= */
+.chest-gold-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #ffe49c;
+  background: linear-gradient(180deg, #e5b34b 0%, #9f6a16 100%);
+  color: #1a0f02;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(244, 201, 107, 0.35);
+}
+.chest-gold-btn:active {
+  transform: scale(0.95);
+}
+
+.chest-space-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 45;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
+}
+.chest-space-toast.is-error {
+  background: rgba(138, 22, 40, 0.96);
+  border: 1.5px solid #ff647a;
+  color: #ffe2e7;
+}
+.chest-space-toast.is-ok {
+  background: rgba(20, 82, 48, 0.95);
+  border: 1.5px solid #5ef28f;
+  color: #dcffe8;
 }

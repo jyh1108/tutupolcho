@@ -1,2 +1,23 @@
-# tutupolcho
-tuturu x polcho collaboration
+# 심연의 던전: 2D 다크앤다커 PvP 던전 기반 (v3.0 - 1단계)
+
+기존 v2.3에서 **로비 화면을 건드리지 않고**, 2D 다크앤다커 스타일 PvP 던전 기반 구조(1단계)로 확장한 버전입니다.
+
+## 1단계 구현 범위
+1. **6×6 독립 방 던전 (`js/systems/dungeon.js`, `js/systems/room.js`)**
+   - 총 36개 독립 방(0,0 ~ 5,5) 생성, 방마다 몬스터·상자·드롭 상태 영구 유지
+   - 클리어한 방 재입장 시 몬스터가 되살아나지 않음
+2. **포탈 채널링 이동 (`js/systems/portal.js`)**
+   - 방 이동은 포탈에서만 가능하며 `portalSpeed` 스탯에 따라 채널링 시간 변동 (`BASE_CHANNEL_TIME / portalSpeed`)
+   - 채널링 중 이동하거나 피격되면 즉시 취소
+3. **멀티플레이 대비 플레이어 배열 (`js/systems/playerManager.js`)**
+   - `players[]` 배열과 각 플레이어의 `roomId` 상태로 관리
+   - 서로 다른 방에서 시작하는 테스트용 더미 플레이어 1명 배치 (6×6 미니맵에 주황 점으로 표시)
+4. **방 몬스터 전멸 시 상자 잠금 해제**
+   - 방에 몬스터가 남아 있으면 상자에 자물쇠(`🔒 잠김`) 표시 및 개봉 불가
+5. **다크 판타지 기본 몬스터 6종 + 비네임드 엘리트 + 보스방 1개 (`js/data/monsters.js`)**
+   - 해골 전사, 고블린, 좀비, 해골 궁수, 박쥐, 미라 혼합 배치
+   - 비네임드 엘리트(체력·패턴 강화, 고급 아이템 확정 드랍 없음) 가끔 등장
+   - 6×6 맵에 보스방 1개 배치 (리치 / 미노타우로스 기본 공격 구현)
+6. **캐릭터 스탯·장비·인벤토리·스킬 해금 인터페이스 분리 (`js/systems/characterAdapter.js`)**
+   - 공통 데이터 규격 확정 후 `CharacterAdapter.registerProvider(provider)`로 즉시 연동 가능
+   - 스킬 파밍 드롭 제거, 캐릭터 데이터 내 `unlockedSkills` + `skillPoints` 구조 유지

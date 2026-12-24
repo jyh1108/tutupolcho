@@ -92,12 +92,91 @@ window.Abyss.Systems.CharacterAdapter = (function () {
         Systems.Storage.addGold(amount);
       },
 
+      setGold(amount) {
+        if (Systems.Storage.setGold) Systems.Storage.setGold(amount);
+      },
+
+      getBagGoldTotal() {
+        return Systems.Storage.getBagGoldTotal ? Systems.Storage.getBagGoldTotal() : 0;
+      },
+
+      canFitGold(amount) {
+        return Systems.Storage.canFitGold ? Systems.Storage.canFitGold(amount) : { ok: true, canFitAll: true, maxFit: 999999 };
+      },
+
+      canPlaceGoldAt(x, y) {
+        return Systems.Storage.canPlaceGoldAt ? Systems.Storage.canPlaceGoldAt(x, y) : true;
+      },
+
+      addGoldToBag(amount, targetX = null, targetY = null) {
+        return Systems.Storage.addGoldToBag
+          ? Systems.Storage.addGoldToBag(amount, targetX, targetY)
+          : { ok: false, added: 0, remaining: amount, reason: "unsupported" };
+      },
+
+      clearBagGold() {
+        return Systems.Storage.removeAllGoldFromBag ? Systems.Storage.removeAllGoldFromBag() : 0;
+      },
+
       grantExp(amount) {
         return Systems.Storage.addExp(amount);
       },
 
-      grantLoot(item) {
-        Systems.Storage.addItem(item);
+      getInventoryCapacity() {
+        const s = Systems.Storage.get();
+        const dims = Systems.Storage.getGridDims ? Systems.Storage.getGridDims() : { cols: 8, rows: 5, totalCells: 40 };
+        const usedCells = Systems.Storage.getUsedCells ? Systems.Storage.getUsedCells() : 0;
+        const itemCount = Array.isArray(s.bag) ? s.bag.length : 0;
+        return {
+          used: usedCells,
+          max: dims.totalCells,
+          usedCells,
+          totalCells: dims.totalCells,
+          cols: dims.cols,
+          rows: dims.rows,
+          itemCount,
+          full: usedCells >= dims.totalCells
+        };
+      },
+
+      canFitLoot(item) {
+        return Systems.Storage.canFitItem ? Systems.Storage.canFitItem(item) : true;
+      },
+
+      grantLoot(item, targetX = null, targetY = null) {
+        return Systems.Storage.addItem(item, targetX, targetY);
+      },
+
+      removeLoot(uid) {
+        return Systems.Storage.removeItem(uid);
+      },
+
+      clearInventory() {
+        Systems.Storage.clearBag();
+      },
+
+      sortInventory() {
+        return Systems.Storage.autoSortBag ? Systems.Storage.autoSortBag() : false;
+      },
+
+      unequipSlot(slot, x = null, y = null) {
+        return Systems.Storage.unequipItem ? Systems.Storage.unequipItem(slot, x, y) : { ok: false };
+      },
+
+      removeEquippedSlot(slot) {
+        return Systems.Storage.removeEquippedItem ? Systems.Storage.removeEquippedItem(slot) : null;
+      },
+
+      canPlaceItemAt(item, x, y, ignoreUid = null) {
+        return Systems.Storage.canPlaceItemAt ? Systems.Storage.canPlaceItemAt(item, x, y, ignoreUid) : false;
+      },
+
+      canPlaceLoot(uid, x, y) {
+        return Systems.Storage.canPlaceBagItem ? Systems.Storage.canPlaceBagItem(uid, x, y) : false;
+      },
+
+      moveLoot(uid, x, y) {
+        return Systems.Storage.moveBagItem ? Systems.Storage.moveBagItem(uid, x, y) : { ok: false };
       },
 
       onDungeonBossDefeated(stageIndex) {
@@ -153,12 +232,105 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getProvider().grantGold(amount);
   }
 
+  function setGold(amount) {
+    const prov = getProvider();
+    if (prov.setGold) prov.setGold(amount);
+  }
+
+  function getBagGoldTotal() {
+    const prov = getProvider();
+    return prov.getBagGoldTotal ? prov.getBagGoldTotal() : 0;
+  }
+
+  function canFitGold(amount) {
+    const prov = getProvider();
+    return prov.canFitGold ? prov.canFitGold(amount) : { ok: true, canFitAll: true, maxFit: 999999 };
+  }
+
+  function canPlaceGoldAt(x, y) {
+    const prov = getProvider();
+    return prov.canPlaceGoldAt ? prov.canPlaceGoldAt(x, y) : true;
+  }
+
+  function addGoldToBag(amount, targetX = null, targetY = null) {
+    const prov = getProvider();
+    return prov.addGoldToBag
+      ? prov.addGoldToBag(amount, targetX, targetY)
+      : { ok: false, added: 0, remaining: amount, reason: "unsupported" };
+  }
+
+  function clearBagGold() {
+    const prov = getProvider();
+    return prov.clearBagGold ? prov.clearBagGold() : 0;
+  }
+
   function grantExp(amount) {
     return getProvider().grantExp(amount);
   }
 
-  function grantLoot(item) {
-    getProvider().grantLoot(item);
+  function getInventoryCapacity() {
+    const prov = getProvider();
+    if (prov.getInventoryCapacity) return prov.getInventoryCapacity();
+    const inv = prov.getInventory ? prov.getInventory() : [];
+    const cols = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.GRID_COLS) || 8;
+    const rows = (window.Abyss.Config.INVENTORY && window.Abyss.Config.INVENTORY.GRID_ROWS) || 5;
+    const totalCells = cols * rows;
+    const usedCells = inv.reduce((sum, it) => {
+      const sz = Data.Items.getItemGridSize(it);
+      return sum + sz.w * sz.h;
+    }, 0);
+    return { used: usedCells, max: totalCells, usedCells, totalCells, cols, rows, itemCount: inv.length, full: usedCells >= totalCells };
+  }
+
+  function canFitLoot(item) {
+    const prov = getProvider();
+    if (prov.canFitLoot) return prov.canFitLoot(item);
+    return !getInventoryCapacity().full;
+  }
+
+  function grantLoot(item, targetX = null, targetY = null) {
+    const res = getProvider().grantLoot(item, targetX, targetY);
+    return res && typeof res === "object" ? res : { ok: true };
+  }
+
+  function removeLoot(uid) {
+    const prov = getProvider();
+    return prov.removeLoot ? prov.removeLoot(uid) : null;
+  }
+
+  function clearInventory() {
+    const prov = getProvider();
+    if (prov.clearInventory) prov.clearInventory();
+  }
+
+  function sortInventory() {
+    const prov = getProvider();
+    return prov.sortInventory ? prov.sortInventory() : false;
+  }
+
+  function unequipSlot(slot, x = null, y = null) {
+    const prov = getProvider();
+    return prov.unequipSlot ? prov.unequipSlot(slot, x, y) : { ok: false };
+  }
+
+  function removeEquippedSlot(slot) {
+    const prov = getProvider();
+    return prov.removeEquippedSlot ? prov.removeEquippedSlot(slot) : null;
+  }
+
+  function canPlaceItemAt(item, x, y, ignoreUid = null) {
+    const prov = getProvider();
+    return prov.canPlaceItemAt ? prov.canPlaceItemAt(item, x, y, ignoreUid) : false;
+  }
+
+  function canPlaceLoot(uid, x, y) {
+    const prov = getProvider();
+    return prov.canPlaceLoot ? prov.canPlaceLoot(uid, x, y) : false;
+  }
+
+  function moveLoot(uid, x, y) {
+    const prov = getProvider();
+    return prov.moveLoot ? prov.moveLoot(uid, x, y) : { ok: false };
   }
 
   function onDungeonBossDefeated(stageIndex) {
@@ -171,13 +343,29 @@ window.Abyss.Systems.CharacterAdapter = (function () {
     getCharacterStats,
     getEquipment,
     getInventory,
+    getInventoryCapacity,
+    canFitLoot,
+    sortInventory,
+    unequipSlot,
+    removeEquippedSlot,
+    canPlaceItemAt,
+    canPlaceLoot,
+    moveLoot,
     getUnlockedSkills,
     getUnlockedSkillList,
     getEquippedSkills,
     unlockSkillByPoint,
     grantGold,
+    setGold,
+    getBagGoldTotal,
+    canFitGold,
+    canPlaceGoldAt,
+    addGoldToBag,
+    clearBagGold,
     grantExp,
     grantLoot,
+    removeLoot,
+    clearInventory,
     onDungeonBossDefeated
   };
 })();

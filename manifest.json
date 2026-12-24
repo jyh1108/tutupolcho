@@ -1,0 +1,9 @@
+{
+  "name": "심연의 던전",
+  "short_name": "심연의 던전",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07050f",
+  "theme_color": "#0b0914"
+}

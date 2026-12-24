@@ -11,12 +11,16 @@ window.Abyss.Engine = (function () {
     const vv = window.visualViewport;
     const vw = Math.max(1, Math.min(window.innerWidth || 99999, vv ? vv.width : window.innerWidth));
     const vh = Math.max(1, Math.min(window.innerHeight || 99999, vv ? vv.height : window.innerHeight));
-    const isLandscape = vw > vh * 1.08;
 
-    const uiW = isLandscape ? 740 : 390;
-    const uiH = isLandscape ? 416 : 694;
-    const canvasW = isLandscape ? 960 : 540;
-    const canvasH = isLandscape ? 540 : 960;
+    const uiW = Config.VIEWPORT.UI_WIDTH || 740;
+    const uiH = Config.VIEWPORT.UI_HEIGHT || 416;
+    const canvasW = Config.VIEWPORT.CANVAS_WIDTH || 960;
+    const canvasH = Config.VIEWPORT.CANVAS_HEIGHT || 540;
+
+    // 항상 가로모드(16:9) 유지: 기기가 세로 상태(vw < vh)면 자동으로 90도 회전해 전체 화면 활용
+    const isPortraitDevice = vh > vw * 1.05;
+    const shouldRotate = !!Config.VIEWPORT.FORCE_LANDSCAPE && isPortraitDevice;
+    Config.VIEWPORT.isRotated = shouldRotate;
 
     const shell = document.getElementById("app-shell");
     const vp = document.getElementById("game-viewport");
@@ -30,12 +34,18 @@ window.Abyss.Engine = (function () {
       shell.style.left = (vv ? vv.offsetLeft : 0) + "px";
     }
 
-    vp.classList.toggle("landscape", isLandscape);
+    vp.classList.add("landscape");
+    vp.classList.toggle("rotated-landscape", shouldRotate);
     vp.style.width = uiW + "px";
     vp.style.height = uiH + "px";
 
-    const scale = Math.min(vw / uiW, vh / uiH) * 0.992;
-    vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    if (shouldRotate) {
+      const scale = Math.min(vh / uiW, vw / uiH) * 0.992;
+      vp.style.transform = `translate(-50%, -50%) rotate(90deg) scale(${scale})`;
+    } else {
+      const scale = Math.min(vw / uiW, vh / uiH) * 0.992;
+      vp.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    }
 
     if (Config.CANVAS_WIDTH !== canvasW || Config.CANVAS_HEIGHT !== canvasH) {
       Config.CANVAS_WIDTH = canvasW;
@@ -113,18 +123,40 @@ window.Abyss.Engine = (function () {
 
   function enterLobby(reason) {
     const world = Systems.Combat.getWorld();
+    const exitReason = reason || "escape";
+    let settledGold = 0;
+
+    if (world) {
+      if (exitReason === "defeat") {
+        // 사망 시 던전에서 먹은 골드 및 가방 골드 칸 전부 손실
+        if (Systems.Combat.onPlayerDefeated) Systems.Combat.onPlayerDefeated();
+        settledGold = 0;
+      } else {
+        // 탈출/클리어 귀환 시 가방에 챙긴 골드를 정산
+        const bagGold = Systems.CharacterAdapter.clearBagGold ? Systems.CharacterAdapter.clearBagGold() : 0;
+        if (bagGold > 0) {
+          Systems.CharacterAdapter.grantGold(bagGold);
+        }
+        settledGold = bagGold;
+        world.stageGoldEarned = bagGold;
+      }
+    }
+
     const summary = world ? {
-      reason: reason || "escape",
+      reason: exitReason,
       elapsed: world.elapsed || 0,
       kills: world.kills || 0,
-      goldEarned: world.stageGoldEarned || 0,
-      loot: Array.isArray(world.stageLoot) ? [...world.stageLoot] : [],
+      goldEarned: settledGold,
+      loot: Array.isArray(world.stageLoot)
+        ? world.stageLoot.filter((it) => it && !Data.Items.isGoldItem(it))
+        : [],
       stageName: world.stage ? world.stage.name : ""
-    } : { reason: reason || "escape", elapsed: 0, kills: 0, goldEarned: 0, loot: [] };
+    } : { reason: exitReason, elapsed: 0, kills: 0, goldEarned: 0, loot: [] };
 
     gameState = "LOBBY";
     prevPlayState = "LOBBY";
     bossVictoryShown = false;
+    if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
     Systems.Input.resetJoy();
     Systems.UI.hideAllModals();
     Systems.UI.showLobbyScreen(true);
@@ -138,6 +170,11 @@ window.Abyss.Engine = (function () {
     currentStageIndex = Math.max(0, Math.min(Data.Stages.STAGES.length - 1, stageIndex));
     bossVictoryShown = false;
     const stageData = Data.Stages.STAGES[currentStageIndex];
+
+    // 던전 시작 시 가방을 비워 0/12 빈 인벤토리로 출발
+    if (Systems.CharacterAdapter && Systems.CharacterAdapter.clearInventory) {
+      Systems.CharacterAdapter.clearInventory();
+    }
 
     // 6x6 독립 방 던전 생성 + 플레이어 배열(로컬 + 다른 방 더미) 초기화
     Systems.Dungeon.generate(stageData);
@@ -252,7 +289,7 @@ window.Abyss.Engine = (function () {
         if (
           world && world.bossDefeated && !bossVictoryShown &&
           room && room.type === "boss" && room.chests.length > 0 &&
-          room.chests.every((c) => c.opened)
+          room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0))
         ) {
           bossVictoryShown = true;
           gameState = "VICTORY";

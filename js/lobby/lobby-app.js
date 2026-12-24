@@ -419,11 +419,35 @@ window.Abyss.Lobby.App = (function () {
 
   function showToast(msg) {
     const wrap = document.getElementById('toast-container');
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = msg;
-    wrap.appendChild(el);
-    setTimeout(() => el.remove(), 2400);
+    if (!wrap) return;
+    const text = String(msg);
+
+    // Same notification already visible -> extend its duration instead of stacking duplicates
+    let el = Array.from(wrap.children).find(node => node.dataset && node.dataset.msg === text);
+    if (el) {
+      if (el._fadeTimer) clearTimeout(el._fadeTimer);
+      if (el._removeTimer) clearTimeout(el._removeTimer);
+      el.classList.remove('is-leaving');
+    } else {
+      while (wrap.children.length >= 2) {
+        const oldest = wrap.firstElementChild;
+        if (oldest._fadeTimer) clearTimeout(oldest._fadeTimer);
+        if (oldest._removeTimer) clearTimeout(oldest._removeTimer);
+        oldest.remove();
+      }
+      el = document.createElement('div');
+      el.className = 'toast';
+      el.dataset.msg = text;
+      el.textContent = text;
+      wrap.appendChild(el);
+    }
+
+    el._fadeTimer = setTimeout(() => {
+      el.classList.add('is-leaving');
+    }, 2150);
+    el._removeTimer = setTimeout(() => {
+      el.remove();
+    }, 2400);
   }
 
   // ===== REAL-TIME AMBIENT CANVAS (Window Snow + Subtle Hearth Embers) =====

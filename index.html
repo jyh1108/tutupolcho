@@ -9,7 +9,8 @@
   <title>다크 앤 던전 — 로비 &amp; 심연의 던전</title>
 
   <!-- Polcho 던전 게임 스타일 -->
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./css/style.css?v=32" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
   <link rel="stylesheet" href="./css/lobby/base.css" />
   <link rel="stylesheet" href="./css/lobby/screens.css" />
@@ -179,11 +180,19 @@
           </div>
         </div>
 
-        <div class="top-center-badge">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5b82e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/>
-          </svg>
-          <span id="top-center-title">로비</span>
+        <div class="top-center-stack">
+          <div class="top-center-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5b82e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/>
+            </svg>
+            <span id="top-center-title">로비</span>
+          </div>
+          <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
+            <span class="patch-pill-icon">📋</span>
+            <span class="patch-pill-label">패치노트</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.11</span>
+            <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
+          </button>
         </div>
 
         <div class="top-right-hud">
@@ -370,8 +379,8 @@
        POLCHO DUNGEON GAME VIEWPORT (전투 / 6×6 던전 / 인게임 HUD)
   ================================================================== -->
   <div id="app-shell">
-    <div id="game-viewport">
-      <canvas id="game-canvas" width="540" height="960"></canvas>
+    <div id="game-viewport" class="landscape">
+      <canvas id="game-canvas" width="960" height="540"></canvas>
 
       <div id="game-hud" class="hidden">
         <div id="hud-top">
@@ -458,6 +467,50 @@
         <div id="room-banner" class="hidden">
           <div id="room-banner-title">전투 구역</div>
           <div id="room-banner-sub">모든 몬스터를 처치하면 상자 잠금이 풀립니다</div>
+        </div>
+
+        <!-- 상자 근처 접근 시 표시되는 수동 '상자 열기' 버튼 -->
+        <button type="button" id="btn-open-chest" class="open-chest-btn hidden">
+          <span class="open-chest-icon">📦</span>
+          <span id="open-chest-label">상자 열기</span>
+        </button>
+
+        <!-- 보물상자 격자 전리품(좌) & 격자 내 가방(우) 비교 패널 -->
+        <div id="chest-loot-panel" class="chest-loot-panel hidden">
+          <div class="chest-loot-header">
+            <span id="chest-loot-title">📦 보물상자</span>
+            <div class="chest-loot-head-right">
+              <button type="button" id="btn-chest-take-gold" class="chest-gold-btn hidden" title="확인된 골드 획득">💰 골드 획득</button>
+              <button type="button" id="btn-close-chest-loot" class="chest-close-btn" title="닫기">✕</button>
+            </div>
+          </div>
+          <div class="chest-split-body">
+            <div class="chest-col chest-col-left">
+              <div class="chest-col-head">
+                <span>📦 상자 전리품</span>
+                <small>끌기: 가방으로 이동</small>
+              </div>
+              <div class="spatial-grid-host">
+                <div id="chest-loot-grid" class="spatial-bag-grid"></div>
+              </div>
+              <div class="chest-col-foot">
+                <span class="bag-action-hint">1번: 상세 · 2번: 즉시 넣기 · 끌기: 이동</span>
+              </div>
+            </div>
+            <div class="chest-col chest-col-right">
+              <div class="chest-col-head">
+                <span id="chest-bag-badge" class="chest-bag-badge">🎒 가방 0/40</span>
+                <button type="button" id="btn-chest-sort" class="chest-sort-btn">✨ 자동정리</button>
+              </div>
+              <div class="spatial-grid-host">
+                <div id="chest-bag-grid" class="spatial-bag-grid"></div>
+              </div>
+              <div class="chest-col-foot">
+                <span class="bag-action-hint">클릭: 상세 · 끌기: 이동 / 전리품으로 빼기</span>
+              </div>
+            </div>
+          </div>
+          <div id="chest-space-toast" class="chest-space-toast hidden"></div>
         </div>
 
         <div id="hud-bottom">
@@ -556,7 +609,7 @@
           <p class="modal-desc">PC 조작: WASD 이동 · 좌클릭/J 수동공격 · Q/E/R 스킬 · Space 대시 · 1 포션</p>
           <div class="modal-btn-stack">
             <button class="primary-gold-btn" id="btn-resume">계속하기</button>
-            <button class="secondary-btn" id="btn-pause-inv">장비 / 강화</button>
+            <button class="secondary-btn" id="btn-pause-inv">장비 / 가방</button>
             <button class="secondary-btn" id="btn-pause-skills">스킬 설정</button>
             <button class="secondary-btn" id="btn-restart-stage">현재 층 다시 시작</button>
             <button class="danger-btn" id="btn-return-lobby">로비로 돌아가기</button>
@@ -565,22 +618,77 @@
       </div>
 
       <div id="modal-inventory" class="overlay-modal hidden">
-        <div class="modal-card wide-card">
-          <div class="modal-header-row">
-            <h2 class="modal-title">⚔ 장비 &amp; 강화</h2>
+        <div class="modal-card inv-split-modal">
+          <div class="inv-top-header">
+            <div class="inv-char-title">
+              <span class="inv-char-name" id="inv-char-name">검술사 · 루온</span>
+              <span class="inv-char-lv" id="inv-char-lv">Lv.1</span>
+              <span class="inv-gold-pill" id="inv-gold">💰 0 G</span>
+            </div>
             <button class="close-x-btn" data-close-modal="modal-inventory">✕</button>
           </div>
-          <div class="stats-summary-bar" id="inv-stats-bar"></div>
-          <div class="section-label">장착 중인 장비 <span class="gold-inline" id="inv-gold">💰 0 G</span></div>
-          <div class="equipped-grid" id="equipped-grid"></div>
-          <div class="bag-header-row">
-            <div class="section-label">보유 가방 (<span id="bag-count">0</span>)</div>
-            <div class="bag-actions">
-              <button class="mini-gold-btn" id="btn-auto-equip">자동 장착</button>
-              <button class="mini-dark-btn" id="btn-salvage-low">하급 분해</button>
+
+          <div class="inv-split-body">
+            <!-- 왼쪽: 캐릭터 페이퍼돌 & 부위별 장비 슬롯 -->
+            <div class="inv-paperdoll-pane">
+              <div class="paperdoll-main">
+                <div class="paperdoll-col" id="equip-col-left"></div>
+                <div class="paperdoll-center">
+                  <div class="paperdoll-cp-pill">⚔ 전투력 <strong id="inv-combat-power">0</strong></div>
+                  <div class="paperdoll-stage">
+                    <div class="paperdoll-pedestal"></div>
+                    <img id="inv-char-img" src="./assets/sprites/hero_swordsman.png" alt="캐릭터" />
+                  </div>
+                  <div class="paperdoll-stats-mini" id="inv-stats-bar"></div>
+                </div>
+                <div class="paperdoll-col" id="equip-col-right"></div>
+              </div>
+              <div class="paperdoll-bottom-row" id="equip-row-bottom"></div>
+              <div class="inv-feedback-bar" id="inv-feedback-bar">클릭: 상세정보 · 끌기: 가방 이동 / 장비창↔가방 장착·해제</div>
+            </div>
+
+            <!-- 오른쪽: 8×5 격자형 가방 인벤토리 -->
+            <div class="inv-bag-pane">
+              <div class="inv-bag-head">
+                <div class="inv-bag-title">🎒 가방 <span id="bag-count" class="inv-bag-cap">0/40</span></div>
+                <div class="bag-actions">
+                  <button type="button" class="mini-dark-btn" id="btn-sort-bag">✨ 자동정리</button>
+                  <button type="button" class="mini-gold-btn" id="btn-auto-equip">자동 장착</button>
+                  <button type="button" class="mini-dark-btn" id="btn-salvage-low">하급 분해</button>
+                </div>
+              </div>
+              <div class="spatial-grid-host inv-grid-host">
+                <div id="inv-bag-grid" class="spatial-bag-grid inv-grid-size"></div>
+              </div>
+              <div id="inv-bag-footer" class="inv-bag-footer">
+                <span class="bag-action-hint">가방 아이템을 클릭하면 장착하거나 사용할 수 있습니다.</span>
+              </div>
             </div>
           </div>
-          <div class="bag-list" id="bag-list"></div>
+        </div>
+      </div>
+
+
+      <!-- 아이템 상세정보 팝업 (장착/빼기/사용/넣기 공용) -->
+      <div id="item-detail-overlay" class="item-detail-overlay hidden">
+        <div id="item-detail-card" class="item-detail-card">
+          <div class="detail-head">
+            <div class="detail-icon-box" id="detail-icon-box">
+              <img id="detail-icon-img" src="./assets/items/item_sword.png" alt="아이템" />
+            </div>
+            <div class="detail-title-col">
+              <div class="detail-badges">
+                <span id="detail-rarity-badge" class="detail-rarity-badge">일반</span>
+                <span id="detail-slot-badge" class="detail-slot-badge">무기</span>
+                <span id="detail-size-badge" class="detail-size-badge">1×3 칸</span>
+              </div>
+              <div id="detail-item-name" class="detail-item-name">아이템 이름</div>
+            </div>
+            <button type="button" id="btn-close-item-detail" class="chest-close-btn" title="닫기">✕</button>
+          </div>
+          <div id="detail-stats-body" class="detail-stats-body"></div>
+          <div id="detail-compare-row" class="detail-compare-row hidden"></div>
+          <div id="detail-actions" class="detail-actions"></div>
         </div>
       </div>
 
@@ -648,10 +756,10 @@
         <div class="modal-card compact-card">
           <div class="result-badge defeat">DEFEAT</div>
           <h2 class="modal-title">원정 실패</h2>
-          <p class="modal-desc">획득한 골드와 장비는 보관됩니다. 정비 후 다시 도전해보세요!</p>
+          <p class="modal-desc">던전에서 획득한 골드(가방 골드 포함)는 모두 잃어버립니다. 정비 후 다시 도전해보세요!</p>
           <div class="modal-btn-stack">
             <button class="primary-gold-btn" id="btn-retry-stage">다시 도전하기</button>
-            <button class="secondary-btn" id="btn-defeat-inv">장비 / 강화</button>
+            <button class="secondary-btn" id="btn-defeat-inv">장비 / 가방</button>
             <button class="secondary-btn" id="btn-defeat-lobby">로비로 돌아가기</button>
           </div>
         </div>

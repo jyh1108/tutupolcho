@@ -469,6 +469,55 @@ window.Abyss.Lobby.Panels = (function () {
     }
   }
 
+  function openPatchNotesModal() {
+    const { sfx } = getDeps();
+    const backdrop = document.getElementById('modal-backdrop');
+    if (!backdrop) return;
+    const pn = window.Abyss && window.Abyss.Data && window.Abyss.Data.PatchNotes;
+    const notes = (pn && Array.isArray(pn.NOTES)) ? pn.NOTES : [];
+
+    if (pn && window.Abyss.Systems && window.Abyss.Systems.Storage) {
+      const s = window.Abyss.Systems.Storage.get();
+      s.lastSeenPatch = pn.CURRENT_VERSION;
+      window.Abyss.Systems.Storage.save();
+    }
+    const dot = document.getElementById('lobby-patch-dot');
+    if (dot) dot.classList.add('hidden');
+
+    backdrop.innerHTML = `
+      <div class="modal-box">
+        <div class="modal-header">
+          <h3>📋 패치노트 ${pn ? escapeHtml(pn.CURRENT_VERSION) : ''}</h3>
+          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+        </div>
+        <div class="modal-content">
+          <div class="lobby-patch-list">
+            ${notes.map((note, idx) => `
+              <div class="lobby-patch-card ${idx === 0 ? 'latest' : ''}">
+                <div class="lobby-patch-head">
+                  <span class="lobby-patch-ver">${escapeHtml(note.version)}</span>
+                  <span class="lobby-patch-tag">${escapeHtml(note.tag)}</span>
+                </div>
+                <div class="lobby-patch-title">${escapeHtml(note.title)}</div>
+                <ul class="lobby-patch-items">
+                  ${(note.items || []).map(it => `<li>${escapeHtml(it)}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+          <button type="button" id="btn-patch-confirm" class="btn-arcade btn-gold" style="width:100%;margin-top:10px;padding:8px;font-size:12.5px;">확인</button>
+        </div>
+      </div>
+    `;
+
+    backdrop.classList.remove('hidden');
+    const closeBtn = document.getElementById('modal-close-btn');
+    const okBtn = document.getElementById('btn-patch-confirm');
+    const doClose = () => { sfx.click(); closeModal(); };
+    if (closeBtn) closeBtn.addEventListener('click', doClose);
+    if (okBtn) okBtn.addEventListener('click', doClose);
+  }
+
   function closeModal() {
     const backdrop = document.getElementById('modal-backdrop');
     if (!backdrop) return;
@@ -486,6 +535,7 @@ window.Abyss.Lobby.Panels = (function () {
     openDungeonModal,
     openSettingsModal,
     openMailModal,
+    openPatchNotesModal,
     closeModal,
     isModalOpen,
     escapeHtml

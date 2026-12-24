@@ -217,6 +217,15 @@ window.Abyss.Systems.Input = (function () {
       canvasEl.addEventListener("pointerdown", (e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         window.Abyss.Systems.Audio.init();
+        // 바닥 전리품이나 열린 상자를 직접 탭/클릭한 경우 공격 대신 격자 전리품 창 열기
+        if (
+          window.Abyss.Systems.Combat &&
+          window.Abyss.Systems.Combat.tryTapWorldLoot &&
+          window.Abyss.Systems.Combat.tryTapWorldLoot(e.clientX, e.clientY)
+        ) {
+          e.preventDefault();
+          return;
+        }
         attackState.mouseHeld = true;
         attackState.mousePointerId = e.pointerId;
         attackState.mouseClientX = e.clientX;

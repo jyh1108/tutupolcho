@@ -1587,6 +1587,9 @@ window.Abyss.Lobby.App = (function () {
         chatBlurResetTimer = setTimeout(() => {
           chatBlurResetTimer = null;
           resetChatKeyboardLayout();
+          resetViewportScroll();
+          setTimeout(resetViewportScroll, 180);
+          setTimeout(resetViewportScroll, 420);
           if (isLobbyChatExpanded()) {
             scheduleLobbyChatCollapse();
           }
@@ -1601,6 +1604,7 @@ window.Abyss.Lobby.App = (function () {
     });
 
     const onViewportChange = () => {
+      resetViewportScroll();
       if (document.body.classList.contains('chat-typing')) {
         syncChatKeyboardPosition();
       } else {
@@ -1615,9 +1619,26 @@ window.Abyss.Lobby.App = (function () {
   }
 
   // ===== EXPANDABLE LOBBY CHAT & KEYBOARD STABILITY HELPERS =====
+  function resetViewportScroll() {
+    try {
+      if (window.scrollX !== 0 || window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      if (document.documentElement) {
+        if (document.documentElement.scrollLeft !== 0) document.documentElement.scrollLeft = 0;
+        if (document.documentElement.scrollTop !== 0) document.documentElement.scrollTop = 0;
+      }
+      if (document.body) {
+        if (document.body.scrollLeft !== 0) document.body.scrollLeft = 0;
+        if (document.body.scrollTop !== 0) document.body.scrollTop = 0;
+      }
+    } catch (_) {}
+  }
+
   function syncChatKeyboardPosition() {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox || !document.body.classList.contains('chat-typing')) return;
+    resetViewportScroll();
     const vv = window.visualViewport;
     const winH = window.innerHeight || 0;
     const visH = vv ? vv.height : winH;
@@ -1646,6 +1667,7 @@ window.Abyss.Lobby.App = (function () {
       chatBox.style.removeProperty('--chat-kb-bottom');
       chatBox.style.removeProperty('--chat-kb-max-h');
     }
+    resetViewportScroll();
   }
 
   function isLobbyChatExpanded() {

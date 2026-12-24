@@ -1,4 +1,24 @@
 /* Dark & Dungeon Lobby - Scoped Flat Dark Arcade Base Styles */
+/* Fix Android Chrome/Samsung landscape right-edge white nav bar & growing viewport drift on keyboard open */
+html {
+  color-scheme: dark;
+  position: static;
+  width: 100%;
+  height: 100%;
+  background-color: #0a090d;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #0a090d;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 #dnd-lobby-app {
   --bg-deep: #0a090d;
   --panel-bg: rgba(20, 18, 24, 0.93);

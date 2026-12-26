@@ -2163,6 +2163,11 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
+  function scrollChatToBottom() {
+    const box = document.getElementById('chat-messages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
   function collapseLobbyChat() {
     clearLobbyChatTimer();
     if (chatBlurResetTimer) {
@@ -2173,6 +2178,10 @@ window.Abyss.Lobby.App = (function () {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     chatBox.classList.remove('expanded');
+    scrollChatToBottom();
+    requestAnimationFrame(scrollChatToBottom);
+    setTimeout(scrollChatToBottom, 220);
+    setTimeout(scrollChatToBottom, 500);
   }
 
   function scheduleLobbyChatCollapse(force) {
@@ -2192,10 +2201,9 @@ window.Abyss.Lobby.App = (function () {
     if (!chatBox) return;
     if (!chatBox.classList.contains('expanded')) {
       chatBox.classList.add('expanded');
-      const msgBox = document.getElementById('chat-messages');
-      if (msgBox) {
-        requestAnimationFrame(() => { msgBox.scrollTop = msgBox.scrollHeight; });
-      }
+      requestAnimationFrame(scrollChatToBottom);
+      setTimeout(scrollChatToBottom, 260);
+      setTimeout(scrollChatToBottom, 500);
     }
     scheduleLobbyChatCollapse(forceSchedule);
   }
@@ -2211,6 +2219,7 @@ window.Abyss.Lobby.App = (function () {
       : `<span class="nick">${Panels.escapeHtml(sender)}</span>${Panels.escapeHtml(text)}`;
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
+    requestAnimationFrame(scrollChatToBottom);
   }
 
   function persistProfile() {

@@ -19,9 +19,9 @@
   <link rel="stylesheet" href="./css/style.css?v=45" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
   <link rel="stylesheet" href="./css/lobby/base.css?v=43" />
-  <link rel="stylesheet" href="./css/lobby/screens.css?v=45" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=45" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=38" />
+  <link rel="stylesheet" href="./css/lobby/screens.css?v=46" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=47" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=47" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -43,15 +43,14 @@
       <button type="button" id="btn-ignore-portrait" class="btn-arcade">이 화면으로 계속 보기</button>
     </div>
 
-    <!-- SCREEN 1: VIRTUAL LOGIN (세로/가로 모두 입력 가능) -->
+    <!-- SCREEN 1: LOGIN -->
     <section id="screen-login" class="screen active">
       <div class="entry-bg" id="login-bg"></div>
       <div class="entry-grid-overlay"></div>
 
       <div class="login-shell">
         <div class="login-badge-row">
-          <span class="virtual-pill"><span class="dot"></span>가상 로그인</span>
-          <span class="build-tag">POLCHO × TUTURU <strong id="login-version-badge" class="login-ver-pill">v12</strong></span>
+          <strong id="login-version-badge" class="login-ver-pill">v12.14</strong>
         </div>
 
         <div class="game-title-block">
@@ -61,35 +60,29 @@
 
         <form id="login-form" class="login-form" autocomplete="off">
           <div class="field-group">
-            <label for="input-nick">
-              <span>닉네임</span>
-              <span>2자 이상</span>
-            </label>
-            <input type="text" id="input-nick" maxlength="12" placeholder="모험가 닉네임 입력 (예: KR)" required />
+            <label for="input-nick"><span>닉네임</span></label>
+            <input type="text" id="input-nick" maxlength="12" placeholder="닉네임 (2자 이상)" required />
           </div>
 
           <div class="field-group">
-            <label for="input-pw">
-              <span>비밀번호</span>
-              <span>4자 이상 · 가상 인증</span>
-            </label>
+            <label for="input-pw"><span>비밀번호</span></label>
             <div class="pw-wrap">
-              <input type="text" id="input-pw" maxlength="20" placeholder="임의 비밀번호 입력 (예: 1234)" required />
+              <input type="text" id="input-pw" maxlength="20" placeholder="비밀번호 (4자 이상)" required />
               <button type="button" id="btn-toggle-pw" class="pw-toggle">숨김</button>
             </div>
           </div>
 
           <div id="login-error" class="login-error"></div>
 
-          <button type="submit" class="btn-arcade btn-gold login-submit">가상 로그인 입장</button>
+          <button type="submit" class="btn-arcade btn-gold login-submit">입장</button>
         </form>
 
-        <p class="login-footnote">※ 로그인하면 가로 전체화면 모드로 자동 전환됩니다.</p>
+        <p class="login-footnote hidden"></p>
       </div>
-      <div id="login-corner-ver" class="login-corner-ver">BUILD v12</div>
+      <div id="login-corner-ver" class="login-corner-ver">v12.14</div>
     </section>
 
-    <!-- SCREEN 2: ARCADE LOADING -->
+    <!-- SCREEN 2: LOADING -->
     <section id="screen-loading" class="screen">
       <div class="entry-bg" id="loading-bg"></div>
       <div class="entry-grid-overlay"></div>
@@ -107,10 +100,10 @@
           <div id="loading-bar-fill" class="loading-bar-fill"></div>
         </div>
         <div class="loading-meta">
-          <span id="loading-status">선술집 데이터 불러오는 중...</span>
+          <span id="loading-status">불러오는 중...</span>
           <span id="loading-pct">0%</span>
         </div>
-        <div id="loading-tip" class="loading-tip">TIP · 던전 안에서 좌측 '탈출' 버튼이나 뒤로가기로 언제든 로비로 돌아올 수 있습니다.</div>
+        <div id="loading-tip" class="loading-tip hidden"></div>
       </div>
     </section>
 
@@ -122,9 +115,8 @@
       <header class="create-header">
         <div class="create-header-title">
           <h2 id="create-heading">캐릭터 생성</h2>
-          <span>4개 직업 선택</span>
         </div>
-        <button type="button" id="btn-create-back" class="btn-arcade hidden">로비로 돌아가기</button>
+        <button type="button" id="btn-create-back" class="btn-arcade hidden">돌아가기</button>
       </header>
 
       <div class="create-body">
@@ -144,7 +136,7 @@
 
           <div id="create-stat-list" class="stat-list"></div>
 
-          <button type="button" id="btn-create-confirm" class="btn-arcade btn-gold create-confirm-btn">이 캐릭터로 시작</button>
+          <button type="button" id="btn-create-confirm" class="btn-arcade btn-gold create-confirm-btn">선택 완료</button>
         </aside>
       </div>
     </section>
@@ -156,7 +148,10 @@
         <canvas id="lobby-ambient-canvas"></canvas>
         <div class="candle-flicker"></div>
 
-        <!-- Cute 2-Head SD Solo Character centered behind table -->
+        <!-- Party mates seated around the round oak table -->
+        <div id="lobby-party-stage" class="lobby-party-stage" aria-hidden="true"></div>
+
+        <!-- Player hero seated at the round oak table -->
         <div class="lobby-character-anchor">
           <div class="lobby-char-nametag">
             <span id="stage-cls-dot" class="cls-dot"></span>
@@ -170,99 +165,111 @@
 
       <!-- TOP HUD BAR -->
       <header class="lobby-top-bar">
-        <button type="button" id="btn-profile-switch" class="profile-card" title="캐릭터 교체">
-          <div class="profile-emblem">
-            <img id="hud-profile-img" src="" alt="프로필" />
-          </div>
-          <div class="profile-meta">
-            <div id="hud-lvl-class" class="profile-lvl">LV.1 전사</div>
-            <div id="hud-nick" class="profile-nick">KR</div>
-            <span id="btn-switch-char" class="btn-switch-char">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <div class="top-left-group">
+          <button type="button" id="btn-profile-switch" class="profile-card" title="캐릭터 교체">
+            <div class="profile-emblem">
+              <img id="hud-profile-img" src="" alt="프로필" />
+            </div>
+            <div class="profile-meta">
+              <div id="hud-lvl-class" class="profile-lvl">LV.1 전사</div>
+              <div id="hud-nick" class="profile-nick">KR</div>
+            </div>
+            <span id="btn-switch-char" class="btn-switch-char" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/>
               </svg>
-              <span>캐릭터 교체</span>
             </span>
-          </div>
-        </button>
-
-        <div class="top-center-stack">
-          <div class="top-center-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5b82e" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/>
-            </svg>
-            <span id="top-center-title">로비</span>
-          </div>
-          <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트 보기">
-            <span class="patch-pill-icon">📋</span>
-            <span class="patch-pill-label">패치노트</span>
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.12</span>
-            <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
+
+          <button type="button" id="btn-party-open" class="party-pill-btn" title="파티 초대 및 관리">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span class="pp-label">파티</span>
+            <strong id="party-count-badge" class="pp-count">1/4</strong>
+            <span class="pp-plus">+</span>
+          </button>
+        </div>
+
+        <!-- Top Center: Open ceiling when idle; Live Matchmaking HUD Bar while queueing -->
+        <div class="top-center-stack">
+          <div id="lobby-match-bar" class="lobby-match-bar hidden" role="status" aria-live="polite">
+            <span class="lmb-dot" aria-hidden="true"></span>
+            <span id="lmb-label" class="lmb-label">솔로 · 8인</span>
+            <span id="lmb-dungeon" class="lmb-dungeon">고블린 동굴</span>
+            <span id="lmb-timer" class="lmb-timer">+00:00</span>
+            <button type="button" id="btn-lmb-cancel" class="lmb-cancel">취소</button>
+          </div>
         </div>
 
         <div class="top-right-hud">
           <div class="currency-pill" title="골드">
-            <svg width="18" height="18" viewBox="0 0 24 24">
+            <svg width="16" height="16" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" fill="#f5b82e" stroke="#11161f" stroke-width="2"/>
               <circle cx="12" cy="12" r="6" fill="none" stroke="#b45309" stroke-width="1.8"/>
             </svg>
             <span id="hud-gold">2,450</span>
           </div>
           <div class="currency-pill" title="보석">
-            <svg width="18" height="18" viewBox="0 0 24 24">
+            <svg width="16" height="16" viewBox="0 0 24 24">
               <polygon points="12,2 21,9 12,22 3,9" fill="#38bdf8" stroke="#11161f" stroke-width="2" stroke-linejoin="round"/>
               <polygon points="12,2 16,9 12,22 8,9" fill="#bae6fd" opacity="0.6"/>
             </svg>
             <span id="hud-gem">320</span>
           </div>
+          <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트">
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.15</span>
+            <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
+          </button>
           <button type="button" id="btn-mail" class="hud-icon-btn" title="우편함" aria-label="우편함">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>
             </svg>
             <span id="mail-dot" class="lobby-notif-dot"></span>
           </button>
           <button type="button" id="btn-settings" class="hud-icon-btn" title="설정" aria-label="설정">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
         </div>
       </header>
 
-      <!-- MIDDLE LOBBY CONTROLS: Compact Always-Open Left Chat + Right Dungeon Match Card -->
+      <!-- MIDDLE LOBBY CONTROLS: Wide Open Center | Bottom-Left Chat | Bottom-Right Unified Play Card -->
       <main id="lobby-main-controls" class="lobby-middle">
-        <!-- Left: Translucent Floating Mini Chat (Headerless, expands calmly on tap) -->
+        <!-- Left Bottom: Translucent Floating Mini Chat -->
         <section id="lobby-mini-chat" class="lobby-mini-chat" aria-label="선술집 채팅">
           <div id="chat-messages" class="mini-chat-messages"></div>
           <form id="chat-form" class="mini-chat-form" autocomplete="off">
-            <input type="text" id="chat-input" maxlength="50" placeholder="채팅 입력..." enterkeyhint="send" />
+            <input type="text" id="chat-input" maxlength="50" placeholder="채팅..." enterkeyhint="send" />
             <button type="submit" id="btn-chat-send" class="mini-chat-send">전송</button>
           </form>
         </section>
 
-        <!-- Right: Renaissance Carved Stone Contract Plaque (Single Unified Dungeon Selector + Entry Button) -->
+        <!-- Right Bottom: Single Unified Combat Entry Card (Solo / Squad / Guild Raid) -->
         <aside id="match-card" class="match-card">
           <span class="plaque-rivet tl" aria-hidden="true"></span>
           <span class="plaque-rivet tr" aria-hidden="true"></span>
           <span class="plaque-rivet bl" aria-hidden="true"></span>
           <span class="plaque-rivet br" aria-hidden="true"></span>
-          <div class="match-card-ribbon">
-            <span class="search-pulse-dot"></span>
-            <span id="match-ribbon-text">던전 의뢰</span>
+
+          <div id="queue-mode-toggle" class="queue-mode-toggle" role="tablist" aria-label="전투 모드">
+            <button type="button" class="mode-seg-btn active" data-mode="solo" role="tab" aria-selected="true">솔로</button>
+            <button type="button" class="mode-seg-btn" data-mode="squad" role="tab" aria-selected="false">다인팟</button>
+            <button type="button" class="mode-seg-btn" data-mode="guild_raid" role="tab" aria-selected="false">길드레이드</button>
           </div>
 
-          <button type="button" id="match-dungeon-preview" class="match-dungeon-preview" title="던전 변경">
+          <button type="button" id="match-dungeon-preview" class="match-dungeon-preview" title="던전 / 보스 변경">
             <img id="match-dungeon-thumb" class="match-dungeon-thumb" src="" alt="던전 미리보기" />
-            <span class="match-change-chip">던전 변경 ▾</span>
+            <span id="match-change-chip" class="match-change-chip">변경 ▾</span>
             <span id="match-diff-tag" class="match-diff-tag">초급</span>
             <div class="match-dungeon-info">
               <div id="match-dungeon-name" class="match-dungeon-name">고블린 동굴</div>
-              <div id="match-dungeon-mode" class="match-dungeon-mode">1-1 지하 납골당 · 6×6 던전</div>
+              <div id="match-dungeon-mode" class="match-dungeon-mode">1-1 · 리치</div>
             </div>
-            <!-- Overlay inside preview so matchmaking NEVER grows card height or clips UI -->
             <div class="search-status-box">
-              <div id="search-status-text" class="search-status-text">던전 탐색 중...</div>
+              <div id="search-status-text" class="search-status-text">매칭 중...</div>
               <div id="search-timer-big" class="search-timer-big">+00:00</div>
               <div class="search-progress-rail"><div class="search-progress-scan"></div></div>
             </div>
@@ -270,15 +277,15 @@
 
           <button type="button" id="btn-match-action" class="btn-arcade btn-gold btn-match-action">
             <span id="match-btn-main" class="main-lbl">던전 입장</span>
-            <span id="match-btn-sub" class="sub-lbl">탐색 시작 · +00:00</span>
+            <span id="match-btn-sub" class="sub-lbl">솔로 · 8인</span>
           </button>
         </aside>
       </main>
 
-      <!-- SUB-TAB OVERLAY CONTAINER (Raid / Class / Stash / Shop / Ranking) -->
+      <!-- SUB-TAB OVERLAY CONTAINER (Class / Stash / Shop / Guild / Ranking) -->
       <div id="subtab-layer" class="subtab-layer hidden"></div>
 
-      <!-- BOTTOM NAVIGATION BAR: 6 Evenly Aligned Tabs (로비 · 레이드 · 클래스 · 보관함 · 상점 · 랭킹) -->
+      <!-- BOTTOM NAVIGATION BAR: Slim 1-Row Tabs (로비 · 클래스 · 보관함 · 상점 · 길드 · 랭킹) -->
       <nav class="lobby-bottom-bar" aria-label="메인 메뉴">
         <div class="bottom-tabs">
           <button type="button" class="nav-tab active" data-tab="lobby">
@@ -287,14 +294,6 @@
               <path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/>
             </svg>
             <span>로비</span>
-          </button>
-
-          <button type="button" class="nav-tab" data-tab="raid">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/>
-              <path d="M8 18v3h8v-3"/><path d="M12 2a8 8 0 0 0-8 8c0 3.1 1.6 5.4 3.5 6.6V18h9v-1.4C18.4 15.4 20 13.1 20 10a8 8 0 0 0-8-8Z"/>
-            </svg>
-            <span>레이드</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="class">
@@ -319,6 +318,13 @@
             <span>상점</span>
           </button>
 
+          <button type="button" class="nav-tab" data-tab="guild">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h16v10l-8 6-8-6V4z"/><path d="M9 10h6"/><path d="M12 7v6"/>
+            </svg>
+            <span>길드</span>
+          </button>
+
           <button type="button" class="nav-tab" data-tab="ranking">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
@@ -332,8 +338,7 @@
       </nav>
     </section>
 
-    <!-- LOBBY MODAL BACKDROP -->
-    <!-- MATCH FOUND CINEMATIC SEAL OVERLAY (Before Dungeon Loading Screen) -->
+    <!-- MATCH FOUND OVERLAY -->
     <div id="match-found-overlay" class="match-found-overlay hidden" role="status" aria-live="assertive">
       <div class="match-found-plaque">
         <span class="plaque-rivet tl" aria-hidden="true"></span>
@@ -341,10 +346,9 @@
         <span class="plaque-rivet bl" aria-hidden="true"></span>
         <span class="plaque-rivet br" aria-hidden="true"></span>
         <div class="mf-crest">⚔</div>
-        <div class="mf-eyebrow">DUNGEON CONTRACT SEALED</div>
-        <h2 class="mf-title">매칭 완료!</h2>
+        <h2 class="mf-title">매칭 완료</h2>
         <div id="mf-dungeon-name" class="mf-dungeon-name">고블린 동굴</div>
-        <div id="mf-dungeon-sub" class="mf-dungeon-sub">잠시 후 던전 로딩 화면으로 이동합니다...</div>
+        <div id="mf-dungeon-sub" class="mf-dungeon-sub">솔로 · 8인</div>
         <div class="mf-bar-track"><div id="mf-bar-fill" class="mf-bar-fill"></div></div>
       </div>
     </div>
@@ -352,11 +356,10 @@
     <div id="modal-backdrop" class="modal-backdrop hidden"></div>
   </div>
 
-  <!-- GAME EXIT CONFIRM MODAL (Mobile Back Button at Root Lobby/Login) -->
+  <!-- GAME EXIT CONFIRM MODAL -->
   <div id="exit-confirm-modal" class="exit-modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="exit-modal-box">
-      <h3>게임을 종료하시겠습니까?</h3>
-      <p>'아니오'를 누르면 전체화면으로 돌아가고,<br />'예'를 누르면 이전 페이지로 이동합니다.</p>
+      <h3>게임을 종료할까요?</h3>
       <div class="exit-modal-actions">
         <button type="button" id="btn-exit-no" class="exit-btn-no">아니오</button>
         <button type="button" id="btn-exit-yes" class="exit-btn-yes">예</button>
@@ -758,13 +761,13 @@
 
   <!-- Polcho 코어 및 던전 모듈 (상대경로, 무빌드 실행) -->
   <script src="./js/namespace.js"></script>
-  <script src="./js/config.js?v=45"></script>
+  <script src="./js/config.js?v=47"></script>
   <script src="./js/data/classes.js"></script>
   <script src="./js/data/skills.js"></script>
   <script src="./js/data/items.js"></script>
   <script src="./js/data/monsters.js"></script>
   <script src="./js/data/stages.js"></script>
-  <script src="./js/data/patchnotes.js?v=45"></script>
+  <script src="./js/data/patchnotes.js?v=48"></script>
   <script src="./js/systems/assets.js"></script>
   <script src="./js/systems/storage.js"></script>
   <script src="./js/systems/audio.js?v=45"></script>
@@ -780,11 +783,11 @@
   <script src="./js/engine.js?v=45"></script>
 
   <!-- Tuturu 로비 UI 모듈 -->
-  <script src="./js/lobby/assets-data.js?v=40"></script>
+  <script src="./js/lobby/assets-data.js?v=48"></script>
   <script src="./js/lobby/audio.js?v=45"></script>
-  <script src="./js/lobby/game-data.js"></script>
-  <script src="./js/lobby/ui-panels.js?v=38"></script>
-  <script src="./js/lobby/lobby-app.js?v=45"></script>
+  <script src="./js/lobby/game-data.js?v=46"></script>
+  <script src="./js/lobby/ui-panels.js?v=47"></script>
+  <script src="./js/lobby/lobby-app.js?v=48"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

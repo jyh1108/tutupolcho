@@ -3,7 +3,7 @@ window.Abyss.Lobby = window.Abyss.Lobby || {};
 
 window.Abyss.Lobby.App = (function () {
   const STORAGE_KEY = 'dnd_arcade_lobby_v1';
-  const MATCH_TARGET_SECONDS = 2;
+  const MATCH_TARGET_SECONDS = 3;
 
   let state = null;
   let storageGoldSnapshot = 0;
@@ -28,10 +28,10 @@ window.Abyss.Lobby.App = (function () {
 
   const TAB_TITLES = {
     lobby: '로비',
-    raid: '레이드',
     class: '클래스',
     stash: '보관함',
     shop: '상점',
+    guild: '길드',
     ranking: '랭킹'
   };
 
@@ -206,48 +206,79 @@ window.Abyss.Lobby.App = (function () {
     ghostClickY = y;
   }
 
-  // Reliable mobile tap helper: instant press feedback, survives thumb wobble/long-press without double-firing
+  // Reliable mobile tap helper: instant press feedback, cancels cleanly if finger slides off button
   function bindReliableTap(el, handler, opts) {
     if (!el || typeof handler !== 'function') return;
     const scrollSafe = !!(opts && opts.scrollSafe);
-    const pad = scrollSafe ? 8 : 18;
-    const maxTravel = scrollSafe ? 16 : 48;
+    const pad = scrollSafe ? 4 : 6;
+    const maxTravel = scrollSafe ? 14 : 24;
 
     let activePid = null;
     let startX = 0;
     let startY = 0;
+    let cancelled = false;
     let lastTapAt = 0;
+    let dragCancelUntil = 0;
+
+    const isInsideRect = (x, y) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        x >= rect.left - pad &&
+        x <= rect.right + pad &&
+        y >= rect.top - pad &&
+        y <= rect.bottom + pad
+      );
+    };
 
     const cleanup = () => {
       activePid = null;
       el.classList.remove('is-pressed');
+      window.removeEventListener('pointermove', onWindowMove);
       window.removeEventListener('pointerup', onWindowUp);
       window.removeEventListener('pointercancel', onWindowCancel);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+
+    const onWindowMove = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid || cancelled) return;
+      const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (travel >= maxTravel || !isInsideRect(ev.clientX, ev.clientY)) {
+        cancelled = true;
+        dragCancelUntil = performance.now() + 450;
+        el.classList.remove('is-pressed');
+      }
     };
 
     const onWindowUp = (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
+      const wasCancelled = cancelled;
       cleanup();
-      if (el.disabled) return;
-      const rect = el.getBoundingClientRect();
-      const inside =
-        ev.clientX >= rect.left - pad &&
-        ev.clientX <= rect.right + pad &&
-        ev.clientY >= rect.top - pad &&
-        ev.clientY <= rect.bottom + pad;
+      if (wasCancelled || el.disabled) {
+        dragCancelUntil = performance.now() + 450;
+        return;
+      }
       const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (inside && travel < maxTravel) {
+      if (isInsideRect(ev.clientX, ev.clientY) && travel < maxTravel) {
         if (!scrollSafe && document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
           document.activeElement.blur();
         }
         lastTapAt = performance.now();
         armGhostClickShield(ev.clientX, ev.clientY);
         handler(ev);
+      } else {
+        dragCancelUntil = performance.now() + 450;
       }
     };
 
     const onWindowCancel = (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
+      dragCancelUntil = performance.now() + 450;
+      cleanup();
+    };
+
+    const onWindowBlur = () => {
+      if (activePid === null) return;
+      dragCancelUntil = performance.now() + 450;
       cleanup();
     };
 
@@ -257,14 +288,18 @@ window.Abyss.Lobby.App = (function () {
       activePid = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
+      cancelled = false;
       el.classList.add('is-pressed');
+      window.addEventListener('pointermove', onWindowMove, { passive: true });
       window.addEventListener('pointerup', onWindowUp);
       window.addEventListener('pointercancel', onWindowCancel);
+      window.addEventListener('blur', onWindowBlur);
     });
 
     el.addEventListener('click', (e) => {
       if (el.disabled) return;
-      if (performance.now() - lastTapAt < 500) return;
+      const now = performance.now();
+      if (now - lastTapAt < 500 || now < dragCancelUntil) return;
       handler(e);
     });
   }
@@ -320,6 +355,10 @@ window.Abyss.Lobby.App = (function () {
       totalKills: 0,
       totalEscapes: 0,
       dungeonId: 'goblin',
+      guildRaidId: 'guild_lich',
+      queueMode: 'solo',
+      party: [],
+      guild: cloneData(DATA.INITIAL_GUILD),
       activeTab: 'lobby',
       rankFilter: 'score',
       mailClaimed: false,
@@ -359,18 +398,19 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.15';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
-    if (cornerVer) cornerVer.textContent = `BUILD ${appVer}`;
+    if (cornerVer) cornerVer.textContent = appVer;
 
     const loginNote = document.querySelector('#screen-login .login-footnote');
     if (loginNote) {
-      if (isStandaloneMode()) {
-        loginNote.textContent = '※ 홈 화면 전체화면 앱 모드로 실행 중입니다.';
-      } else if (!isFullscreenSupported()) {
-        loginNote.textContent = "※ 아이폰은 Safari 공유(□↑) → '홈 화면에 추가' 후 가로로 돌리면 전체화면으로 플레이됩니다.";
+      if (!isFullscreenSupported() && !isStandaloneMode()) {
+        loginNote.textContent = "아이폰: Safari 공유(□↑) → '홈 화면에 추가'로 전체화면";
+        loginNote.classList.remove('hidden');
+      } else {
+        loginNote.classList.add('hidden');
       }
     }
 
@@ -396,7 +436,7 @@ window.Abyss.Lobby.App = (function () {
       }
     });
 
-    addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
+    addChatLine('시스템', '선술집에 입장했습니다.', true);
   }
 
   // ===== SCREEN TRANSITIONS =====
@@ -423,10 +463,12 @@ window.Abyss.Lobby.App = (function () {
           mountedLobbyClass = activeCid;
         }
       }
+      renderPartyStage();
       startAmbientLoop();
       startCharIdleDirector('lobby-char-rig', true);
     } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
       clearRigContainer('lobby-char-rig');
+      clearRigContainer('lobby-party-stage');
       mountedLobbyClass = null;
       const createWrap = document.getElementById('create-char-rig');
       if (createWrap && !createWrap.querySelector('svg.hero-rig')) {
@@ -437,6 +479,7 @@ window.Abyss.Lobby.App = (function () {
     } else {
       clearRigContainer('create-char-rig');
       clearRigContainer('lobby-char-rig');
+      clearRigContainer('lobby-party-stage');
       mountedLobbyClass = null;
       stopAmbientLoop();
       stopCharIdleDirector();
@@ -519,8 +562,6 @@ window.Abyss.Lobby.App = (function () {
     const canvas = document.getElementById('lobby-ambient-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const heroAnchor = document.querySelector('.lobby-character-anchor');
-    const charFrame = heroAnchor ? heroAnchor.querySelector('.lobby-char-frame') : null;
     const candleEl = document.querySelector('.candle-flicker');
     const modalBackdrop = document.getElementById('modal-backdrop');
     const glowStamp = getLobbyCandleGlowStamp();
@@ -538,7 +579,7 @@ window.Abyss.Lobby.App = (function () {
       const ch = canvas.clientHeight || window.innerHeight;
       const layoutChanged = (cw !== lastLayoutW || ch !== lastLayoutH);
 
-      // Update hero & candle layout immediately whenever viewport dimensions change
+      // Update hero seats & candle layout immediately whenever viewport dimensions change
       const imgW = 1280, imgH = 720;
       const scale = Math.max(cw / imgW, ch / imgH);
       const drawW = imgW * scale;
@@ -552,15 +593,7 @@ window.Abyss.Lobby.App = (function () {
       if (layoutChanged) {
         lastLayoutW = cw;
         lastLayoutH = ch;
-        if (heroAnchor) {
-          heroAnchor.style.left = `${sx(0.408)}px`;
-          heroAnchor.style.top = `${sy(0.728)}px`;
-          if (charFrame) {
-            const fh = Math.round(drawH * 0.415);
-            charFrame.style.height = `${fh}px`;
-            charFrame.style.width = `${Math.round(fh * 1.28)}px`;
-          }
-        }
+        layoutTableSeats(cw, ch);
         if (candleEl) {
           candleEl.style.left = `${sx(0.582)}px`;
           candleEl.style.top = `${sy(0.544)}px`;
@@ -962,25 +995,56 @@ window.Abyss.Lobby.App = (function () {
   function runArcadeLoading(onDone) {
     const titleEl = document.getElementById('loading-title');
     const subEl = document.getElementById('loading-sub');
-    const tipEl = document.getElementById('loading-tip');
     if (titleEl) titleEl.textContent = '다크 앤 던전';
     if (subEl) subEl.textContent = 'DARK & DUNGEON';
-    if (tipEl) tipEl.textContent = "TIP · 던전 안에서 좌측 '탈출' 버튼이나 뒤로가기로 언제든 로비로 돌아올 수 있습니다.";
 
     showScreen('screen-loading');
     const bar = document.getElementById('loading-bar-fill');
     const pctEl = document.getElementById('loading-pct');
     const statusEl = document.getElementById('loading-status');
     const steps = [
-      { pct: 24, text: '가상 계정 세션 연결 중...' },
-      { pct: 56, text: '겨울 선술집 리소스 불러오는 중...' },
-      { pct: 86, text: '캐릭터 및 UI 레이아웃 동기화 중...' },
-      { pct: 100, text: '선술집 입장 준비 완료!' }
+      { pct: 32, text: '계정 연결 중...' },
+      { pct: 72, text: '로비 불러오는 중...' },
+      { pct: 100, text: '입장 완료' }
     ];
 
     bar.style.width = '0%';
     pctEl.textContent = '0%';
-    statusEl.textContent = '접속 준비 중...';
+    statusEl.textContent = '불러오는 중...';
+
+    let idx = 0;
+    const tick = setInterval(() => {
+      const step = steps[idx];
+      bar.style.width = `${step.pct}%`;
+      pctEl.textContent = `${step.pct}%`;
+      statusEl.textContent = step.text;
+      idx++;
+      if (idx >= steps.length) {
+        clearInterval(tick);
+        setTimeout(onDone, 200);
+      }
+    }, 200);
+  }
+
+  function runDungeonEntryLoading(dungeon, onDone) {
+    const titleEl = document.getElementById('loading-title');
+    const subEl = document.getElementById('loading-sub');
+    if (titleEl) titleEl.textContent = dungeon.name;
+    if (subEl) subEl.textContent = getQueueModeBadgeText();
+
+    showScreen('screen-loading');
+    const bar = document.getElementById('loading-bar-fill');
+    const pctEl = document.getElementById('loading-pct');
+    const statusEl = document.getElementById('loading-status');
+    const steps = [
+      { pct: 32, text: '던전 생성 중...' },
+      { pct: 72, text: '전투 준비 중...' },
+      { pct: 100, text: '입장!' }
+    ];
+
+    bar.style.width = '0%';
+    pctEl.textContent = '0%';
+    statusEl.textContent = '이동 중...';
 
     let idx = 0;
     const tick = setInterval(() => {
@@ -993,44 +1057,7 @@ window.Abyss.Lobby.App = (function () {
         clearInterval(tick);
         setTimeout(onDone, 220);
       }
-    }, 210);
-  }
-
-  function runDungeonEntryLoading(dungeon, onDone) {
-    const titleEl = document.getElementById('loading-title');
-    const subEl = document.getElementById('loading-sub');
-    const tipEl = document.getElementById('loading-tip');
-    if (titleEl) titleEl.textContent = dungeon.name;
-    if (subEl) subEl.textContent = dungeon.mode || '석조 던전 챔버';
-    if (tipEl) tipEl.textContent = 'TIP · 입장 직후 철창 안에서 3초 카운트다운이 끝나면 철창이 열리며 전투가 시작됩니다.';
-
-    showScreen('screen-loading');
-    const bar = document.getElementById('loading-bar-fill');
-    const pctEl = document.getElementById('loading-pct');
-    const statusEl = document.getElementById('loading-status');
-    const steps = [
-      { pct: 26, text: '석조 던전 챔버 봉인 확인 중...' },
-      { pct: 58, text: '철창 대기 구역 및 적 배치 중...' },
-      { pct: 88, text: '장비와 무기 감응 동기화 중...' },
-      { pct: 100, text: '던전 입장!' }
-    ];
-
-    bar.style.width = '0%';
-    pctEl.textContent = '0%';
-    statusEl.textContent = '던전으로 이동 중...';
-
-    let idx = 0;
-    const tick = setInterval(() => {
-      const step = steps[idx];
-      bar.style.width = `${step.pct}%`;
-      pctEl.textContent = `${step.pct}%`;
-      statusEl.textContent = step.text;
-      idx++;
-      if (idx >= steps.length) {
-        clearInterval(tick);
-        setTimeout(onDone, 240);
-      }
-    }, 300);
+    }, 260);
   }
 
   function showMatchFoundOverlay(dungeon, onComplete) {
@@ -1040,7 +1067,7 @@ window.Abyss.Lobby.App = (function () {
     const fillEl = document.getElementById('mf-bar-fill');
 
     if (nameEl) nameEl.textContent = `${dungeon.name} · ${dungeon.difficulty}`;
-    if (subEl) subEl.textContent = '잠시 후 던전 로딩 화면으로 이동합니다...';
+    if (subEl) subEl.textContent = getQueueModeBadgeText();
 
     if (overlay) {
       overlay.classList.remove('hidden');
@@ -1048,7 +1075,7 @@ window.Abyss.Lobby.App = (function () {
         fillEl.style.transition = 'none';
         fillEl.style.width = '0%';
         void fillEl.offsetWidth;
-        fillEl.style.transition = 'width 1.3s linear';
+        fillEl.style.transition = 'width 1.2s linear';
         fillEl.style.width = '100%';
       }
     }
@@ -1057,7 +1084,7 @@ window.Abyss.Lobby.App = (function () {
       state.matchEnterTimeoutId = null;
       if (overlay) overlay.classList.add('hidden');
       if (onComplete) onComplete();
-    }, 1350);
+    }, 1250);
   }
 
   function hideMatchFoundOverlay() {
@@ -1071,7 +1098,7 @@ window.Abyss.Lobby.App = (function () {
     state.selectedCreateClass = state.classId || 'fighter';
 
     document.getElementById('create-heading').textContent = fromLobby ? '캐릭터 교체' : '캐릭터 생성';
-    document.getElementById('btn-create-confirm').textContent = fromLobby ? '이 캐릭터로 교체' : '이 캐릭터로 시작';
+    document.getElementById('btn-create-confirm').textContent = fromLobby ? '교체 완료' : '선택 완료';
     document.getElementById('btn-create-back').classList.toggle('hidden', !fromLobby);
 
     renderCreateScreen();
@@ -1150,10 +1177,268 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
+  const TABLE_SEAT_LAYOUTS = {
+    1: [
+      { nx: 0.435, ny: 0.735, h: 0.315, z: 4 }
+    ],
+    2: [
+      { nx: 0.375, ny: 0.742, h: 0.290, z: 5 },
+      { nx: 0.525, ny: 0.732, h: 0.275, z: 3 }
+    ],
+    3: [
+      { nx: 0.435, ny: 0.750, h: 0.280, z: 5 },
+      { nx: 0.305, ny: 0.730, h: 0.258, z: 3 },
+      { nx: 0.565, ny: 0.730, h: 0.258, z: 3 }
+    ],
+    4: [
+      { nx: 0.375, ny: 0.756, h: 0.268, z: 5 },
+      { nx: 0.505, ny: 0.752, h: 0.262, z: 4 },
+      { nx: 0.265, ny: 0.728, h: 0.242, z: 2 },
+      { nx: 0.618, ny: 0.728, h: 0.242, z: 2 }
+    ]
+  };
+
+  function getPartyCount() {
+    return 1 + ((state && state.party) ? state.party.length : 0);
+  }
+
+  function getQueueModeBadgeText() {
+    if (state && state.queueMode === 'guild_raid') return '길드 레이드';
+    const isSquad = state && state.queueMode === 'squad';
+    if (!isSquad) return '솔로 · 8인';
+    const cnt = getPartyCount();
+    return cnt > 1 ? `다인팟 · 8인 (${cnt}/4)` : '다인팟 · 8인';
+  }
+
+  function layoutTableSeats(cwOverride, chOverride) {
+    const canvas = document.getElementById('lobby-ambient-canvas');
+    const cw = cwOverride || (canvas && canvas.clientWidth) || window.innerWidth;
+    const ch = chOverride || (canvas && canvas.clientHeight) || window.innerHeight;
+    if (!cw || !ch) return;
+
+    const imgW = 1280, imgH = 720;
+    const scale = Math.max(cw / imgW, ch / imgH);
+    const drawW = imgW * scale;
+    const drawH = imgH * scale;
+    const offX = (cw - drawW) * 0.5;
+    const offY = (ch - drawH) * 0.5;
+
+    const sx = (nx) => offX + nx * drawW;
+    const sy = (ny) => offY + ny * drawH;
+
+    const total = Math.min(4, Math.max(1, getPartyCount()));
+    const seats = TABLE_SEAT_LAYOUTS[total] || TABLE_SEAT_LAYOUTS[1];
+
+    const applySeat = (anchorEl, seat) => {
+      if (!anchorEl || !seat) return;
+      anchorEl.style.left = `${sx(seat.nx)}px`;
+      anchorEl.style.top = `${sy(seat.ny)}px`;
+      anchorEl.style.zIndex = String(seat.z);
+      const frame = anchorEl.querySelector('.lobby-char-frame');
+      if (frame) {
+        const fh = Math.round(drawH * seat.h);
+        frame.style.height = `${fh}px`;
+        frame.style.width = `${Math.round(fh * 1.26)}px`;
+      }
+    };
+
+    const heroAnchor = document.querySelector('.lobby-stage > .lobby-character-anchor');
+    applySeat(heroAnchor, seats[0]);
+
+    const partyStage = document.getElementById('lobby-party-stage');
+    if (partyStage) {
+      const mateAnchors = partyStage.querySelectorAll('.lobby-party-seat');
+      mateAnchors.forEach((el, idx) => {
+        applySeat(el, seats[idx + 1]);
+      });
+    }
+  }
+
+  function renderPartyStage() {
+    const { ASSETS, DATA, Panels } = getDeps();
+    const party = (state && state.party) ? state.party : [];
+    const total = 1 + party.length;
+    const locked = !!(state && (state.isSearching || state.isEnteringDungeon));
+
+    const badge = document.getElementById('party-count-badge');
+    if (badge) badge.textContent = `${total}/4`;
+
+    const partyBtn = document.getElementById('btn-party-open');
+    if (partyBtn) {
+      partyBtn.classList.toggle('has-party', party.length > 0);
+      partyBtn.disabled = locked;
+    }
+
+    const stage = document.getElementById('lobby-party-stage');
+    if (!stage) return;
+
+    if (currentScreenId !== 'screen-lobby' || !document.body.classList.contains('in-lobby')) {
+      stage.innerHTML = '';
+      return;
+    }
+
+    const esc = Panels && Panels.escapeHtml ? Panels.escapeHtml : (s => String(s));
+    stage.innerHTML = party.slice(0, 3).map((m, idx) => {
+      const cls = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
+      const svgRaw = decodeSvgDataUri(ASSETS.classes[cls.id]);
+      return `
+        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}">
+          <div class="lobby-char-nametag party-mate-tag">
+            <span class="cls-dot" style="background:${cls.accent};"></span>
+            <span>${cls.name}</span>
+            <span>·</span>
+            <span>${esc(m.nick)}</span>
+          </div>
+          <div class="lobby-char-frame">
+            <div class="lobby-char-rig">${svgRaw || ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    layoutTableSeats();
+  }
+
+  function updateQueueModeUI() {
+    const locked = !!(state.isSearching || state.isEnteringDungeon);
+    const hasParty = state.party && state.party.length > 0;
+    const card = document.getElementById('match-card');
+    if (card) card.classList.toggle('is-guild-raid', state.queueMode === 'guild_raid');
+
+    document.querySelectorAll('#queue-mode-toggle .mode-seg-btn').forEach(btn => {
+      const mode = btn.dataset.mode;
+      const isActive = state.queueMode === mode;
+      const isSoloBlocked = (mode === 'solo' && hasParty);
+      btn.classList.toggle('active', isActive);
+      btn.classList.toggle('locked', isSoloBlocked);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      btn.disabled = locked;
+    });
+  }
+
+  function updatePlayCardContent() {
+    const { ASSETS, DATA } = getDeps();
+    const thumbEl = document.getElementById('match-dungeon-thumb');
+    const chipEl = document.getElementById('match-change-chip');
+    const diffTag = document.getElementById('match-diff-tag');
+    const nameEl = document.getElementById('match-dungeon-name');
+    const modeEl = document.getElementById('match-dungeon-mode');
+
+    if (state.queueMode === 'guild_raid') {
+      const raid = DATA.GUILD_RAIDS.find(r => r.id === state.guildRaidId) || DATA.GUILD_RAIDS[0];
+      if (thumbEl) thumbEl.src = ASSETS.dungeons[raid.imgKey];
+      if (chipEl) chipEl.textContent = '보스 ▾';
+      if (diffTag) {
+        diffTag.textContent = '길드';
+        diffTag.style.color = '#f87171';
+        diffTag.style.borderColor = '#f87171';
+      }
+      if (nameEl) nameEl.textContent = raid.name;
+      if (modeEl) modeEl.textContent = raid.reward;
+    } else {
+      const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
+      if (thumbEl) thumbEl.src = ASSETS.dungeons[dungeon.id];
+      if (chipEl) chipEl.textContent = '변경 ▾';
+      if (diffTag) {
+        diffTag.textContent = dungeon.difficulty;
+        diffTag.style.color = dungeon.diffColor;
+        diffTag.style.borderColor = dungeon.diffColor;
+      }
+      if (nameEl) nameEl.textContent = dungeon.name;
+      if (modeEl) modeEl.textContent = dungeon.mode;
+    }
+  }
+
+  function setQueueMode(mode) {
+    const { sfx } = getDeps();
+    if (state.isSearching || state.isEnteringDungeon) return;
+    if (mode !== 'solo' && mode !== 'squad' && mode !== 'guild_raid') return;
+    if (mode === 'solo' && state.party.length > 0) {
+      sfx.cancel();
+      showToast('파티 중에는 다인팟만 가능합니다.');
+      return;
+    }
+    if (state.queueMode === mode) return;
+    state.queueMode = mode;
+    sfx.click();
+    updateQueueModeUI();
+    updatePlayCardContent();
+    updateMatchmakingUI(false);
+  }
+
+  function invitePartyMember(member) {
+    const { sfx } = getDeps();
+    if (state.isSearching || state.isEnteringDungeon) {
+      sfx.cancel();
+      showToast('매칭 중에는 파티를 변경할 수 없습니다.');
+      return false;
+    }
+    const nick = String((member && member.nick) || '').trim();
+    if (nick.length < 1) return false;
+    if (nick === (state.nickname || '').trim()) {
+      sfx.cancel();
+      showToast('본인은 초대할 수 없습니다.');
+      return false;
+    }
+    if (state.party.some(m => m.nick === nick)) {
+      sfx.cancel();
+      showToast('이미 파티에 참여 중입니다.');
+      return false;
+    }
+    if (state.party.length >= 3) {
+      sfx.cancel();
+      showToast('파티는 최대 4명까지 가능합니다.');
+      return false;
+    }
+
+    state.party.push({
+      nick,
+      classId: (member && member.classId) || 'fighter',
+      level: (member && member.level) || state.level
+    });
+
+    let autoSwitched = false;
+    if (state.queueMode === 'solo') {
+      state.queueMode = 'squad';
+      autoSwitched = true;
+    }
+
+    sfx.confirm();
+    renderPartyStage();
+    updateQueueModeUI();
+    updatePlayCardContent();
+    updateMatchmakingUI(false);
+    showToast(autoSwitched ? `${nick} 합류 · 다인팟 전환` : `${nick} 합류 (${getPartyCount()}/4)`);
+    addChatLine('파티', `${nick}님이 합류했습니다.`, true);
+    return true;
+  }
+
+  function kickPartyMember(nick) {
+    if (state.isSearching || state.isEnteringDungeon) return false;
+    const idx = state.party.findIndex(m => m.nick === nick);
+    if (idx === -1) return false;
+    state.party.splice(idx, 1);
+    renderPartyStage();
+    updateQueueModeUI();
+    updateMatchmakingUI(false);
+    showToast(`${nick} 파티 제외`);
+    return true;
+  }
+
+  function disbandParty() {
+    const { sfx } = getDeps();
+    if (state.isSearching || state.isEnteringDungeon || state.party.length === 0) return;
+    state.party = [];
+    sfx.cancel();
+    renderPartyStage();
+    updateQueueModeUI();
+    updateMatchmakingUI(false);
+    showToast('파티 해산');
+  }
+
   function updateLobbyUI() {
     const { ASSETS, DATA } = getDeps();
     const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
-    const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
 
     document.getElementById('hud-profile-img').src = ASSETS.classes[cls.id];
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
@@ -1184,21 +1469,15 @@ window.Abyss.Lobby.App = (function () {
       patchDotEl.classList.toggle('hidden', ps.lastSeenPatch === pn.CURRENT_VERSION);
     }
 
-    document.getElementById('match-dungeon-thumb').src = ASSETS.dungeons[dungeon.id];
-    document.getElementById('match-dungeon-name').textContent = dungeon.name;
-    document.getElementById('match-dungeon-mode').textContent = dungeon.mode;
-    const diffTag = document.getElementById('match-diff-tag');
-    diffTag.textContent = dungeon.difficulty;
-    diffTag.style.color = dungeon.diffColor;
-    diffTag.style.borderColor = dungeon.diffColor;
-
+    renderPartyStage();
+    updateQueueModeUI();
+    updatePlayCardContent();
     updateMatchmakingUI(false);
   }
 
   function updateMatchmakingUI(matchFound = false) {
     const { DATA } = getDeps();
     const card = document.getElementById('match-card');
-    const ribbon = document.getElementById('match-ribbon-text');
     const statusText = document.getElementById('search-status-text');
     const timerBig = document.getElementById('search-timer-big');
     const actionBtn = document.getElementById('btn-match-action');
@@ -1207,41 +1486,62 @@ window.Abyss.Lobby.App = (function () {
     const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
 
     const timeStr = formatElapsed(state.searchSeconds);
+    const modeBadge = getQueueModeBadgeText();
 
     const dungeonCardBtn = document.getElementById('match-dungeon-preview');
     if (dungeonCardBtn) dungeonCardBtn.disabled = !!state.isSearching;
 
+    // Top-center live matchmaking HUD bar (visible across Main Lobby & all Subtabs)
+    const matchBar = document.getElementById('lobby-match-bar');
+    if (matchBar) {
+      matchBar.classList.toggle('hidden', !state.isSearching);
+      matchBar.classList.toggle('is-found', !!matchFound);
+      const lmbLabel = document.getElementById('lmb-label');
+      const lmbDungeon = document.getElementById('lmb-dungeon');
+      const lmbTimer = document.getElementById('lmb-timer');
+      const lmbCancel = document.getElementById('btn-lmb-cancel');
+      if (lmbLabel) lmbLabel.textContent = matchFound ? '매칭 완료!' : `${modeBadge} 매칭 중`;
+      if (lmbDungeon) lmbDungeon.textContent = dungeon.name;
+      if (lmbTimer) lmbTimer.textContent = timeStr;
+      if (lmbCancel) lmbCancel.classList.toggle('hidden', !!matchFound);
+    }
+
     if (state.isSearching) {
       card.classList.add('searching');
-      ribbon.textContent = matchFound ? '매칭 완료!' : '던전 탐색 중';
-      statusText.textContent = matchFound
-        ? `${dungeon.name} 입장 중...`
-        : `${dungeon.name} · 탐색 중...`;
+      statusText.textContent = matchFound ? '매칭 완료!' : `${modeBadge} 매칭 중`;
       timerBig.textContent = timeStr;
-      actionBtn.classList.remove('btn-gold');
+      actionBtn.classList.remove('btn-gold', 'btn-raid-soon');
       actionBtn.classList.add('btn-danger');
-      btnMain.textContent = matchFound ? '입장 준비 중' : '탐색 취소';
-      btnSub.textContent = matchFound ? '잠시 후 던전 시작' : '클릭하여 매칭 중단';
+      btnMain.textContent = matchFound ? '입장 준비' : '매칭 취소';
+      btnSub.textContent = matchFound ? dungeon.name : `${dungeon.name} · ${timeStr}`;
+    } else if (state.queueMode === 'guild_raid') {
+      card.classList.remove('searching');
+      actionBtn.classList.remove('btn-danger', 'btn-gold');
+      actionBtn.classList.add('btn-raid-soon');
+      btnMain.textContent = '길드 레이드';
+      btnSub.textContent = '준비 중';
     } else {
       card.classList.remove('searching');
-      ribbon.textContent = '던전 의뢰';
-      actionBtn.classList.remove('btn-danger');
+      actionBtn.classList.remove('btn-danger', 'btn-raid-soon');
       actionBtn.classList.add('btn-gold');
       btnMain.textContent = '던전 입장';
-      btnSub.textContent = '탐색 시작 · +00:00';
+      btnSub.textContent = modeBadge;
     }
   }
 
   function startSearch() {
     const { DATA, sfx } = getDeps();
-    if (state.isSearching) return;
+    if (state.isSearching || state.queueMode === 'guild_raid') return;
     state.isSearching = true;
     state.searchSeconds = 0;
     sfx.searchStart();
 
     const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
-    showToast(`[${dungeon.name}] 던전 매칭을 시작합니다.`);
-    addChatLine('매칭', `${dungeon.name} 탐색 시작`, true);
+    const modeBadge = getQueueModeBadgeText();
+    showToast(`${dungeon.name} · ${modeBadge} 매칭 시작`);
+    addChatLine('매칭', `${dungeon.name} (${modeBadge})`, true);
+    renderPartyStage();
+    updateQueueModeUI();
     updateMatchmakingUI(false);
 
     state.searchTimerId = setInterval(() => {
@@ -1252,7 +1552,7 @@ window.Abyss.Lobby.App = (function () {
         state.isEnteringDungeon = true;
         sfx.matchFound();
         updateMatchmakingUI(true);
-        addChatLine('매칭', `${dungeon.name} 매칭 완료! 입장을 준비합니다.`, true);
+        addChatLine('매칭', `${dungeon.name} 매칭 완료`, true);
         showMatchFoundOverlay(dungeon, () => {
           runDungeonEntryLoading(dungeon, () => {
             state.isEnteringDungeon = false;
@@ -1281,11 +1581,13 @@ window.Abyss.Lobby.App = (function () {
     }
     state.isSearching = false;
     state.searchSeconds = 0;
+    renderPartyStage();
+    updateQueueModeUI();
     updateMatchmakingUI(false);
     if (!silent) {
       sfx.cancel();
-      showToast('던전 탐색이 취소되었습니다.');
-      addChatLine('매칭', '던전 탐색 취소', true);
+      showToast('매칭 취소');
+      addChatLine('매칭', '매칭 취소', true);
     }
   }
 
@@ -1296,6 +1598,7 @@ window.Abyss.Lobby.App = (function () {
     stopCharIdleDirector();
     clearRigContainer('create-char-rig');
     clearRigContainer('lobby-char-rig');
+    clearRigContainer('lobby-party-stage');
     mountedLobbyClass = null;
     getDeps().Panels.closeModal();
 
@@ -1402,7 +1705,8 @@ window.Abyss.Lobby.App = (function () {
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.classList.toggle('active', tab.dataset.tab === state.activeTab);
     });
-    document.getElementById('top-center-title').textContent = TAB_TITLES[state.activeTab] || '로비';
+    const titleEl = document.getElementById('top-center-title');
+    if (titleEl) titleEl.textContent = TAB_TITLES[state.activeTab] || '로비';
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
     const lobbyScreen = document.getElementById('screen-lobby');
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
@@ -1411,13 +1715,94 @@ window.Abyss.Lobby.App = (function () {
   }
 
   const panelActions = {
+    openTab(tabId) {
+      const { Panels } = getDeps();
+      if (!TAB_TITLES[tabId]) return;
+      collapseLobbyChat();
+      state.activeTab = tabId;
+      updateNavTabs();
+      Panels.renderSubTab(tabId, state, panelActions);
+    },
     openCharSwitch() {
       if (state.activeTab !== 'lobby') return;
       if (state.isSearching) {
         cancelSearch(true);
-        showToast('캐릭터 교체를 위해 탐색을 중단했습니다.');
+        showToast('매칭이 중단되었습니다.');
       }
       openCharacterCreate(true);
+    },
+    openCharSwitchFromAnywhere() {
+      if (state.isSearching) {
+        cancelSearch(true);
+      }
+      openCharacterCreate(true);
+    },
+    invitePartyMember(member) {
+      return invitePartyMember(member);
+    },
+    kickPartyMember(nick) {
+      return kickPartyMember(nick);
+    },
+    disbandParty() {
+      disbandParty();
+    },
+    selectGuildRaid(raidId) {
+      const { DATA } = getDeps();
+      const raid = DATA.GUILD_RAIDS.find(r => r.id === raidId);
+      if (!raid) return;
+      state.guildRaidId = raid.id;
+      if (!state.isSearching) {
+        state.queueMode = 'guild_raid';
+      }
+      updateQueueModeUI();
+      updatePlayCardContent();
+      updateMatchmakingUI(false);
+      showToast(`${raid.name} 선택`);
+    },
+    guildCheckIn() {
+      const { sfx, Panels } = getDeps();
+      if (!state.guild || state.guild.checkedIn) return;
+      sfx.coin();
+      state.guild.checkedIn = true;
+      state.gold += 100;
+      updateLobbyUI();
+      Panels.renderSubTab('guild', state, panelActions);
+      showToast('길드 출석 완료 (+100G)');
+    },
+    leaveGuild() {
+      const { sfx, Panels } = getDeps();
+      if (!state.guild) return;
+      const gName = state.guild.name;
+      sfx.cancel();
+      state.guild = null;
+      Panels.renderSubTab('guild', state, panelActions);
+      showToast(`${gName} 탈퇴`);
+    },
+    joinDefaultGuild() {
+      const { DATA, sfx, Panels } = getDeps();
+      sfx.confirm();
+      state.guild = cloneData(DATA.INITIAL_GUILD);
+      Panels.renderSubTab('guild', state, panelActions);
+      showToast(`${state.guild.name} 가입`);
+    },
+    createGuild(name) {
+      const { sfx, Panels } = getDeps();
+      const trimmed = String(name || '').trim();
+      if (trimmed.length < 2) {
+        sfx.cancel();
+        showToast('길드명은 2자 이상 입력하세요.');
+        return;
+      }
+      sfx.confirm();
+      state.guild = {
+        name: trimmed,
+        level: 1,
+        maxMembers: 20,
+        checkedIn: false,
+        members: []
+      };
+      Panels.renderSubTab('guild', state, panelActions);
+      showToast(`'${trimmed}' 창설`);
     },
     selectDungeon(dungeonId, startImmediately) {
       const { DATA, Panels } = getDeps();
@@ -1435,7 +1820,7 @@ window.Abyss.Lobby.App = (function () {
         startSearch();
       } else {
         const d = DATA.DUNGEONS.find(x => x.id === dungeonId);
-        showToast(`던전이 '${d.name}'(으)로 변경되었습니다.`);
+        showToast(`${d.name} 선택`);
       }
     },
     buyShopItem(item) {
@@ -1463,7 +1848,7 @@ window.Abyss.Lobby.App = (function () {
       }
       updateLobbyUI();
       Panels.renderSubTab('shop', state, panelActions);
-      showToast(`'${item.name}' 구매 완료 (보관함 지급)`);
+      showToast(`${item.name} 구매`);
     },
     claimMail() {
       const { sfx } = getDeps();
@@ -1471,7 +1856,7 @@ window.Abyss.Lobby.App = (function () {
       state.mailClaimed = true;
       state.gold += 500;
       updateLobbyUI();
-      showToast('우편 보상 +500 골드를 수령했습니다.');
+      showToast('우편 보상 +500G 수령');
     },
     enterFullscreen() {
       userDisabledFullscreen = false;
@@ -1487,8 +1872,10 @@ window.Abyss.Lobby.App = (function () {
     logout() {
       markIntentionalFsExit();
       cancelSearch(true);
+      state.party = [];
+      state.queueMode = 'solo';
       showScreen('screen-login');
-      showToast('가상 로그아웃되었습니다.');
+      showToast('로그아웃되었습니다.');
     }
   };
 
@@ -1501,16 +1888,49 @@ window.Abyss.Lobby.App = (function () {
       panelActions.openCharSwitch();
     });
 
-    const openDungeonSelector = () => {
+    const partyOpenBtn = document.getElementById('btn-party-open');
+    if (partyOpenBtn) {
+      bindReliableTap(partyOpenBtn, () => {
+        if (state.isSearching || state.isEnteringDungeon) {
+          sfx.cancel();
+          showToast('매칭 중에는 파티를 변경할 수 없습니다.');
+          return;
+        }
+        sfx.click();
+        Panels.openPartyInviteModal(state, panelActions);
+      });
+    }
+
+    const lmbCancelBtn = document.getElementById('btn-lmb-cancel');
+    if (lmbCancelBtn) {
+      bindReliableTap(lmbCancelBtn, () => {
+        cancelSearch(false);
+      });
+    }
+
+    document.querySelectorAll('#queue-mode-toggle .mode-seg-btn').forEach(btn => {
+      bindReliableTap(btn, () => {
+        setQueueMode(btn.dataset.mode);
+      });
+    });
+
+    const openPlaySelector = () => {
       if (state.isSearching || state.isEnteringDungeon) return;
       sfx.click();
-      Panels.openDungeonModal(state, panelActions);
+      if (state.queueMode === 'guild_raid') {
+        Panels.openGuildRaidModal(state, panelActions);
+      } else {
+        Panels.openDungeonModal(state, panelActions);
+      }
     };
-    bindReliableTap(document.getElementById('match-dungeon-preview'), openDungeonSelector);
+    bindReliableTap(document.getElementById('match-dungeon-preview'), openPlaySelector);
 
     bindReliableTap(document.getElementById('btn-match-action'), () => {
       if (state.isSearching) {
         cancelSearch(false);
+      } else if (state.queueMode === 'guild_raid') {
+        sfx.click();
+        showToast('길드 레이드는 추후 업데이트 예정입니다.');
       } else {
         startSearch();
       }
@@ -1743,6 +2163,11 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
+  function scrollChatToBottom() {
+    const box = document.getElementById('chat-messages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }
+
   function collapseLobbyChat() {
     clearLobbyChatTimer();
     if (chatBlurResetTimer) {
@@ -1753,6 +2178,10 @@ window.Abyss.Lobby.App = (function () {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     chatBox.classList.remove('expanded');
+    scrollChatToBottom();
+    requestAnimationFrame(scrollChatToBottom);
+    setTimeout(scrollChatToBottom, 220);
+    setTimeout(scrollChatToBottom, 500);
   }
 
   function scheduleLobbyChatCollapse(force) {
@@ -1772,10 +2201,9 @@ window.Abyss.Lobby.App = (function () {
     if (!chatBox) return;
     if (!chatBox.classList.contains('expanded')) {
       chatBox.classList.add('expanded');
-      const msgBox = document.getElementById('chat-messages');
-      if (msgBox) {
-        requestAnimationFrame(() => { msgBox.scrollTop = msgBox.scrollHeight; });
-      }
+      requestAnimationFrame(scrollChatToBottom);
+      setTimeout(scrollChatToBottom, 260);
+      setTimeout(scrollChatToBottom, 500);
     }
     scheduleLobbyChatCollapse(forceSchedule);
   }
@@ -1791,6 +2219,7 @@ window.Abyss.Lobby.App = (function () {
       : `<span class="nick">${Panels.escapeHtml(sender)}</span>${Panels.escapeHtml(text)}`;
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
+    requestAnimationFrame(scrollChatToBottom);
   }
 
   function persistProfile() {

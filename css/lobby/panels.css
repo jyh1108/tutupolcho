@@ -1776,17 +1776,67 @@
 }
 
 /* =========================================================
-   v12.15 SUBTAB INSETS & PARTY MANAGE / RAID SELECT POLISH
+   v12.16 CONCEPT B SUBTAB INSETS & RETURN-TO-LOBBY CLOSE BUTTON
    ========================================================= */
 .subtab-layer {
   top: 50px;
-  bottom: 48px;
+  bottom: 82px;
+  background: rgba(24, 19, 17, 0.96);
+  border-color: #8c6e42;
+}
+
+.subtab-head {
+  background: linear-gradient(180deg, #27201b 0%, #1a1512 100%);
+  border-bottom-color: #6b5233;
+}
+
+.subtab-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#dnd-lobby-app .subtab-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #3a2f27 0%, #211a16 100%);
+  border: 1.5px solid #8c6e42;
+  color: #f4e2bc;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.2), 0 2px 5px rgba(0, 0, 0, 0.5);
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app .subtab-close-btn:active,
+#dnd-lobby-app .subtab-close-btn.is-pressed {
+  transform: translateY(1px) scale(0.95);
+  border-color: #f4d38b;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #dnd-lobby-app .subtab-close-btn:hover {
+    border-color: #ebc675;
+    background: linear-gradient(180deg, #523e2a 0%, #2e2118 100%);
+    color: #fff8e2;
+  }
 }
 
 @media (max-height: 480px) {
   .subtab-layer {
     top: 42px;
-    bottom: 42px;
+    bottom: 70px;
+  }
+  #dnd-lobby-app .subtab-close-btn {
+    width: 25px;
+    height: 25px;
+    font-size: 15px;
   }
 }
 
@@ -1873,4 +1923,5 @@
   padding: 2px 6px;
   text-shadow: none;
 }
+
 

@@ -58,6 +58,28 @@ window.Abyss.Lobby.Panels = (function () {
     return DATA.CLASSES.find(c => c.id === classId) || DATA.CLASSES[0];
   }
 
+  function attachSubtabClose(layer, actions, sfx) {
+    const head = layer.querySelector('.subtab-head');
+    if (!head || head.querySelector('.subtab-close-btn')) return;
+    const h3 = head.querySelector('h3');
+    const extras = Array.from(head.children).filter(el => el !== h3);
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'subtab-head-right';
+    extras.forEach(el => rightWrap.appendChild(el));
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'subtab-close-btn';
+    closeBtn.title = '로비로 돌아가기';
+    closeBtn.setAttribute('aria-label', '로비로 돌아가기');
+    closeBtn.textContent = '×';
+    rightWrap.appendChild(closeBtn);
+    head.appendChild(rightWrap);
+    bindPanelTap(closeBtn, () => {
+      sfx.tab();
+      if (actions.openTab) actions.openTab('lobby');
+    }, false);
+  }
+
   function renderSubTab(tabId, state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
     const layer = document.getElementById('subtab-layer');
@@ -68,6 +90,7 @@ window.Abyss.Lobby.Panels = (function () {
     }
 
     layer.classList.remove('hidden');
+    try {
 
     if (tabId === 'stash') {
       const invSlots = padSlots(state.inventory, 12);
@@ -391,6 +414,9 @@ window.Abyss.Lobby.Panels = (function () {
           renderSubTab('ranking', state, actions);
         }, true);
       });
+    }
+    } finally {
+      attachSubtabClose(layer, actions, sfx);
     }
   }
 

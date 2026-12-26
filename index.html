@@ -20,8 +20,8 @@
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
   <link rel="stylesheet" href="./css/lobby/base.css?v=43" />
   <link rel="stylesheet" href="./css/lobby/screens.css?v=46" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=47" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=47" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=49" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=49" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -50,7 +50,7 @@
 
       <div class="login-shell">
         <div class="login-badge-row">
-          <strong id="login-version-badge" class="login-ver-pill">v12.14</strong>
+          <strong id="login-version-badge" class="login-ver-pill">v12.16</strong>
         </div>
 
         <div class="game-title-block">
@@ -79,7 +79,7 @@
 
         <p class="login-footnote hidden"></p>
       </div>
-      <div id="login-corner-ver" class="login-corner-ver">v12.14</div>
+      <div id="login-corner-ver" class="login-corner-ver">v12.16</div>
     </section>
 
     <!-- SCREEN 2: LOADING -->
@@ -148,11 +148,12 @@
         <canvas id="lobby-ambient-canvas"></canvas>
         <div class="candle-flicker"></div>
 
-        <!-- Party mates seated around the round oak table -->
-        <div id="lobby-party-stage" class="lobby-party-stage" aria-hidden="true"></div>
+        <!-- Party mates seated in crane-wing huddle around the round oak table -->
+        <div id="lobby-party-stage" class="lobby-party-stage"></div>
 
         <!-- Player hero seated at the round oak table -->
-        <div class="lobby-character-anchor">
+        <div id="lobby-player-seat" class="lobby-character-anchor">
+          <div id="stage-speech" class="hero-speech hidden"></div>
           <div class="lobby-char-nametag">
             <span id="stage-cls-dot" class="cls-dot"></span>
             <span id="stage-cls-name">전사</span>
@@ -175,24 +176,21 @@
               <div id="hud-nick" class="profile-nick">KR</div>
             </div>
             <span id="btn-switch-char" class="btn-switch-char" aria-hidden="true">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/>
               </svg>
             </span>
           </button>
 
-          <button type="button" id="btn-party-open" class="party-pill-btn" title="파티 초대 및 관리">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
-              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
+          <!-- Hanging Medieval Guild Pennant Banner for Party -->
+          <button type="button" id="btn-party-open" class="party-pennant-btn" title="파티 초대 및 관리">
             <span class="pp-label">파티</span>
             <strong id="party-count-badge" class="pp-count">1/4</strong>
-            <span class="pp-plus">+</span>
+            <span class="pp-ornament" aria-hidden="true">❖</span>
           </button>
         </div>
 
-        <!-- Top Center: Open ceiling when idle; Live Matchmaking HUD Bar while queueing -->
+        <!-- Top Center: Open chandelier when idle; Live Matchmaking HUD Bar while queueing -->
         <div class="top-center-stack">
           <div id="lobby-match-bar" class="lobby-match-bar hidden" role="status" aria-live="polite">
             <span class="lmb-dot" aria-hidden="true"></span>
@@ -206,39 +204,39 @@
         <div class="top-right-hud">
           <div class="currency-pill" title="골드">
             <svg width="16" height="16" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="10" fill="#f5b82e" stroke="#11161f" stroke-width="2"/>
-              <circle cx="12" cy="12" r="6" fill="none" stroke="#b45309" stroke-width="1.8"/>
+              <circle cx="12" cy="12" r="10" fill="#f0b93b" stroke="#22170d" stroke-width="2"/>
+              <circle cx="12" cy="12" r="6" fill="none" stroke="#8a5612" stroke-width="1.8"/>
             </svg>
             <span id="hud-gold">2,450</span>
           </div>
           <div class="currency-pill" title="보석">
             <svg width="16" height="16" viewBox="0 0 24 24">
-              <polygon points="12,2 21,9 12,22 3,9" fill="#38bdf8" stroke="#11161f" stroke-width="2" stroke-linejoin="round"/>
-              <polygon points="12,2 16,9 12,22 8,9" fill="#bae6fd" opacity="0.6"/>
+              <polygon points="12,2 21,9 12,22 3,9" fill="#38bdf8" stroke="#14202e" stroke-width="2" stroke-linejoin="round"/>
+              <polygon points="12,2 16,9 12,22 8,9" fill="#bae6fd" opacity="0.65"/>
             </svg>
             <span id="hud-gem">320</span>
           </div>
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트">
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.15</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.16</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
           <button type="button" id="btn-mail" class="hud-icon-btn" title="우편함" aria-label="우편함">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>
             </svg>
             <span id="mail-dot" class="lobby-notif-dot"></span>
           </button>
           <button type="button" id="btn-settings" class="hud-icon-btn" title="설정" aria-label="설정">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
             </svg>
           </button>
         </div>
       </header>
 
-      <!-- MIDDLE LOBBY CONTROLS: Wide Open Center | Bottom-Left Chat | Bottom-Right Unified Play Card -->
+      <!-- MIDDLE LOBBY CONTROLS: Crane-Wing Round Table | Left Smoky Chat | Right Parchment Bounty Contract -->
       <main id="lobby-main-controls" class="lobby-middle">
-        <!-- Left Bottom: Translucent Floating Mini Chat -->
+        <!-- Left Bottom: Smoky Iron-Framed Translucent Tavern Chat -->
         <section id="lobby-mini-chat" class="lobby-mini-chat" aria-label="선술집 채팅">
           <div id="chat-messages" class="mini-chat-messages"></div>
           <form id="chat-form" class="mini-chat-form" autocomplete="off">
@@ -247,7 +245,7 @@
           </form>
         </section>
 
-        <!-- Right Bottom: Single Unified Combat Entry Card (Solo / Squad / Guild Raid) -->
+        <!-- Right: Medieval Leather & Parchment Bounty Contract Card -->
         <aside id="match-card" class="match-card">
           <span class="plaque-rivet tl" aria-hidden="true"></span>
           <span class="plaque-rivet tr" aria-hidden="true"></span>
@@ -261,9 +259,11 @@
           </div>
 
           <button type="button" id="match-dungeon-preview" class="match-dungeon-preview" title="던전 / 보스 변경">
-            <img id="match-dungeon-thumb" class="match-dungeon-thumb" src="" alt="던전 미리보기" />
-            <span id="match-change-chip" class="match-change-chip">변경 ▾</span>
-            <span id="match-diff-tag" class="match-diff-tag">초급</span>
+            <div class="parchment-map-frame">
+              <img id="match-dungeon-thumb" class="match-dungeon-thumb" src="" alt="던전 미리보기" />
+              <span id="match-change-chip" class="match-change-chip">변경 ▾</span>
+              <span id="match-diff-tag" class="match-diff-tag">초급</span>
+            </div>
             <div class="match-dungeon-info">
               <div id="match-dungeon-name" class="match-dungeon-name">고블린 동굴</div>
               <div id="match-dungeon-mode" class="match-dungeon-mode">1-1 · 리치</div>
@@ -285,52 +285,53 @@
       <!-- SUB-TAB OVERLAY CONTAINER (Class / Stash / Shop / Guild / Ranking) -->
       <div id="subtab-layer" class="subtab-layer hidden"></div>
 
-      <!-- BOTTOM NAVIGATION BAR: Slim 1-Row Tabs (로비 · 클래스 · 보관함 · 상점 · 길드 · 랭킹) -->
+      <!-- BOTTOM FLOATING WROUGHT-IRON & BRASS DOCK (5 Engraved RPG Cards) -->
       <nav class="lobby-bottom-bar" aria-label="메인 메뉴">
         <div class="bottom-tabs">
-          <button type="button" class="nav-tab active" data-tab="lobby">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/>
-              <path d="M9.5 17.5 21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/>
-            </svg>
-            <span>로비</span>
-          </button>
-
           <button type="button" class="nav-tab" data-tab="class">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M5 5L8.5 5L20 16.5L17.5 19L5 6.5V5Z" fill="#e8c373" stroke="#24170c" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M16 20.5L21 15.5L22.6 17.1L20.5 19.2L23.5 22.2L21.7 24L18.7 21L16.6 23.1L16 20.5Z" fill="#b88435" stroke="#24170c" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M23 5H19.5L8 16.5L10.5 19L23 6.5V5Z" fill="#f7dca0" stroke="#24170c" stroke-width="1.3" stroke-linejoin="round"/>
+              <path d="M12 20.5L7 15.5L5.4 17.1L7.5 19.2L4.5 22.2L6.3 24L9.3 21L11.4 23.1L12 20.5Z" fill="#c79545" stroke="#24170c" stroke-width="1.3" stroke-linejoin="round"/>
             </svg>
             <span>클래스</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="stash">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 12h18"/><path d="M10 12v3h4v-3"/>
-              <path d="M5 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/>
+            <svg viewBox="0 0 28 28" fill="none">
+              <rect x="4" y="8" width="20" height="14" rx="2.5" fill="#c79548" stroke="#24170c" stroke-width="1.6"/>
+              <path d="M4 13h20" stroke="#24170c" stroke-width="1.8"/>
+              <path d="M7 8V6.5C7 5.4 8 4.5 9.2 4.5h9.6c1.2 0 2.2.9 2.2 2V8" fill="#e8c373" stroke="#24170c" stroke-width="1.5"/>
+              <rect x="11.5" y="11" width="5" height="5" rx="1" fill="#fde68a" stroke="#24170c" stroke-width="1.4"/>
             </svg>
             <span>보관함</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="shop">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M10 9c-3.8 2.2-5.5 6-5.5 9.5 0 2.8 2.4 4.5 7 4.5s7-1.7 7-4.5c0-3.5-1.7-7.3-5.5-9.5Z" fill="#d9a54c" stroke="#24170c" stroke-width="1.6"/>
+              <path d="M9 5.5h5l-1 3.5H10L9 5.5Z" fill="#f3d48c" stroke="#24170c" stroke-width="1.4" stroke-linejoin="round"/>
+              <circle cx="20" cy="18.5" r="4" fill="#f5c547" stroke="#24170c" stroke-width="1.5"/>
+              <circle cx="20" cy="14" r="3.4" fill="#fde68a" stroke="#24170c" stroke-width="1.4"/>
             </svg>
             <span>상점</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="guild">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4h16v10l-8 6-8-6V4z"/><path d="M9 10h6"/><path d="M12 7v6"/>
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M6 5h16" stroke="#f3d48c" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M8 6h12v13l-6 4.5L8 19V6Z" fill="#c98e3f" stroke="#24170c" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M14 9.5l1.6 3 3.2.5-2.3 2.2.5 3.3L14 17l-3 1.5.5-3.3-2.3-2.2 3.2-.5 1.6-3Z" fill="#fef0b5" stroke="#24170c" stroke-width="1"/>
             </svg>
             <span>길드</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="ranking">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-              <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-              <path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"/>
-              <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+            <svg viewBox="0 0 28 28" fill="none">
+              <path d="M9 5h10v7a5 5 0 0 1-10 0V5Z" fill="#e8be5e" stroke="#24170c" stroke-width="1.6"/>
+              <path d="M9 7H6a2.5 2.5 0 0 0 0 5h3M19 7h3a2.5 2.5 0 0 1 0 5h-3" stroke="#f3d48c" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M14 17v4M10 21h8v2h-8v-2Z" fill="#c79548" stroke="#24170c" stroke-width="1.4" stroke-linejoin="round"/>
             </svg>
             <span>랭킹</span>
           </button>
@@ -761,13 +762,13 @@
 
   <!-- Polcho 코어 및 던전 모듈 (상대경로, 무빌드 실행) -->
   <script src="./js/namespace.js"></script>
-  <script src="./js/config.js?v=47"></script>
+  <script src="./js/config.js?v=49"></script>
   <script src="./js/data/classes.js"></script>
   <script src="./js/data/skills.js"></script>
   <script src="./js/data/items.js"></script>
   <script src="./js/data/monsters.js"></script>
   <script src="./js/data/stages.js"></script>
-  <script src="./js/data/patchnotes.js?v=48"></script>
+  <script src="./js/data/patchnotes.js?v=49"></script>
   <script src="./js/systems/assets.js"></script>
   <script src="./js/systems/storage.js"></script>
   <script src="./js/systems/audio.js?v=45"></script>
@@ -786,8 +787,8 @@
   <script src="./js/lobby/assets-data.js?v=48"></script>
   <script src="./js/lobby/audio.js?v=45"></script>
   <script src="./js/lobby/game-data.js?v=46"></script>
-  <script src="./js/lobby/ui-panels.js?v=47"></script>
-  <script src="./js/lobby/lobby-app.js?v=48"></script>
+  <script src="./js/lobby/ui-panels.js?v=49"></script>
+  <script src="./js/lobby/lobby-app.js?v=49"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

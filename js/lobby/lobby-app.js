@@ -398,7 +398,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.15';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.16';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -1177,26 +1177,50 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
+  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션:
+  // 중앙 뒤쪽은 안쪽으로 모이고, 좌·우 외곽 날개는 원탁 곡선을 따라 앞쪽으로 감싸며 지도를 향해 살짝 기울어짐
   const TABLE_SEAT_LAYOUTS = {
     1: [
-      { nx: 0.435, ny: 0.735, h: 0.315, z: 4 }
+      { nx: 0.425, ny: 0.734, h: 0.312, z: 4, flip: false, lean: 2.5 }
     ],
     2: [
-      { nx: 0.375, ny: 0.742, h: 0.290, z: 5 },
-      { nx: 0.525, ny: 0.732, h: 0.275, z: 3 }
+      { nx: 0.356, ny: 0.736, h: 0.282, z: 4, flip: false, lean: 4.0 },
+      { nx: 0.514, ny: 0.748, h: 0.288, z: 5, flip: true, lean: 4.2 }
     ],
     3: [
-      { nx: 0.435, ny: 0.750, h: 0.280, z: 5 },
-      { nx: 0.305, ny: 0.730, h: 0.258, z: 3 },
-      { nx: 0.565, ny: 0.730, h: 0.258, z: 3 }
+      { nx: 0.434, ny: 0.708, h: 0.264, z: 3, flip: false, lean: 1.8 },
+      { nx: 0.306, ny: 0.758, h: 0.286, z: 5, flip: false, lean: 5.8 },
+      { nx: 0.562, ny: 0.754, h: 0.284, z: 5, flip: true, lean: 5.8 }
     ],
     4: [
-      { nx: 0.375, ny: 0.756, h: 0.268, z: 5 },
-      { nx: 0.505, ny: 0.752, h: 0.262, z: 4 },
-      { nx: 0.265, ny: 0.728, h: 0.242, z: 2 },
-      { nx: 0.618, ny: 0.728, h: 0.242, z: 2 }
+      { nx: 0.380, ny: 0.704, h: 0.258, z: 3, flip: false, lean: 2.8 },
+      { nx: 0.492, ny: 0.704, h: 0.256, z: 3, flip: true, lean: 2.8 },
+      { nx: 0.282, ny: 0.762, h: 0.286, z: 5, flip: false, lean: 6.2 },
+      { nx: 0.588, ny: 0.754, h: 0.282, z: 5, flip: true, lean: 6.2 }
     ]
   };
+
+  const HERO_QUOTES = {
+    fighter: ['지도 경로 확인 끝.', '선봉은 내가 맡지.', '방패 점검 완료!'],
+    ranger: ['화살은 충분해.', '저 구석 함정 조심해.', '뒤는 내가 지킬게.'],
+    wizard: ['보스 방이 여기군.', '마력 충전 완료.', '비전 결계 준비됐어.'],
+    rogue: ['보물 상자부터 털자.', '문 따는 건 맡겨.', '기습 각은 완벽해.']
+  };
+
+  function triggerSeatSpeech(anchorEl, classId) {
+    if (!anchorEl) return;
+    const bubble = anchorEl.querySelector('.hero-speech');
+    if (!bubble) return;
+    const pool = HERO_QUOTES[classId] || HERO_QUOTES.fighter;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+    bubble.textContent = line;
+    bubble.classList.remove('hidden');
+    if (bubble._timer) clearTimeout(bubble._timer);
+    bubble._timer = setTimeout(() => {
+      bubble.classList.add('hidden');
+      bubble._timer = null;
+    }, 2200);
+  }
 
   function getPartyCount() {
     return 1 + ((state && state.party) ? state.party.length : 0);
@@ -1240,9 +1264,16 @@ window.Abyss.Lobby.App = (function () {
         frame.style.height = `${fh}px`;
         frame.style.width = `${Math.round(fh * 1.26)}px`;
       }
+      const rig = anchorEl.querySelector('.lobby-char-rig');
+      if (rig) {
+        const deg = seat.lean || 0;
+        rig.style.transform = seat.flip
+          ? `scaleX(-1) rotate(${deg}deg)`
+          : `rotate(${deg}deg)`;
+      }
     };
 
-    const heroAnchor = document.querySelector('.lobby-stage > .lobby-character-anchor');
+    const heroAnchor = document.getElementById('lobby-player-seat') || document.querySelector('.lobby-stage > .lobby-character-anchor');
     applySeat(heroAnchor, seats[0]);
 
     const partyStage = document.getElementById('lobby-party-stage');
@@ -1255,7 +1286,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function renderPartyStage() {
-    const { ASSETS, DATA, Panels } = getDeps();
+    const { ASSETS, DATA, sfx, Panels } = getDeps();
     const party = (state && state.party) ? state.party : [];
     const total = 1 + party.length;
     const locked = !!(state && (state.isSearching || state.isEnteringDungeon));
@@ -1282,7 +1313,8 @@ window.Abyss.Lobby.App = (function () {
       const cls = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
       const svgRaw = decodeSvgDataUri(ASSETS.classes[cls.id]);
       return `
-        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}">
+        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}" data-cls="${cls.id}">
+          <div class="hero-speech hidden"></div>
           <div class="lobby-char-nametag party-mate-tag">
             <span class="cls-dot" style="background:${cls.accent};"></span>
             <span>${cls.name}</span>
@@ -1295,6 +1327,14 @@ window.Abyss.Lobby.App = (function () {
         </div>
       `;
     }).join('');
+
+    stage.querySelectorAll('.lobby-party-seat').forEach(el => {
+      bindReliableTap(el, () => {
+        if (state.activeTab !== 'lobby') return;
+        sfx.click();
+        triggerSeatSpeech(el, el.dataset.cls);
+      });
+    });
 
     layoutTableSeats();
   }
@@ -1936,10 +1976,19 @@ window.Abyss.Lobby.App = (function () {
       }
     });
 
+    const playerSeat = document.getElementById('lobby-player-seat');
+    if (playerSeat) {
+      bindReliableTap(playerSeat, () => {
+        if (state.activeTab !== 'lobby') return;
+        sfx.click();
+        triggerSeatSpeech(playerSeat, state.classId || 'fighter');
+      });
+    }
+
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       bindReliableTap(tab, () => {
-        const next = tab.dataset.tab;
-        if (next === state.activeTab) return;
+        const clicked = tab.dataset.tab;
+        const next = (clicked === state.activeTab) ? 'lobby' : clicked;
         collapseLobbyChat();
         sfx.tab();
         state.activeTab = next;

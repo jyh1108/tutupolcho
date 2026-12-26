@@ -2473,7 +2473,7 @@ body.chat-typing #screen-lobby .lobby-bottom-bar .bottom-tabs {
 .lobby-middle .match-card {
   margin-left: auto;
   align-self: center;
-  margin-bottom: clamp(26px, 5.5vh, 46px);
+  margin-bottom: clamp(76px, 12vh, 112px);
   width: clamp(224px, 23vw, 276px);
   padding: 11px 11px 11px;
   gap: 8px;
@@ -2941,7 +2941,7 @@ body.chat-typing #screen-lobby .lobby-bottom-bar .bottom-tabs {
     font-size: 11.5px;
   }
   .lobby-middle .match-card {
-    margin-bottom: 24px;
+    margin-bottom: 72px;
     width: 204px;
     padding: 7px 7px 7px;
     gap: 5px;
@@ -3017,7 +3017,7 @@ body.chat-typing #screen-lobby .lobby-bottom-bar .bottom-tabs {
 
 @media (max-height: 360px) {
   .lobby-middle .match-card {
-    margin-bottom: 18px;
+    margin-bottom: 46px;
   }
   .lobby-middle .match-dungeon-thumb {
     height: 38px;

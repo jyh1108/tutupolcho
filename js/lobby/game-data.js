@@ -157,6 +157,17 @@ window.Abyss.Lobby.Data = {
     { id: 'cand_5', nick: '그림자', classId: 'rogue', level: 7, tag: '친구' }
   ],
 
+  INITIAL_FRIENDS: [
+    { id: 'fr_1', nick: '용화', classId: 'rogue', level: 12, online: true, status: '선술집 대기 중' },
+    { id: 'fr_2', nick: '아케인', classId: 'wizard', level: 8, online: true, status: '선술집 대기 중' },
+    { id: 'fr_3', nick: '밤의활', classId: 'ranger', level: 9, online: true, status: '장비 정비 중' },
+    { id: 'fr_4', nick: '그림자', classId: 'rogue', level: 7, online: false, status: '오프라인' }
+  ],
+
+  INITIAL_FRIEND_REQUESTS: [
+    { id: 'freq_1', nick: '별빛검사', classId: 'fighter', level: 11 }
+  ],
+
   INITIAL_EQUIPMENT: [
     { slot: '무기', name: '강철 대검', grade: 'rare', stat: '공격 +24', glyph: 'SWD' },
     { slot: '보조', name: '원형 철 방패', grade: 'common', stat: '방어 +14', glyph: 'SHD' },

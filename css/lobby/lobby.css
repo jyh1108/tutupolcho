@@ -3039,4 +3039,648 @@ body.chat-typing #screen-lobby .lobby-bottom-bar .bottom-tabs {
   }
 }
 
+/* =========================================================
+   v12.17 MOCKUP 3 — GOTHIC CHISELED STONE, FORGED BLACK STEEL & MOLTEN GOLD
+   - Diablo / Dark & Darker Mobile dark-fantasy aesthetic
+   - Hand-painted 3D relief metallic RPG icons + gothic arch altar dock
+   - Top-Right consolidated Menu horizontal dropdown (Mail / Friends / Settings)
+   - Gothic monolith dungeon card with crown/foot crests & molten-gold CTA sheen
+   - Bottom-right decorated gothic game title emblem ("다크 앤 던전")
+   ========================================================= */
+
+/* Fantasy Korean serif font utility for key gothic headers & emblems */
+#dnd-lobby-app .match-dungeon-name,
+#dnd-lobby-app .btn-match-action .main-lbl,
+#dnd-lobby-app .profile-nick,
+#dnd-lobby-app .nav-tab span,
+#dnd-lobby-app .lobby-title-mark .ltm-kr {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+}
+
+/* Top-Left Forged Black-Steel & Weathered Bronze Hero Plaque */
+#dnd-lobby-app button.profile-card {
+  background: linear-gradient(180deg, #322a24 0%, #1c1714 58%, #120f0d 100%);
+  border: 2px solid #8f7044;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 162, 0.24),
+    inset 0 0 0 1px rgba(10, 8, 7, 0.8),
+    0 5px 14px rgba(0, 0, 0, 0.78);
+}
+
+#dnd-lobby-app .profile-emblem {
+  background: radial-gradient(circle at 50% 25%, #2f251e 0%, #110d0b 100%);
+  border: 2px solid #c99b4f;
+  border-radius: 5px 5px 18px 18px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.78), inset 0 0 0 1px rgba(255, 222, 158, 0.28);
+}
+
+#dnd-lobby-app .profile-lvl {
+  color: #c9a66b;
+  letter-spacing: 0.04em;
+}
+
+#dnd-lobby-app .profile-nick {
+  color: #f8ecd2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#dnd-lobby-app .btn-switch-char {
+  background: linear-gradient(180deg, #3f3328 0%, #231c16 100%);
+  border: 1.5px solid #967647;
+  color: #f4d694;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.24), 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+/* Hanging Riveted Crimson & Forged-Steel Party Crest */
+#dnd-lobby-app .party-pennant-btn {
+  background: linear-gradient(180deg, #c2954e 0%, #6d4f28 100%);
+}
+
+#dnd-lobby-app .party-pennant-btn::before {
+  background: linear-gradient(180deg, #2b211c 0%, #15100e 100%);
+}
+
+#dnd-lobby-app .party-pennant-btn.has-party {
+  background: linear-gradient(180deg, #ebb962 0%, #8f5c23 100%);
+}
+
+#dnd-lobby-app .party-pennant-btn.has-party::before {
+  background: linear-gradient(180deg, #561d1e 0%, #240c0d 100%);
+}
+
+/* Top-Right Forged Obsidian Plaques + Painted Currency Icons */
+#dnd-lobby-app .currency-pill {
+  background: linear-gradient(180deg, #27201b 0%, #14110f 100%);
+  border: 1.8px solid #8a6c40;
+  color: #f7ebd2;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 165, 0.18), 0 4px 10px rgba(0, 0, 0, 0.72);
+}
+
+.hud-currency-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes {
+  background: linear-gradient(180deg, #4b3925 0%, #291f14 100%);
+  border: 1.8px solid #a88248;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 170, 0.28), 0 4px 10px rgba(0, 0, 0, 0.72);
+}
+
+/* Consolidated Top-Right Menu Button & Horizontal Gothic Dropdown Drawer */
+.top-menu-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+#dnd-lobby-app .top-menu-btn {
+  width: auto;
+  height: 40px;
+  padding: 0 11px;
+  gap: 5px;
+  border-radius: 7px;
+  border: 1.8px solid #9e7c4b;
+  background: linear-gradient(180deg, #352b23 0%, #181310 100%);
+  color: #f4e1b8;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 170, 0.24), 0 4px 10px rgba(0, 0, 0, 0.72);
+}
+
+#dnd-lobby-app .top-menu-btn .tmb-bars {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+#dnd-lobby-app .top-menu-btn .tmb-label {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  line-height: 1;
+}
+
+#dnd-lobby-app .top-menu-btn .tmb-caret {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  opacity: 0.78;
+  transition: transform 0.16s ease;
+}
+
+#dnd-lobby-app .top-menu-btn.menu-open .tmb-caret {
+  transform: rotate(180deg);
+}
+
+#dnd-lobby-app .top-menu-btn.menu-open {
+  border-color: #f0c56c;
+  background: linear-gradient(180deg, #5c4221 0%, #2e2010 100%);
+  color: #fff6dc;
+  box-shadow: 0 0 14px rgba(235, 184, 88, 0.36), inset 0 1px 0 rgba(255, 238, 190, 0.35);
+}
+
+.top-menu-drawer {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  background: linear-gradient(180deg, rgba(36, 29, 24, 0.98) 0%, rgba(17, 14, 12, 0.99) 100%);
+  border: 1.8px solid #9e7b47;
+  border-radius: 7px;
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 228, 168, 0.24);
+  animation: topMenuDrop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes topMenuDrop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#dnd-lobby-app .top-menu-item {
+  position: relative;
+  height: 36px;
+  padding: 0 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #2d251f 0%, #181411 100%);
+  border: 1.4px solid #6e5534;
+  border-radius: 5px;
+  color: #f1dfbc;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 168, 0.16), 0 2px 5px rgba(0, 0, 0, 0.6);
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app .top-menu-item:active,
+#dnd-lobby-app .top-menu-item.is-pressed {
+  transform: translateY(1px) scale(0.97);
+  border-color: #f0c56c;
+}
+
+#dnd-lobby-app .top-menu-item .lobby-notif-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-danger);
+  border: 1px solid #14100d;
+}
+
+/* Right Gothic Chiseled Stone & Forged Steel Dungeon Monolith */
+.lobby-middle .match-card {
+  margin-bottom: clamp(54px, 9vh, 88px);
+  background: linear-gradient(180deg, rgba(34, 28, 24, 0.97) 0%, rgba(16, 13, 11, 0.99) 100%);
+  border: 2px solid #967647;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(244, 206, 132, 0.18),
+    inset 0 16px 26px rgba(0, 0, 0, 0.55),
+    0 12px 30px rgba(0, 0, 0, 0.84);
+}
+
+.lobby-middle .match-card::before {
+  inset: 4px;
+  border: 1px solid rgba(186, 146, 82, 0.22);
+}
+
+.gothic-crown-svg {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 146px;
+  height: 20px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.gothic-foot-svg {
+  position: absolute;
+  bottom: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 108px;
+  height: 14px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Molten-amber gothic diamond rivets */
+.plaque-rivet {
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 35% 30%, #ffe299 0%, #c98a2e 65%, #4a2d0f 100%);
+  border: 1px solid #120d09;
+  box-shadow: 0 0 5px rgba(240, 178, 72, 0.45);
+}
+
+/* Dark Gothic Illustrated Dungeon Portal Preview (Mockup 3 Signature) */
+#dnd-lobby-app button.match-dungeon-preview {
+  padding: 0;
+  text-align: center;
+  background: linear-gradient(180deg, #171311 0%, #0e0b0a 100%);
+  border: 1.8px solid #755b36;
+  border-radius: 4px;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.78), 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+
+.match-card.is-guild-raid #match-dungeon-preview {
+  background: linear-gradient(180deg, #211316 0%, #110a0c 100%);
+  border-color: #9e4249;
+}
+
+.parchment-map-frame {
+  border: none;
+  border-bottom: 1.5px solid #594429;
+  border-radius: 0;
+  background: #0d0a09;
+}
+
+.lobby-middle .match-dungeon-thumb {
+  height: clamp(72px, 15.5vh, 114px);
+  filter: contrast(1.06) brightness(0.98);
+}
+
+.lobby-middle .match-dungeon-info {
+  background: linear-gradient(180deg, rgba(24, 19, 16, 0.96) 0%, rgba(14, 11, 10, 0.99) 100%);
+  padding: 7px 6px 8px;
+}
+
+.lobby-middle .match-dungeon-name {
+  color: #f9edd4;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
+}
+
+.lobby-middle .match-dungeon-mode {
+  color: #bda680;
+  font-weight: 700;
+}
+
+/* Monumental Blood-Crimson Forged-Metal CTA Button with Lightweight Golden Sheen Sweep */
+#dnd-lobby-app .lobby-middle .btn-match-action {
+  position: relative;
+  overflow: hidden;
+}
+
+#dnd-lobby-app .btn-match-action.btn-gold {
+  background: linear-gradient(180deg, #982128 0%, #611117 58%, #470a0f 100%);
+  border: 2px solid #d6a64f;
+  color: #fff4db;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(34, 6, 9, 0.85),
+    inset 0 1px 0 rgba(255, 206, 138, 0.42),
+    0 3px 0 #1c0507,
+    0 6px 16px rgba(0, 0, 0, 0.72);
+}
+
+.cta-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -45%;
+  width: 36%;
+  background: linear-gradient(108deg, transparent 0%, rgba(255, 232, 166, 0.28) 50%, transparent 100%);
+  pointer-events: none;
+  transform: translateX(0);
+  animation: ctaSheenSweep 4.4s ease-in-out infinite;
+}
+
+@keyframes ctaSheenSweep {
+  0%, 72% { transform: translateX(0); opacity: 0; }
+  78% { opacity: 1; }
+  94% { transform: translateX(520%); opacity: 1; }
+  100% { transform: translateX(520%); opacity: 0; }
+}
+
+body:not(.in-lobby) .cta-sheen,
+#screen-lobby.in-subtab .cta-sheen,
+.match-card.searching .cta-sheen,
+.match-card.is-guild-raid .cta-sheen {
+  animation: none;
+  opacity: 0;
+}
+
+/* Bottom-Right Open Corner: Decorated Gothic Game Title Emblem */
+.lobby-title-mark {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(11px, env(safe-area-inset-bottom));
+  z-index: 12;
+  pointer-events: none;
+  text-align: right;
+  user-select: none;
+  opacity: 0.88;
+}
+
+.lobby-title-mark .ltm-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin-bottom: 2px;
+}
+
+.lobby-title-mark .ltm-ornament span {
+  display: inline-block;
+  width: 26px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #c79a4b);
+}
+
+.lobby-title-mark .ltm-ornament span:last-child {
+  width: 14px;
+  background: linear-gradient(90deg, #c79a4b, transparent);
+}
+
+.lobby-title-mark .ltm-ornament i {
+  font-style: normal;
+  font-size: 9px;
+  color: #e6ba6a;
+  line-height: 1;
+}
+
+.lobby-title-mark .ltm-kr {
+  font-size: clamp(16px, 2vw, 23px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  background: linear-gradient(180deg, #fff4d2 0%, #dfb05d 56%, #94672b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.92));
+}
+
+.lobby-title-mark .ltm-en {
+  margin-top: 1px;
+  font-size: clamp(8px, 0.85vw, 10px);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  color: rgba(214, 184, 130, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+/* Bottom-Center Floating Gothic Basalt & Bronze 5-Arch Altar Dock (Mockup 3 Silhouette) */
+.bottom-tabs {
+  gap: 8px;
+  padding: 0 10px 6px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  align-items: flex-end;
+}
+
+.bottom-tabs::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: linear-gradient(180deg, rgba(36, 29, 24, 0.96) 0%, rgba(14, 11, 9, 0.99) 100%);
+  border: 2px solid #8a6c40;
+  border-radius: 8px;
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(250, 222, 162, 0.24),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#dnd-lobby-app .nav-tab {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  min-width: 84px;
+  height: 62px;
+  margin-top: 14px;
+  padding: 5px 6px 5px;
+  gap: 2px;
+  background: radial-gradient(circle at 50% 34%, #352c25 0%, #1d1713 62%, #130f0d 100%);
+  border: 1.8px solid #a07d48;
+  border-top: none;
+  border-radius: 4px 4px 7px 7px;
+  color: #f0ddb5;
+  font-size: 12.5px;
+  font-weight: 900;
+  box-shadow:
+    inset 0 -4px 8px rgba(0, 0, 0, 0.68),
+    0 4px 8px rgba(0, 0, 0, 0.72);
+}
+
+#dnd-lobby-app .nav-tab:first-child {
+  border-left: 1.8px solid #a07d48;
+}
+
+#dnd-lobby-app .nav-tab .nav-arch-svg {
+  position: absolute;
+  left: -1.8px;
+  right: -1.8px;
+  top: -15px;
+  width: calc(100% + 3.6px);
+  height: 17px;
+  display: block;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.nav-painted-icon {
+  position: relative;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  margin-top: -5px;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+#dnd-lobby-app .nav-tab.active {
+  background: radial-gradient(circle at 50% 35%, #75501f 0%, #3d2810 66%, #241609 100%);
+  border-color: #f3cd78;
+  color: #fff7de;
+  box-shadow:
+    inset 0 -4px 10px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(235, 178, 72, 0.42),
+    0 4px 8px rgba(0, 0, 0, 0.75);
+}
+
+#dnd-lobby-app .nav-tab.active .nav-arch-svg path {
+  fill: #5a3c16;
+  stroke: #f6d482;
+}
+
+#dnd-lobby-app .nav-tab.active .nav-arch-svg polygon {
+  fill: #fff3c4;
+}
+
+/* Keep toast notifications comfortably above the Gothic 5-Arch Altar Dock */
+#dnd-lobby-app #toast-container {
+  bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #dnd-lobby-app button.profile-card:hover:not(:disabled) {
+    border-color: #c99d4f;
+    background: linear-gradient(180deg, #3e342c 0%, #241e19 60%, #171310 100%);
+  }
+  #dnd-lobby-app .top-menu-item:hover {
+    border-color: #e6ba6a;
+    background: linear-gradient(180deg, #43362b 0%, #241d17 100%);
+    color: #fff8e2;
+  }
+  #dnd-lobby-app .nav-tab:hover:not(.active) {
+    background: radial-gradient(circle at 50% 38%, #45392f 0%, #241d18 65%, #16120f 100%);
+    border-color: #c99d4f;
+    color: #fff6dc;
+  }
+  #dnd-lobby-app .nav-tab:hover:not(.active) .nav-arch-svg path {
+    stroke: #e4ba6a;
+  }
+}
+
+/* Mobile Landscape Overrides for v12.17 Mockup 3 (max-height: 460px) */
+@media (max-height: 460px) {
+  .hud-currency-icon {
+    width: 19px;
+    height: 19px;
+  }
+  #dnd-lobby-app .top-menu-btn {
+    height: 36px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  #dnd-lobby-app .top-menu-btn .tmb-bars {
+    width: 14px;
+    height: 14px;
+  }
+  .top-menu-drawer {
+    top: calc(100% + 5px);
+    padding: 4px 5px;
+    gap: 4px;
+  }
+  #dnd-lobby-app .top-menu-item {
+    height: 32px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  #dnd-lobby-app .top-menu-item svg {
+    width: 14px;
+    height: 14px;
+  }
+  .lobby-middle .match-card {
+    margin-bottom: 34px;
+    width: 204px;
+  }
+  .gothic-crown-svg {
+    top: -14px;
+    width: 122px;
+    height: 16px;
+  }
+  .gothic-foot-svg {
+    bottom: -10px;
+    width: 90px;
+    height: 11px;
+  }
+  .lobby-middle .match-dungeon-thumb {
+    height: 54px;
+  }
+  .lobby-title-mark {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(7px, env(safe-area-inset-bottom));
+  }
+  .lobby-title-mark .ltm-kr {
+    font-size: 15px;
+  }
+  .lobby-title-mark .ltm-en {
+    font-size: 7.5px;
+    letter-spacing: 0.2em;
+  }
+  .bottom-tabs {
+    gap: 6px;
+    padding: 0 8px 4px;
+  }
+  .bottom-tabs::before {
+    height: 36px;
+  }
+  #dnd-lobby-app .nav-tab {
+    min-width: 66px;
+    height: 50px;
+    margin-top: 12px;
+    padding: 3px 4px 3px;
+    font-size: 11px;
+  }
+  #dnd-lobby-app .nav-tab .nav-arch-svg {
+    top: -12px;
+    height: 14px;
+  }
+  .nav-painted-icon {
+    width: 32px;
+    height: 32px;
+    margin-top: -5px;
+  }
+  #dnd-lobby-app #toast-container {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 780px) {
+  .lobby-title-mark .ltm-kr {
+    font-size: 13.5px;
+  }
+  #dnd-lobby-app .nav-tab {
+    min-width: 56px;
+  }
+}
+
+@media (max-height: 360px) {
+  .lobby-middle .match-card {
+    margin-bottom: 24px;
+  }
+  .lobby-title-mark {
+    display: none;
+  }
+  #dnd-lobby-app .nav-tab {
+    min-width: 56px;
+    height: 42px;
+    margin-top: 10px;
+    font-size: 10px;
+  }
+  #dnd-lobby-app .nav-tab .nav-arch-svg {
+    top: -10px;
+    height: 12px;
+  }
+  .nav-painted-icon {
+    width: 25px;
+    height: 25px;
+    margin-top: -4px;
+  }
+}
+
+
 

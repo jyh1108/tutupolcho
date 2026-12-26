@@ -2755,6 +2755,31 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
   }
 }
 
+/* Smooth return-to-lobby fade-in when closing any subtab */
+@keyframes chatReturnFade {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+#dnd-lobby-app .lobby-mini-chat.chat-return-fade {
+  animation: chatReturnFade 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardReturnFade {
+  0% { opacity: 0; transform: translateX(6px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.lobby-middle .match-card.card-return-fade {
+  animation: cardReturnFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-aspect-ratio: 37/20) {
+  .tavern-bg {
+    object-position: 50% 62%;
+  }
+}
+
 /* Mobile Landscape Compact Refinements (max-height: 460px) */
 @media (max-height: 460px) {
   .lobby-top-bar {
@@ -2836,50 +2861,50 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
     padding:
       4px
       max(12px, env(safe-area-inset-right))
-      8px
+      6px
       max(12px, env(safe-area-inset-left));
   }
   #dnd-lobby-app .lobby-mini-chat {
     left: max(12px, env(safe-area-inset-left));
-    bottom: max(6px, env(safe-area-inset-bottom));
+    bottom: max(5px, env(safe-area-inset-bottom));
     width: 164px;
-    height: 92px;
+    height: 90px;
   }
   #dnd-lobby-app .lobby-mini-chat.expanded {
     width: min(330px, 48vw);
     height: min(210px, 58vh);
   }
   .lobby-middle .match-card {
-    margin-bottom: 14px;
-    width: 214px;
-    padding: 8px 8px 8px;
-    gap: 6px;
+    margin-bottom: 10px;
+    width: 204px;
+    padding: 7px 7px 7px;
+    gap: 5px;
   }
   #dnd-lobby-app .mode-seg-btn {
-    min-height: 25px;
-    font-size: 10.5px;
+    min-height: 24px;
+    font-size: 10px;
   }
   #dnd-lobby-app button.match-dungeon-preview {
-    padding: 5px 5px 5px;
+    padding: 4px 4px 5px;
   }
   .lobby-middle .match-dungeon-thumb {
-    height: 52px;
+    height: 48px;
   }
   .lobby-middle .match-dungeon-info {
     padding: 4px 4px 1px;
   }
   .lobby-middle .match-dungeon-name {
-    font-size: 13px;
+    font-size: 12.5px;
   }
   .lobby-middle .match-dungeon-mode {
     font-size: 9.5px;
   }
   #dnd-lobby-app .lobby-middle .btn-match-action {
-    min-height: 40px;
+    min-height: 38px;
     padding: 4px 8px;
   }
   #dnd-lobby-app .lobby-middle .btn-match-action .main-lbl {
-    font-size: 13.5px;
+    font-size: 13px;
   }
   #dnd-lobby-app .lobby-middle .btn-match-action .sub-lbl {
     font-size: 9.5px;
@@ -2888,24 +2913,24 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
     padding:
       0
       max(10px, env(safe-area-inset-right))
-      max(6px, env(safe-area-inset-bottom))
+      max(4px, env(safe-area-inset-bottom))
       max(10px, env(safe-area-inset-left));
   }
   .bottom-tabs {
-    gap: 5px;
-    padding: 4px 6px;
-    border-radius: 8px;
+    gap: 4px;
+    padding: 3px 5px;
+    border-radius: 7px;
   }
   #dnd-lobby-app .nav-tab {
-    min-width: 58px;
-    height: 46px;
-    gap: 2px;
-    padding: 3px 4px;
-    font-size: 10px;
+    min-width: 54px;
+    height: 42px;
+    gap: 1.5px;
+    padding: 2px 4px;
+    font-size: 9.5px;
   }
   #dnd-lobby-app .nav-tab svg {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
   }
 }
 
@@ -2917,19 +2942,19 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
     width: 146px;
   }
   .lobby-middle .match-card {
-    width: 196px;
+    width: 192px;
   }
   #dnd-lobby-app .nav-tab {
-    min-width: 50px;
+    min-width: 48px;
   }
 }
 
 @media (max-height: 360px) {
   .lobby-middle .match-card {
-    margin-bottom: 10px;
+    margin-bottom: 8px;
   }
   .lobby-middle .match-dungeon-thumb {
-    height: 40px;
+    height: 38px;
   }
   .lobby-middle .match-dungeon-mode {
     display: none;
@@ -2938,13 +2963,13 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
     min-height: 34px;
   }
   #dnd-lobby-app .nav-tab {
-    min-width: 52px;
-    height: 40px;
-    font-size: 9.5px;
+    min-width: 50px;
+    height: 38px;
+    font-size: 9px;
   }
   #dnd-lobby-app .nav-tab svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
   }
 }
 

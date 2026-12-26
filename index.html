@@ -20,8 +20,8 @@
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
   <link rel="stylesheet" href="./css/lobby/base.css?v=43" />
   <link rel="stylesheet" href="./css/lobby/screens.css?v=46" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=49" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=49" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=50" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=50" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -283,6 +283,7 @@
       </main>
 
       <!-- SUB-TAB OVERLAY CONTAINER (Class / Stash / Shop / Guild / Ranking) -->
+      <div id="subtab-backdrop" class="subtab-backdrop hidden" aria-hidden="true"></div>
       <div id="subtab-layer" class="subtab-layer hidden"></div>
 
       <!-- BOTTOM FLOATING WROUGHT-IRON & BRASS DOCK (5 Engraved RPG Cards) -->
@@ -762,13 +763,13 @@
 
   <!-- Polcho 코어 및 던전 모듈 (상대경로, 무빌드 실행) -->
   <script src="./js/namespace.js"></script>
-  <script src="./js/config.js?v=49"></script>
+  <script src="./js/config.js?v=50"></script>
   <script src="./js/data/classes.js"></script>
   <script src="./js/data/skills.js"></script>
   <script src="./js/data/items.js"></script>
   <script src="./js/data/monsters.js"></script>
   <script src="./js/data/stages.js"></script>
-  <script src="./js/data/patchnotes.js?v=49"></script>
+  <script src="./js/data/patchnotes.js?v=50"></script>
   <script src="./js/systems/assets.js"></script>
   <script src="./js/systems/storage.js"></script>
   <script src="./js/systems/audio.js?v=45"></script>
@@ -784,11 +785,11 @@
   <script src="./js/engine.js?v=45"></script>
 
   <!-- Tuturu 로비 UI 모듈 -->
-  <script src="./js/lobby/assets-data.js?v=48"></script>
+  <script src="./js/lobby/assets-data.js?v=50"></script>
   <script src="./js/lobby/audio.js?v=45"></script>
   <script src="./js/lobby/game-data.js?v=46"></script>
   <script src="./js/lobby/ui-panels.js?v=49"></script>
-  <script src="./js/lobby/lobby-app.js?v=49"></script>
+  <script src="./js/lobby/lobby-app.js?v=50"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

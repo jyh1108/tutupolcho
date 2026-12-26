@@ -1778,6 +1778,20 @@
 /* =========================================================
    v12.16 CONCEPT B SUBTAB INSETS & RETURN-TO-LOBBY CLOSE BUTTON
    ========================================================= */
+.subtab-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 17;
+  background: rgba(8, 6, 5, 0.34);
+  cursor: pointer;
+  animation: subtabBackdropIn 0.16s ease;
+}
+
+@keyframes subtabBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .subtab-layer {
   top: 50px;
   bottom: 82px;
@@ -1831,7 +1845,7 @@
 @media (max-height: 480px) {
   .subtab-layer {
     top: 42px;
-    bottom: 70px;
+    bottom: 62px;
   }
   #dnd-lobby-app .subtab-close-btn {
     width: 25px;

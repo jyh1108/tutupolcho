@@ -557,6 +557,25 @@ window.Abyss.Lobby.App = (function () {
     return off;
   }
 
+  function getTavernBgTransform(cw, ch) {
+    const imgW = 1280, imgH = 720;
+    const scale = Math.max(cw / imgW, ch / imgH);
+    const drawW = imgW * scale;
+    const drawH = imgH * scale;
+    // On ultra-wide mobile landscape (aspect > 1.85), anchor slightly lower (0.62) so top rafters crop gently
+    // while the FULL round oak table, map, and floor stay cleanly visible above the floating bottom dock
+    const aspect = cw / Math.max(1, ch);
+    const posY = aspect > 1.85 ? 0.62 : 0.5;
+    const offX = (cw - drawW) * 0.5;
+    const offY = (ch - drawH) * posY;
+    const bgImg = document.getElementById('tavern-bg-img');
+    if (bgImg) {
+      const targetPos = aspect > 1.85 ? '50% 62%' : '50% 50%';
+      if (bgImg.style.objectPosition !== targetPos) bgImg.style.objectPosition = targetPos;
+    }
+    return { scale, drawW, drawH, offX, offY, posY };
+  }
+
   function startAmbientLoop() {
     if (ambientRaf) return;
     const canvas = document.getElementById('lobby-ambient-canvas');
@@ -580,12 +599,7 @@ window.Abyss.Lobby.App = (function () {
       const layoutChanged = (cw !== lastLayoutW || ch !== lastLayoutH);
 
       // Update hero seats & candle layout immediately whenever viewport dimensions change
-      const imgW = 1280, imgH = 720;
-      const scale = Math.max(cw / imgW, ch / imgH);
-      const drawW = imgW * scale;
-      const drawH = imgH * scale;
-      const offX = (cw - drawW) * 0.5;
-      const offY = (ch - drawH) * 0.5;
+      const { scale, drawW, drawH, offX, offY } = getTavernBgTransform(cw, ch);
 
       const sx = (nx) => offX + nx * drawW;
       const sy = (ny) => offY + ny * drawH;
@@ -595,8 +609,8 @@ window.Abyss.Lobby.App = (function () {
         lastLayoutH = ch;
         layoutTableSeats(cw, ch);
         if (candleEl) {
-          candleEl.style.left = `${sx(0.582)}px`;
-          candleEl.style.top = `${sy(0.544)}px`;
+          candleEl.style.left = `${sx(0.542)}px`;
+          candleEl.style.top = `${sy(0.562)}px`;
         }
       }
 
@@ -621,14 +635,14 @@ window.Abyss.Lobby.App = (function () {
       // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(sx(0.194), sy(0.578));
-      ctx.lineTo(sx(0.194), sy(0.320));
-      ctx.ellipse(sx(0.242), sy(0.320), 0.048 * drawW, 0.105 * drawH, 0, Math.PI, 0, false);
-      ctx.lineTo(sx(0.290), sy(0.578));
+      ctx.moveTo(sx(0.196), sy(0.568));
+      ctx.lineTo(sx(0.196), sy(0.315));
+      ctx.ellipse(sx(0.240), sy(0.315), 0.044 * drawW, 0.095 * drawH, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(0.284), sy(0.568));
       ctx.closePath();
       ctx.clip();
 
-      const winL = sx(0.194), winT = sy(0.215), winW = 0.096 * drawW, winH = 0.365 * drawH;
+      const winL = sx(0.196), winT = sy(0.220), winW = 0.088 * drawW, winH = 0.348 * drawH;
       const snowScale = Math.max(0.75, scale * 0.9);
       ctx.fillStyle = 'rgb(222, 236, 255)';
       for (let i = 0; i < snowFlakes.length; i++) {
@@ -649,8 +663,8 @@ window.Abyss.Lobby.App = (function () {
 
       // 2. Warm chiaroscuro candle glow (pre-baked radial stamp, zero per-frame createRadialGradient)
       const flames = [
-        [0.426, 0.157, 26], [0.471, 0.136, 30], [0.536, 0.128, 30], [0.573, 0.157, 26],
-        [0.582, 0.544, 48], [0.765, 0.655, 115]
+        [0.426, 0.155, 22], [0.466, 0.125, 26], [0.536, 0.125, 26], [0.573, 0.155, 22],
+        [0.542, 0.562, 42], [0.768, 0.655, 105]
       ];
       const tSec = now * 0.0024;
       for (let i = 0; i < flames.length; i++) {
@@ -670,9 +684,9 @@ window.Abyss.Lobby.App = (function () {
         em.life += dt * 0.30;
         em.y -= em.vy * dt;
         em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
-        if (em.life >= 1 || em.y < 0.47) {
+        if (em.life >= 1 || em.y < 0.48) {
           em.life = 0;
-          em.x = 0.72 + Math.random() * 0.095;
+          em.x = 0.72 + Math.random() * 0.09;
           em.y = 0.69 + Math.random() * 0.05;
         }
         ctx.globalAlpha = Math.sin(em.life * Math.PI) * 0.82;
@@ -1177,26 +1191,26 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
-  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션:
+  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션 (광각 원탁 기준):
   // 중앙 뒤쪽은 안쪽으로 모이고, 좌·우 외곽 날개는 원탁 곡선을 따라 앞쪽으로 감싸며 지도를 향해 살짝 기울어짐
   const TABLE_SEAT_LAYOUTS = {
     1: [
-      { nx: 0.425, ny: 0.734, h: 0.312, z: 4, flip: false, lean: 2.5 }
+      { nx: 0.415, ny: 0.672, h: 0.270, z: 4, flip: false, lean: 2.5 }
     ],
     2: [
-      { nx: 0.356, ny: 0.736, h: 0.282, z: 4, flip: false, lean: 4.0 },
-      { nx: 0.514, ny: 0.748, h: 0.288, z: 5, flip: true, lean: 4.2 }
+      { nx: 0.376, ny: 0.672, h: 0.252, z: 4, flip: false, lean: 4.0 },
+      { nx: 0.506, ny: 0.680, h: 0.256, z: 5, flip: true, lean: 4.5 }
     ],
     3: [
-      { nx: 0.434, ny: 0.708, h: 0.264, z: 3, flip: false, lean: 1.8 },
-      { nx: 0.306, ny: 0.758, h: 0.286, z: 5, flip: false, lean: 5.8 },
-      { nx: 0.562, ny: 0.754, h: 0.284, z: 5, flip: true, lean: 5.8 }
+      { nx: 0.440, ny: 0.652, h: 0.236, z: 3, flip: false, lean: 1.8 },
+      { nx: 0.340, ny: 0.694, h: 0.252, z: 5, flip: false, lean: 6.0 },
+      { nx: 0.554, ny: 0.690, h: 0.250, z: 5, flip: true, lean: 6.0 }
     ],
     4: [
-      { nx: 0.380, ny: 0.704, h: 0.258, z: 3, flip: false, lean: 2.8 },
-      { nx: 0.492, ny: 0.704, h: 0.256, z: 3, flip: true, lean: 2.8 },
-      { nx: 0.282, ny: 0.762, h: 0.286, z: 5, flip: false, lean: 6.2 },
-      { nx: 0.588, ny: 0.754, h: 0.282, z: 5, flip: true, lean: 6.2 }
+      { nx: 0.406, ny: 0.662, h: 0.232, z: 3, flip: false, lean: 2.8 },
+      { nx: 0.496, ny: 0.662, h: 0.230, z: 3, flip: true, lean: 2.8 },
+      { nx: 0.312, ny: 0.712, h: 0.252, z: 5, flip: false, lean: 6.5 },
+      { nx: 0.586, ny: 0.706, h: 0.246, z: 5, flip: true, lean: 6.5 }
     ]
   };
 
@@ -1240,12 +1254,7 @@ window.Abyss.Lobby.App = (function () {
     const ch = chOverride || (canvas && canvas.clientHeight) || window.innerHeight;
     if (!cw || !ch) return;
 
-    const imgW = 1280, imgH = 720;
-    const scale = Math.max(cw / imgW, ch / imgH);
-    const drawW = imgW * scale;
-    const drawH = imgH * scale;
-    const offX = (cw - drawW) * 0.5;
-    const offY = (ch - drawH) * 0.5;
+    const { drawW, drawH, offX, offY } = getTavernBgTransform(cw, ch);
 
     const sx = (nx) => offX + nx * drawW;
     const sy = (ny) => offY + ny * drawH;
@@ -1740,18 +1749,50 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
+  function triggerLobbyReturnFade() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (chatBox) {
+      chatBox.classList.remove('chat-return-fade');
+      void chatBox.offsetWidth;
+      chatBox.classList.add('chat-return-fade');
+      if (chatBox._fadeTimer) clearTimeout(chatBox._fadeTimer);
+      chatBox._fadeTimer = setTimeout(() => {
+        chatBox.classList.remove('chat-return-fade');
+        chatBox._fadeTimer = null;
+      }, 420);
+      requestAnimationFrame(scrollChatToBottom);
+    }
+    const matchCard = document.getElementById('match-card');
+    if (matchCard) {
+      matchCard.classList.remove('card-return-fade');
+      void matchCard.offsetWidth;
+      matchCard.classList.add('card-return-fade');
+      if (matchCard._fadeTimer) clearTimeout(matchCard._fadeTimer);
+      matchCard._fadeTimer = setTimeout(() => {
+        matchCard.classList.remove('card-return-fade');
+        matchCard._fadeTimer = null;
+      }, 360);
+    }
+  }
+
   function updateNavTabs() {
     const isSubtab = state.activeTab !== 'lobby';
+    const lobbyScreen = document.getElementById('screen-lobby');
+    const wasSubtab = !!(lobbyScreen && lobbyScreen.classList.contains('in-subtab'));
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.classList.toggle('active', tab.dataset.tab === state.activeTab);
     });
     const titleEl = document.getElementById('top-center-title');
     if (titleEl) titleEl.textContent = TAB_TITLES[state.activeTab] || '로비';
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
-    const lobbyScreen = document.getElementById('screen-lobby');
+    const subtabBackdrop = document.getElementById('subtab-backdrop');
+    if (subtabBackdrop) subtabBackdrop.classList.toggle('hidden', !isSubtab);
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
     const profileSwitchBtn = document.getElementById('btn-profile-switch');
     if (profileSwitchBtn) profileSwitchBtn.disabled = isSubtab;
+    if (wasSubtab && !isSubtab) {
+      triggerLobbyReturnFade();
+    }
   }
 
   const panelActions = {
@@ -1982,6 +2023,15 @@ window.Abyss.Lobby.App = (function () {
         if (state.activeTab !== 'lobby') return;
         sfx.click();
         triggerSeatSpeech(playerSeat, state.classId || 'fighter');
+      });
+    }
+
+    const subtabBackdrop = document.getElementById('subtab-backdrop');
+    if (subtabBackdrop) {
+      bindReliableTap(subtabBackdrop, () => {
+        if (state.activeTab === 'lobby') return;
+        sfx.tab();
+        panelActions.openTab('lobby');
       });
     }
 

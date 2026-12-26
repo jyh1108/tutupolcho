@@ -417,6 +417,7 @@ window.Abyss.Lobby.Panels = (function () {
     const { ASSETS, DATA, sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
     const guildLabel = state.guild ? escapeHtml(state.guild.name) : '길드 미가입';
+    let tempRaidId = state.guildRaidId || (DATA.GUILD_RAIDS[0] && DATA.GUILD_RAIDS[0].id);
 
     backdrop.innerHTML = `
       <div class="modal-box guild-raid-modal">
@@ -427,7 +428,7 @@ window.Abyss.Lobby.Panels = (function () {
         <div class="modal-content">
           <div class="raid-grid">
             ${DATA.GUILD_RAIDS.map(r => `
-              <div class="raid-card ${r.featured ? 'featured' : ''}">
+              <div class="raid-card ${r.id === tempRaidId ? 'featured selected' : ''}" data-rid="${r.id}">
                 <div class="raid-banner">
                   <img src="${ASSETS.dungeons[r.imgKey]}" alt="${r.name}">
                   <span class="raid-status-pill">${r.status}</span>
@@ -436,7 +437,9 @@ window.Abyss.Lobby.Panels = (function () {
                   <h4>${r.name}</h4>
                   <div class="raid-foot">
                     <span class="raid-reward-line">${r.reward}</span>
-                    <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
+                    <button type="button" class="btn-arcade raid-select-btn" data-rid="${r.id}">
+                      ${r.id === tempRaidId ? '선택됨' : '선택'}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -444,7 +447,7 @@ window.Abyss.Lobby.Panels = (function () {
           </div>
         </div>
         <div class="dungeon-modal-footer">
-          <div class="dungeon-footer-summary">길드 전용 보스 토벌</div>
+          <div class="dungeon-footer-summary">길드 전용 보스 토벌 · 추후 오픈</div>
           <button type="button" id="btn-goto-guild-tab" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 14px;font-size:12px;">길드 보기</button>
         </div>
       </div>
@@ -454,11 +457,13 @@ window.Abyss.Lobby.Panels = (function () {
     backdrop.classList.remove('hidden');
 
     bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
-    backdrop.querySelectorAll('.raid-soon-btn').forEach(btn => {
-      bindPanelTap(btn, () => {
-        sfx.click();
-        if (actions.notify) actions.notify('길드 레이드는 추후 업데이트 예정입니다.');
-      }, true);
+    const selectBoss = (rid) => {
+      sfx.confirm();
+      if (actions.selectGuildRaid) actions.selectGuildRaid(rid);
+      closeModal();
+    };
+    backdrop.querySelectorAll('.raid-card[data-rid]').forEach(card => {
+      bindPanelTap(card, () => selectBoss(card.dataset.rid), true);
     });
     bindPanelTap(backdrop.querySelector('#btn-goto-guild-tab'), () => {
       sfx.tab();
@@ -473,14 +478,27 @@ window.Abyss.Lobby.Panels = (function () {
     const party = state.party || [];
     const partyCount = 1 + party.length;
     const partyNicks = new Set(party.map(m => m.nick));
+    const myCls = classMeta(DATA, state.classId);
 
     backdrop.innerHTML = `
       <div class="modal-box compact party-invite-modal">
         <div class="modal-header">
-          <h3>파티 초대 <span class="sub-note">${partyCount}/4</span></h3>
-          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+          <h3>파티 관리 <span class="sub-note">${partyCount}/4</span></h3>
+          <div class="modal-head-right">
+            ${party.length > 0 ? `<button type="button" id="btn-modal-disband" class="sub-action-btn danger">해산</button>` : ''}
+            <button type="button" class="modal-close" id="modal-close-btn">×</button>
+          </div>
         </div>
         <div class="modal-content">
+          ${party.length > 0 ? `
+            <div class="party-current-strip">
+              <span class="pcs-chip leader"><i style="background:${myCls.accent};"></i>${escapeHtml(state.nickname || '나')} ★</span>
+              ${party.map(m => {
+                const mc = classMeta(DATA, m.classId);
+                return `<span class="pcs-chip"><i style="background:${mc.accent};"></i>${escapeHtml(m.nick)}<button type="button" class="pcs-x" data-kick-nick="${escapeHtml(m.nick)}" title="제외">×</button></span>`;
+              }).join('')}
+            </div>
+          ` : ''}
           <form id="party-direct-form" class="party-direct-form" autocomplete="off">
             <input type="text" id="party-direct-nick" maxlength="12" placeholder="닉네임 초대" ${partyCount >= 4 ? 'disabled' : ''} />
             <button type="submit" class="btn-arcade btn-gold" ${partyCount >= 4 ? 'disabled' : ''}>초대</button>
@@ -512,6 +530,14 @@ window.Abyss.Lobby.Panels = (function () {
 
     bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
 
+    const disbandBtn = backdrop.querySelector('#btn-modal-disband');
+    if (disbandBtn) {
+      bindPanelTap(disbandBtn, () => {
+        if (actions.disbandParty) actions.disbandParty();
+        openPartyInviteModal(state, actions);
+      }, false);
+    }
+
     const directForm = backdrop.querySelector('#party-direct-form');
     if (directForm) {
       directForm.addEventListener('submit', (e) => {
@@ -533,7 +559,7 @@ window.Abyss.Lobby.Panels = (function () {
       }, true);
     });
 
-    backdrop.querySelectorAll('.pc-btn.kick[data-kick-nick]').forEach(btn => {
+    backdrop.querySelectorAll('[data-kick-nick]').forEach(btn => {
       bindPanelTap(btn, () => {
         sfx.cancel();
         if (actions.kickPartyMember) actions.kickPartyMember(btn.dataset.kickNick);

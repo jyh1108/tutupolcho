@@ -3,7 +3,7 @@ window.Abyss.Lobby = window.Abyss.Lobby || {};
 
 window.Abyss.Lobby.App = (function () {
   const STORAGE_KEY = 'dnd_arcade_lobby_v1';
-  const MATCH_TARGET_SECONDS = 2;
+  const MATCH_TARGET_SECONDS = 3;
 
   let state = null;
   let storageGoldSnapshot = 0;
@@ -28,8 +28,8 @@ window.Abyss.Lobby.App = (function () {
 
   const TAB_TITLES = {
     lobby: '로비',
-    stash: '보관함',
     class: '클래스',
+    stash: '보관함',
     shop: '상점',
     guild: '길드',
     ranking: '랭킹'
@@ -206,48 +206,79 @@ window.Abyss.Lobby.App = (function () {
     ghostClickY = y;
   }
 
-  // Reliable mobile tap helper: instant press feedback, survives thumb wobble/long-press without double-firing
+  // Reliable mobile tap helper: instant press feedback, cancels cleanly if finger slides off button
   function bindReliableTap(el, handler, opts) {
     if (!el || typeof handler !== 'function') return;
     const scrollSafe = !!(opts && opts.scrollSafe);
-    const pad = scrollSafe ? 8 : 18;
-    const maxTravel = scrollSafe ? 16 : 48;
+    const pad = scrollSafe ? 4 : 6;
+    const maxTravel = scrollSafe ? 14 : 24;
 
     let activePid = null;
     let startX = 0;
     let startY = 0;
+    let cancelled = false;
     let lastTapAt = 0;
+    let dragCancelUntil = 0;
+
+    const isInsideRect = (x, y) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        x >= rect.left - pad &&
+        x <= rect.right + pad &&
+        y >= rect.top - pad &&
+        y <= rect.bottom + pad
+      );
+    };
 
     const cleanup = () => {
       activePid = null;
       el.classList.remove('is-pressed');
+      window.removeEventListener('pointermove', onWindowMove);
       window.removeEventListener('pointerup', onWindowUp);
       window.removeEventListener('pointercancel', onWindowCancel);
+      window.removeEventListener('blur', onWindowBlur);
+    };
+
+    const onWindowMove = (ev) => {
+      if (activePid === null || ev.pointerId !== activePid || cancelled) return;
+      const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+      if (travel >= maxTravel || !isInsideRect(ev.clientX, ev.clientY)) {
+        cancelled = true;
+        dragCancelUntil = performance.now() + 450;
+        el.classList.remove('is-pressed');
+      }
     };
 
     const onWindowUp = (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
+      const wasCancelled = cancelled;
       cleanup();
-      if (el.disabled) return;
-      const rect = el.getBoundingClientRect();
-      const inside =
-        ev.clientX >= rect.left - pad &&
-        ev.clientX <= rect.right + pad &&
-        ev.clientY >= rect.top - pad &&
-        ev.clientY <= rect.bottom + pad;
+      if (wasCancelled || el.disabled) {
+        dragCancelUntil = performance.now() + 450;
+        return;
+      }
       const travel = Math.hypot(ev.clientX - startX, ev.clientY - startY);
-      if (inside && travel < maxTravel) {
+      if (isInsideRect(ev.clientX, ev.clientY) && travel < maxTravel) {
         if (!scrollSafe && document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) {
           document.activeElement.blur();
         }
         lastTapAt = performance.now();
         armGhostClickShield(ev.clientX, ev.clientY);
         handler(ev);
+      } else {
+        dragCancelUntil = performance.now() + 450;
       }
     };
 
     const onWindowCancel = (ev) => {
       if (activePid === null || ev.pointerId !== activePid) return;
+      dragCancelUntil = performance.now() + 450;
+      cleanup();
+    };
+
+    const onWindowBlur = () => {
+      if (activePid === null) return;
+      dragCancelUntil = performance.now() + 450;
       cleanup();
     };
 
@@ -257,14 +288,18 @@ window.Abyss.Lobby.App = (function () {
       activePid = e.pointerId;
       startX = e.clientX;
       startY = e.clientY;
+      cancelled = false;
       el.classList.add('is-pressed');
+      window.addEventListener('pointermove', onWindowMove, { passive: true });
       window.addEventListener('pointerup', onWindowUp);
       window.addEventListener('pointercancel', onWindowCancel);
+      window.addEventListener('blur', onWindowBlur);
     });
 
     el.addEventListener('click', (e) => {
       if (el.disabled) return;
-      if (performance.now() - lastTapAt < 500) return;
+      const now = performance.now();
+      if (now - lastTapAt < 500 || now < dragCancelUntil) return;
       handler(e);
     });
   }
@@ -320,6 +355,7 @@ window.Abyss.Lobby.App = (function () {
       totalKills: 0,
       totalEscapes: 0,
       dungeonId: 'goblin',
+      guildRaidId: 'guild_lich',
       queueMode: 'solo',
       party: [],
       guild: cloneData(DATA.INITIAL_GUILD),
@@ -362,7 +398,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.14';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.15';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -427,10 +463,12 @@ window.Abyss.Lobby.App = (function () {
           mountedLobbyClass = activeCid;
         }
       }
+      renderPartyStage();
       startAmbientLoop();
       startCharIdleDirector('lobby-char-rig', true);
     } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
       clearRigContainer('lobby-char-rig');
+      clearRigContainer('lobby-party-stage');
       mountedLobbyClass = null;
       const createWrap = document.getElementById('create-char-rig');
       if (createWrap && !createWrap.querySelector('svg.hero-rig')) {
@@ -441,6 +479,7 @@ window.Abyss.Lobby.App = (function () {
     } else {
       clearRigContainer('create-char-rig');
       clearRigContainer('lobby-char-rig');
+      clearRigContainer('lobby-party-stage');
       mountedLobbyClass = null;
       stopAmbientLoop();
       stopCharIdleDirector();
@@ -523,8 +562,6 @@ window.Abyss.Lobby.App = (function () {
     const canvas = document.getElementById('lobby-ambient-canvas');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const heroAnchor = document.querySelector('.lobby-character-anchor');
-    const charFrame = heroAnchor ? heroAnchor.querySelector('.lobby-char-frame') : null;
     const candleEl = document.querySelector('.candle-flicker');
     const modalBackdrop = document.getElementById('modal-backdrop');
     const glowStamp = getLobbyCandleGlowStamp();
@@ -542,7 +579,7 @@ window.Abyss.Lobby.App = (function () {
       const ch = canvas.clientHeight || window.innerHeight;
       const layoutChanged = (cw !== lastLayoutW || ch !== lastLayoutH);
 
-      // Update hero & candle layout immediately whenever viewport dimensions change
+      // Update hero seats & candle layout immediately whenever viewport dimensions change
       const imgW = 1280, imgH = 720;
       const scale = Math.max(cw / imgW, ch / imgH);
       const drawW = imgW * scale;
@@ -556,15 +593,7 @@ window.Abyss.Lobby.App = (function () {
       if (layoutChanged) {
         lastLayoutW = cw;
         lastLayoutH = ch;
-        if (heroAnchor) {
-          heroAnchor.style.left = `${sx(0.408)}px`;
-          heroAnchor.style.top = `${sy(0.728)}px`;
-          if (charFrame) {
-            const fh = Math.round(drawH * 0.415);
-            charFrame.style.height = `${fh}px`;
-            charFrame.style.width = `${Math.round(fh * 1.28)}px`;
-          }
-        }
+        layoutTableSeats(cw, ch);
         if (candleEl) {
           candleEl.style.left = `${sx(0.582)}px`;
           candleEl.style.top = `${sy(0.544)}px`;
@@ -1148,88 +1177,134 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
+  const TABLE_SEAT_LAYOUTS = {
+    1: [
+      { nx: 0.435, ny: 0.735, h: 0.315, z: 4 }
+    ],
+    2: [
+      { nx: 0.375, ny: 0.742, h: 0.290, z: 5 },
+      { nx: 0.525, ny: 0.732, h: 0.275, z: 3 }
+    ],
+    3: [
+      { nx: 0.435, ny: 0.750, h: 0.280, z: 5 },
+      { nx: 0.305, ny: 0.730, h: 0.258, z: 3 },
+      { nx: 0.565, ny: 0.730, h: 0.258, z: 3 }
+    ],
+    4: [
+      { nx: 0.375, ny: 0.756, h: 0.268, z: 5 },
+      { nx: 0.505, ny: 0.752, h: 0.262, z: 4 },
+      { nx: 0.265, ny: 0.728, h: 0.242, z: 2 },
+      { nx: 0.618, ny: 0.728, h: 0.242, z: 2 }
+    ]
+  };
+
   function getPartyCount() {
     return 1 + ((state && state.party) ? state.party.length : 0);
   }
 
   function getQueueModeBadgeText() {
+    if (state && state.queueMode === 'guild_raid') return '길드 레이드';
     const isSquad = state && state.queueMode === 'squad';
     if (!isSquad) return '솔로 · 8인';
     const cnt = getPartyCount();
     return cnt > 1 ? `다인팟 · 8인 (${cnt}/4)` : '다인팟 · 8인';
   }
 
-  function renderPartyDock() {
-    const { DATA, sfx, Panels } = getDeps();
-    const grid = document.getElementById('party-slot-grid');
-    const badge = document.getElementById('party-count-badge');
-    const disbandBtn = document.getElementById('btn-party-disband');
-    if (!grid) return;
+  function layoutTableSeats(cwOverride, chOverride) {
+    const canvas = document.getElementById('lobby-ambient-canvas');
+    const cw = cwOverride || (canvas && canvas.clientWidth) || window.innerWidth;
+    const ch = chOverride || (canvas && canvas.clientHeight) || window.innerHeight;
+    if (!cw || !ch) return;
 
-    const myCls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
-    const party = state.party || [];
+    const imgW = 1280, imgH = 720;
+    const scale = Math.max(cw / imgW, ch / imgH);
+    const drawW = imgW * scale;
+    const drawH = imgH * scale;
+    const offX = (cw - drawW) * 0.5;
+    const offY = (ch - drawH) * 0.5;
+
+    const sx = (nx) => offX + nx * drawW;
+    const sy = (ny) => offY + ny * drawH;
+
+    const total = Math.min(4, Math.max(1, getPartyCount()));
+    const seats = TABLE_SEAT_LAYOUTS[total] || TABLE_SEAT_LAYOUTS[1];
+
+    const applySeat = (anchorEl, seat) => {
+      if (!anchorEl || !seat) return;
+      anchorEl.style.left = `${sx(seat.nx)}px`;
+      anchorEl.style.top = `${sy(seat.ny)}px`;
+      anchorEl.style.zIndex = String(seat.z);
+      const frame = anchorEl.querySelector('.lobby-char-frame');
+      if (frame) {
+        const fh = Math.round(drawH * seat.h);
+        frame.style.height = `${fh}px`;
+        frame.style.width = `${Math.round(fh * 1.26)}px`;
+      }
+    };
+
+    const heroAnchor = document.querySelector('.lobby-stage > .lobby-character-anchor');
+    applySeat(heroAnchor, seats[0]);
+
+    const partyStage = document.getElementById('lobby-party-stage');
+    if (partyStage) {
+      const mateAnchors = partyStage.querySelectorAll('.lobby-party-seat');
+      mateAnchors.forEach((el, idx) => {
+        applySeat(el, seats[idx + 1]);
+      });
+    }
+  }
+
+  function renderPartyStage() {
+    const { ASSETS, DATA, Panels } = getDeps();
+    const party = (state && state.party) ? state.party : [];
     const total = 1 + party.length;
-    const locked = !!(state.isSearching || state.isEnteringDungeon);
+    const locked = !!(state && (state.isSearching || state.isEnteringDungeon));
 
+    const badge = document.getElementById('party-count-badge');
     if (badge) badge.textContent = `${total}/4`;
-    if (disbandBtn) {
-      disbandBtn.classList.toggle('hidden', party.length === 0);
-      disbandBtn.disabled = locked;
+
+    const partyBtn = document.getElementById('btn-party-open');
+    if (partyBtn) {
+      partyBtn.classList.toggle('has-party', party.length > 0);
+      partyBtn.disabled = locked;
+    }
+
+    const stage = document.getElementById('lobby-party-stage');
+    if (!stage) return;
+
+    if (currentScreenId !== 'screen-lobby' || !document.body.classList.contains('in-lobby')) {
+      stage.innerHTML = '';
+      return;
     }
 
     const esc = Panels && Panels.escapeHtml ? Panels.escapeHtml : (s => String(s));
-    const slots = [];
-
-    slots.push(`
-      <div class="party-slot filled leader">
-        <span class="ps-dot" style="background:${myCls.accent};"></span>
-        <span class="ps-name">${esc(state.nickname || '모험가')}</span>
-        <span class="ps-crown" aria-label="파티장">★</span>
-      </div>
-    `);
-
-    for (let i = 0; i < 3; i++) {
-      const m = party[i];
-      if (m) {
-        const mc = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
-        slots.push(`
-          <div class="party-slot filled">
-            <span class="ps-dot" style="background:${mc.accent};"></span>
-            <span class="ps-name">${esc(m.nick)}</span>
-            <button type="button" class="ps-kick-btn" data-kick-nick="${esc(m.nick)}" title="제외" ${locked ? 'disabled' : ''}>×</button>
+    stage.innerHTML = party.slice(0, 3).map((m, idx) => {
+      const cls = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
+      const svgRaw = decodeSvgDataUri(ASSETS.classes[cls.id]);
+      return `
+        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}">
+          <div class="lobby-char-nametag party-mate-tag">
+            <span class="cls-dot" style="background:${cls.accent};"></span>
+            <span>${cls.name}</span>
+            <span>·</span>
+            <span>${esc(m.nick)}</span>
           </div>
-        `);
-      } else {
-        slots.push(`
-          <button type="button" class="party-slot empty" data-open-invite="1" ${locked ? 'disabled' : ''}>
-            <span>+ 초대</span>
-          </button>
-        `);
-      }
-    }
+          <div class="lobby-char-frame">
+            <div class="lobby-char-rig">${svgRaw || ''}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
 
-    grid.innerHTML = slots.join('');
-
-    grid.querySelectorAll('.party-slot.empty[data-open-invite]').forEach(btn => {
-      bindReliableTap(btn, () => {
-        if (state.isSearching || state.isEnteringDungeon) return;
-        sfx.click();
-        Panels.openPartyInviteModal(state, panelActions);
-      });
-    });
-
-    grid.querySelectorAll('.ps-kick-btn[data-kick-nick]').forEach(btn => {
-      bindReliableTap(btn, () => {
-        if (state.isSearching || state.isEnteringDungeon) return;
-        sfx.cancel();
-        kickPartyMember(btn.dataset.kickNick);
-      });
-    });
+    layoutTableSeats();
   }
 
   function updateQueueModeUI() {
     const locked = !!(state.isSearching || state.isEnteringDungeon);
     const hasParty = state.party && state.party.length > 0;
+    const card = document.getElementById('match-card');
+    if (card) card.classList.toggle('is-guild-raid', state.queueMode === 'guild_raid');
+
     document.querySelectorAll('#queue-mode-toggle .mode-seg-btn').forEach(btn => {
       const mode = btn.dataset.mode;
       const isActive = state.queueMode === mode;
@@ -1241,10 +1316,43 @@ window.Abyss.Lobby.App = (function () {
     });
   }
 
+  function updatePlayCardContent() {
+    const { ASSETS, DATA } = getDeps();
+    const thumbEl = document.getElementById('match-dungeon-thumb');
+    const chipEl = document.getElementById('match-change-chip');
+    const diffTag = document.getElementById('match-diff-tag');
+    const nameEl = document.getElementById('match-dungeon-name');
+    const modeEl = document.getElementById('match-dungeon-mode');
+
+    if (state.queueMode === 'guild_raid') {
+      const raid = DATA.GUILD_RAIDS.find(r => r.id === state.guildRaidId) || DATA.GUILD_RAIDS[0];
+      if (thumbEl) thumbEl.src = ASSETS.dungeons[raid.imgKey];
+      if (chipEl) chipEl.textContent = '보스 ▾';
+      if (diffTag) {
+        diffTag.textContent = '길드';
+        diffTag.style.color = '#f87171';
+        diffTag.style.borderColor = '#f87171';
+      }
+      if (nameEl) nameEl.textContent = raid.name;
+      if (modeEl) modeEl.textContent = raid.reward;
+    } else {
+      const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
+      if (thumbEl) thumbEl.src = ASSETS.dungeons[dungeon.id];
+      if (chipEl) chipEl.textContent = '변경 ▾';
+      if (diffTag) {
+        diffTag.textContent = dungeon.difficulty;
+        diffTag.style.color = dungeon.diffColor;
+        diffTag.style.borderColor = dungeon.diffColor;
+      }
+      if (nameEl) nameEl.textContent = dungeon.name;
+      if (modeEl) modeEl.textContent = dungeon.mode;
+    }
+  }
+
   function setQueueMode(mode) {
     const { sfx } = getDeps();
     if (state.isSearching || state.isEnteringDungeon) return;
-    if (mode !== 'solo' && mode !== 'squad') return;
+    if (mode !== 'solo' && mode !== 'squad' && mode !== 'guild_raid') return;
     if (mode === 'solo' && state.party.length > 0) {
       sfx.cancel();
       showToast('파티 중에는 다인팟만 가능합니다.');
@@ -1254,6 +1362,7 @@ window.Abyss.Lobby.App = (function () {
     state.queueMode = mode;
     sfx.click();
     updateQueueModeUI();
+    updatePlayCardContent();
     updateMatchmakingUI(false);
   }
 
@@ -1295,8 +1404,9 @@ window.Abyss.Lobby.App = (function () {
     }
 
     sfx.confirm();
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
+    updatePlayCardContent();
     updateMatchmakingUI(false);
     showToast(autoSwitched ? `${nick} 합류 · 다인팟 전환` : `${nick} 합류 (${getPartyCount()}/4)`);
     addChatLine('파티', `${nick}님이 합류했습니다.`, true);
@@ -1308,7 +1418,7 @@ window.Abyss.Lobby.App = (function () {
     const idx = state.party.findIndex(m => m.nick === nick);
     if (idx === -1) return false;
     state.party.splice(idx, 1);
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
     updateMatchmakingUI(false);
     showToast(`${nick} 파티 제외`);
@@ -1320,7 +1430,7 @@ window.Abyss.Lobby.App = (function () {
     if (state.isSearching || state.isEnteringDungeon || state.party.length === 0) return;
     state.party = [];
     sfx.cancel();
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
     updateMatchmakingUI(false);
     showToast('파티 해산');
@@ -1329,7 +1439,6 @@ window.Abyss.Lobby.App = (function () {
   function updateLobbyUI() {
     const { ASSETS, DATA } = getDeps();
     const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
-    const dungeon = DATA.DUNGEONS.find(d => d.id === state.dungeonId) || DATA.DUNGEONS[0];
 
     document.getElementById('hud-profile-img').src = ASSETS.classes[cls.id];
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
@@ -1360,16 +1469,9 @@ window.Abyss.Lobby.App = (function () {
       patchDotEl.classList.toggle('hidden', ps.lastSeenPatch === pn.CURRENT_VERSION);
     }
 
-    document.getElementById('match-dungeon-thumb').src = ASSETS.dungeons[dungeon.id];
-    document.getElementById('match-dungeon-name').textContent = dungeon.name;
-    document.getElementById('match-dungeon-mode').textContent = dungeon.mode;
-    const diffTag = document.getElementById('match-diff-tag');
-    diffTag.textContent = dungeon.difficulty;
-    diffTag.style.color = dungeon.diffColor;
-    diffTag.style.borderColor = dungeon.diffColor;
-
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
+    updatePlayCardContent();
     updateMatchmakingUI(false);
   }
 
@@ -1388,20 +1490,39 @@ window.Abyss.Lobby.App = (function () {
 
     const dungeonCardBtn = document.getElementById('match-dungeon-preview');
     if (dungeonCardBtn) dungeonCardBtn.disabled = !!state.isSearching;
-    const guildRaidBtn = document.getElementById('btn-lobby-guild-raid');
-    if (guildRaidBtn) guildRaidBtn.disabled = !!state.isSearching;
+
+    // Top-center live matchmaking HUD bar (visible across Main Lobby & all Subtabs)
+    const matchBar = document.getElementById('lobby-match-bar');
+    if (matchBar) {
+      matchBar.classList.toggle('hidden', !state.isSearching);
+      matchBar.classList.toggle('is-found', !!matchFound);
+      const lmbLabel = document.getElementById('lmb-label');
+      const lmbDungeon = document.getElementById('lmb-dungeon');
+      const lmbTimer = document.getElementById('lmb-timer');
+      const lmbCancel = document.getElementById('btn-lmb-cancel');
+      if (lmbLabel) lmbLabel.textContent = matchFound ? '매칭 완료!' : `${modeBadge} 매칭 중`;
+      if (lmbDungeon) lmbDungeon.textContent = dungeon.name;
+      if (lmbTimer) lmbTimer.textContent = timeStr;
+      if (lmbCancel) lmbCancel.classList.toggle('hidden', !!matchFound);
+    }
 
     if (state.isSearching) {
       card.classList.add('searching');
-      statusText.textContent = matchFound ? '입장 중...' : `${modeBadge} 매칭 중`;
+      statusText.textContent = matchFound ? '매칭 완료!' : `${modeBadge} 매칭 중`;
       timerBig.textContent = timeStr;
-      actionBtn.classList.remove('btn-gold');
+      actionBtn.classList.remove('btn-gold', 'btn-raid-soon');
       actionBtn.classList.add('btn-danger');
       btnMain.textContent = matchFound ? '입장 준비' : '매칭 취소';
       btnSub.textContent = matchFound ? dungeon.name : `${dungeon.name} · ${timeStr}`;
+    } else if (state.queueMode === 'guild_raid') {
+      card.classList.remove('searching');
+      actionBtn.classList.remove('btn-danger', 'btn-gold');
+      actionBtn.classList.add('btn-raid-soon');
+      btnMain.textContent = '길드 레이드';
+      btnSub.textContent = '준비 중';
     } else {
       card.classList.remove('searching');
-      actionBtn.classList.remove('btn-danger');
+      actionBtn.classList.remove('btn-danger', 'btn-raid-soon');
       actionBtn.classList.add('btn-gold');
       btnMain.textContent = '던전 입장';
       btnSub.textContent = modeBadge;
@@ -1410,7 +1531,7 @@ window.Abyss.Lobby.App = (function () {
 
   function startSearch() {
     const { DATA, sfx } = getDeps();
-    if (state.isSearching) return;
+    if (state.isSearching || state.queueMode === 'guild_raid') return;
     state.isSearching = true;
     state.searchSeconds = 0;
     sfx.searchStart();
@@ -1419,7 +1540,7 @@ window.Abyss.Lobby.App = (function () {
     const modeBadge = getQueueModeBadgeText();
     showToast(`${dungeon.name} · ${modeBadge} 매칭 시작`);
     addChatLine('매칭', `${dungeon.name} (${modeBadge})`, true);
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
     updateMatchmakingUI(false);
 
@@ -1460,7 +1581,7 @@ window.Abyss.Lobby.App = (function () {
     }
     state.isSearching = false;
     state.searchSeconds = 0;
-    renderPartyDock();
+    renderPartyStage();
     updateQueueModeUI();
     updateMatchmakingUI(false);
     if (!silent) {
@@ -1477,6 +1598,7 @@ window.Abyss.Lobby.App = (function () {
     stopCharIdleDirector();
     clearRigContainer('create-char-rig');
     clearRigContainer('lobby-char-rig');
+    clearRigContainer('lobby-party-stage');
     mountedLobbyClass = null;
     getDeps().Panels.closeModal();
 
@@ -1583,7 +1705,8 @@ window.Abyss.Lobby.App = (function () {
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.classList.toggle('active', tab.dataset.tab === state.activeTab);
     });
-    document.getElementById('top-center-title').textContent = TAB_TITLES[state.activeTab] || '로비';
+    const titleEl = document.getElementById('top-center-title');
+    if (titleEl) titleEl.textContent = TAB_TITLES[state.activeTab] || '로비';
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
     const lobbyScreen = document.getElementById('screen-lobby');
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
@@ -1619,6 +1742,22 @@ window.Abyss.Lobby.App = (function () {
     },
     kickPartyMember(nick) {
       return kickPartyMember(nick);
+    },
+    disbandParty() {
+      disbandParty();
+    },
+    selectGuildRaid(raidId) {
+      const { DATA } = getDeps();
+      const raid = DATA.GUILD_RAIDS.find(r => r.id === raidId);
+      if (!raid) return;
+      state.guildRaidId = raid.id;
+      if (!state.isSearching) {
+        state.queueMode = 'guild_raid';
+      }
+      updateQueueModeUI();
+      updatePlayCardContent();
+      updateMatchmakingUI(false);
+      showToast(`${raid.name} 선택`);
     },
     guildCheckIn() {
       const { sfx, Panels } = getDeps();
@@ -1749,38 +1888,49 @@ window.Abyss.Lobby.App = (function () {
       panelActions.openCharSwitch();
     });
 
+    const partyOpenBtn = document.getElementById('btn-party-open');
+    if (partyOpenBtn) {
+      bindReliableTap(partyOpenBtn, () => {
+        if (state.isSearching || state.isEnteringDungeon) {
+          sfx.cancel();
+          showToast('매칭 중에는 파티를 변경할 수 없습니다.');
+          return;
+        }
+        sfx.click();
+        Panels.openPartyInviteModal(state, panelActions);
+      });
+    }
+
+    const lmbCancelBtn = document.getElementById('btn-lmb-cancel');
+    if (lmbCancelBtn) {
+      bindReliableTap(lmbCancelBtn, () => {
+        cancelSearch(false);
+      });
+    }
+
     document.querySelectorAll('#queue-mode-toggle .mode-seg-btn').forEach(btn => {
       bindReliableTap(btn, () => {
         setQueueMode(btn.dataset.mode);
       });
     });
 
-    const disbandBtn = document.getElementById('btn-party-disband');
-    if (disbandBtn) {
-      bindReliableTap(disbandBtn, () => {
-        disbandParty();
-      });
-    }
-
-    const guildRaidBtn = document.getElementById('btn-lobby-guild-raid');
-    if (guildRaidBtn) {
-      bindReliableTap(guildRaidBtn, () => {
-        if (state.isSearching || state.isEnteringDungeon) return;
-        sfx.click();
-        Panels.openGuildRaidModal(state, panelActions);
-      });
-    }
-
-    const openDungeonSelector = () => {
+    const openPlaySelector = () => {
       if (state.isSearching || state.isEnteringDungeon) return;
       sfx.click();
-      Panels.openDungeonModal(state, panelActions);
+      if (state.queueMode === 'guild_raid') {
+        Panels.openGuildRaidModal(state, panelActions);
+      } else {
+        Panels.openDungeonModal(state, panelActions);
+      }
     };
-    bindReliableTap(document.getElementById('match-dungeon-preview'), openDungeonSelector);
+    bindReliableTap(document.getElementById('match-dungeon-preview'), openPlaySelector);
 
     bindReliableTap(document.getElementById('btn-match-action'), () => {
       if (state.isSearching) {
         cancelSearch(false);
+      } else if (state.queueMode === 'guild_raid') {
+        sfx.click();
+        showToast('길드 레이드는 추후 업데이트 예정입니다.');
       } else {
         startSearch();
       }

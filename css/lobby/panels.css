@@ -1775,3 +1775,102 @@
   }
 }
 
+/* =========================================================
+   v12.15 SUBTAB INSETS & PARTY MANAGE / RAID SELECT POLISH
+   ========================================================= */
+.subtab-layer {
+  top: 50px;
+  bottom: 48px;
+}
+
+@media (max-height: 480px) {
+  .subtab-layer {
+    top: 42px;
+    bottom: 42px;
+  }
+}
+
+.modal-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.party-current-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.pcs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #1d1824;
+  border: 1px solid #594735;
+  font-size: 11px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+
+.pcs-chip.leader {
+  border-color: rgba(217, 166, 76, 0.72);
+  color: #fde68a;
+}
+
+.pcs-chip i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+#dnd-lobby-app .pcs-x {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fda4af;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.raid-card {
+  cursor: pointer;
+}
+
+.raid-card.selected {
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 1px rgba(245, 184, 46, 0.35);
+}
+
+.guild-raid-modal .raid-select-btn {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.raid-card.selected .raid-select-btn {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+/* Isolate lobby class skill Q/E/R badges from dungeon global .skill-tag rule */
+#dnd-lobby-app .skill-item .skill-tag {
+  position: static;
+  bottom: auto;
+  z-index: auto;
+  max-width: none;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  text-shadow: none;
+}
+

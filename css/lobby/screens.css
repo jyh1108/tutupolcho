@@ -600,12 +600,159 @@
   bottom: 10px;
   z-index: 4;
   padding: 3px 9px;
-  border-radius: 4px;
-  background: rgba(12, 10, 15, 0.76);
-  border: 1px solid rgba(217, 166, 76, 0.45);
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.82);
+  border: 1.2px solid rgba(186, 146, 82, 0.56);
   color: #e5c687;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   pointer-events: none;
 }
+
+/* =========================================================================
+   v12.18 AAA GOTHIC LOGIN, LOADING & CHARACTER CREATION UNIFICATION
+   ========================================================================= */
+.entry-bg {
+  filter: brightness(0.56) contrast(1.08) saturate(1.06);
+}
+
+.entry-grid-overlay {
+  background-image: none;
+  background:
+    radial-gradient(ellipse 64% 62% at 50% 48%, rgba(28, 18, 10, 0.14) 0%, rgba(6, 5, 4, 0.84) 100%),
+    linear-gradient(180deg, rgba(8, 6, 5, 0.54) 0%, transparent 32%, rgba(7, 5, 4, 0.7) 100%);
+}
+
+.login-shell,
+.loading-box,
+.create-info {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(30, 24, 20, 0.94) 0%, rgba(14, 11, 9, 0.97) 100%),
+    var(--ui-obsidian-tex) center / 160px repeat !important;
+  border: 2px solid #7a5e39 !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.72),
+    0 18px 46px rgba(0, 0, 0, 0.88) !important;
+}
+
+.login-shell::before {
+  display: none !important;
+}
+
+/* Hand-painted 9-slice Gothic forged-iron & gold frame with corner horns */
+.login-shell::after,
+.loading-box::after,
+.create-info::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 22px solid transparent;
+  border-image: var(--ui-frame-9slice) 76 / 22px stretch;
+  pointer-events: none;
+  z-index: 12;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75));
+}
+
+.login-shell {
+  padding: 26px 30px 24px;
+}
+
+.game-title-block h1,
+.loading-title,
+.create-header-title h2,
+.create-info-head h3 {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  background: linear-gradient(180deg, #fff6da 0%, #e4b560 58%, #9d6f2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.92));
+}
+
+.game-title-block .sub-eng,
+.loading-sub {
+  color: rgba(214, 184, 130, 0.82);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.field-group label {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  color: #d6c19d;
+}
+
+.field-group input {
+  background: rgba(11, 9, 8, 0.92);
+  border: 1.5px solid #59442b;
+  border-radius: 3px;
+  color: #fcf1d8;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.82);
+}
+
+.field-group input:focus {
+  border-color: #dca94f;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.82), 0 0 10px rgba(217, 168, 78, 0.25);
+}
+
+#dnd-lobby-app .login-submit.btn-gold,
+#dnd-lobby-app .create-confirm-btn.btn-gold {
+  height: 50px;
+  background: var(--ui-btn-crimson) center / 100% 100% no-repeat !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #fff6df !important;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.82));
+}
+
+#dnd-lobby-app .class-option {
+  background:
+    linear-gradient(180deg, rgba(36, 29, 24, 0.92) 0%, rgba(17, 14, 11, 0.96) 100%),
+    var(--ui-obsidian-tex) center / 128px repeat;
+  border: 1.6px solid #5e482e;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(246, 214, 148, 0.14), 0 4px 10px rgba(0, 0, 0, 0.65);
+}
+
+#dnd-lobby-app .class-option.selected {
+  background:
+    linear-gradient(180deg, rgba(78, 56, 28, 0.94) 0%, rgba(34, 24, 13, 0.98) 100%),
+    var(--ui-obsidian-tex) center / 128px repeat;
+  border-color: #ecc16c;
+  box-shadow: 0 0 16px rgba(226, 174, 76, 0.28), inset 0 1px 0 rgba(255, 236, 184, 0.3);
+}
+
+#dnd-lobby-app .class-opt-meta strong {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  color: #f9edd4;
+}
+
+.role-chip {
+  background: rgba(18, 14, 11, 0.9);
+  border: 1.2px solid #9e7b47;
+  color: #f0cf88;
+}
+
+@media (max-height: 460px) {
+  .login-shell {
+    padding: 18px 24px 16px;
+  }
+  .login-shell::after,
+  .loading-box::after,
+  .create-info::after {
+    inset: -6px;
+    border-width: 16px;
+    border-image-width: 16px;
+  }
+  #dnd-lobby-app .login-submit.btn-gold,
+  #dnd-lobby-app .create-confirm-btn.btn-gold {
+    height: 42px;
+    font-size: 14px;
+  }
+}
+

@@ -380,6 +380,22 @@ window.Abyss.Lobby.App = (function () {
     bindFullscreenAutoRestore();
     bindGlobalTouchPolish();
     initAmbientParticles();
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopAmbientLoop();
+        stopCharIdleDirector();
+        if (getDeps().sfx && getDeps().sfx.suspend) getDeps().sfx.suspend();
+      } else if (document.body.classList.contains('in-lobby')) {
+        if (currentScreenId === 'screen-lobby') {
+          startAmbientLoop();
+          startCharIdleDirector('lobby-char-rig', false);
+        } else if (currentScreenId === 'screen-create') {
+          startCharIdleDirector('create-char-rig', false);
+        }
+      }
+    });
+
     addChatLine('시스템', '르네상스 겨울 선술집에 입장했습니다.', true);
   }
 
@@ -480,6 +496,24 @@ window.Abyss.Lobby.App = (function () {
     }));
   }
 
+  let lobbyCandleGlowStamp = null;
+
+  function getLobbyCandleGlowStamp() {
+    if (lobbyCandleGlowStamp) return lobbyCandleGlowStamp;
+    const off = document.createElement('canvas');
+    off.width = 64;
+    off.height = 64;
+    const g = off.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255, 224, 148, 0.42)');
+    grad.addColorStop(0.5, 'rgba(235, 165, 58, 0.14)');
+    grad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    lobbyCandleGlowStamp = off;
+    return off;
+  }
+
   function startAmbientLoop() {
     if (ambientRaf) return;
     const canvas = document.getElementById('lobby-ambient-canvas');
@@ -488,28 +522,23 @@ window.Abyss.Lobby.App = (function () {
     const heroAnchor = document.querySelector('.lobby-character-anchor');
     const charFrame = heroAnchor ? heroAnchor.querySelector('.lobby-char-frame') : null;
     const candleEl = document.querySelector('.candle-flicker');
+    const modalBackdrop = document.getElementById('modal-backdrop');
+    const glowStamp = getLobbyCandleGlowStamp();
+    const AMBIENT_MIN_FRAME_MS = 41; // ~24fps: 로비 눈/촛불/불티 체감 유지 + 모바일 GPU 부하 75~80% 절감
     let lastLayoutW = 0;
     let lastLayoutH = 0;
     let lastT = performance.now();
 
     function frame(now) {
       ambientRaf = requestAnimationFrame(frame);
+      if (document.hidden) { lastT = now; return; }
       if (!document.body.classList.contains('in-lobby') || currentScreenId !== 'screen-lobby') return;
-      if (document.body.classList.contains('chat-typing') && lastLayoutW > 0 && lastLayoutH > 0) return;
-
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
 
       const cw = canvas.clientWidth || window.innerWidth;
       const ch = canvas.clientHeight || window.innerHeight;
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
+      const layoutChanged = (cw !== lastLayoutW || ch !== lastLayoutH);
 
-      ctx.clearRect(0, 0, cw, ch);
-
-      // Compute exact object-fit: cover (50% 50%) mapping of the 1280x720 painted tavern onto viewport
+      // Update hero & candle layout immediately whenever viewport dimensions change
       const imgW = 1280, imgH = 720;
       const scale = Math.max(cw / imgW, ch / imgH);
       const drawW = imgW * scale;
@@ -520,8 +549,7 @@ window.Abyss.Lobby.App = (function () {
       const sx = (nx) => offX + nx * drawW;
       const sy = (ny) => offY + ny * drawH;
 
-      // Update hero & candle layout only when viewport dimensions change (avoid 60fps DOM layout thrash)
-      if (cw !== lastLayoutW || ch !== lastLayoutH) {
+      if (layoutChanged) {
         lastLayoutW = cw;
         lastLayoutH = ch;
         if (heroAnchor) {
@@ -539,6 +567,24 @@ window.Abyss.Lobby.App = (function () {
         }
       }
 
+      // Skip canvas repaint while typing chat, viewing a subtab panel, or showing a modal
+      if (document.body.classList.contains('chat-typing')) return;
+      if (state && state.activeTab && state.activeTab !== 'lobby') return;
+      if (modalBackdrop && !modalBackdrop.classList.contains('hidden')) return;
+
+      const elapsedMs = now - lastT;
+      if (!layoutChanged && elapsedMs < AMBIENT_MIN_FRAME_MS) return;
+
+      const dt = Math.min(0.08, Math.max(0, elapsedMs / 1000));
+      lastT = now;
+
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+
+      ctx.clearRect(0, 0, cw, ch);
+
       // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
       ctx.save();
       ctx.beginPath();
@@ -550,21 +596,25 @@ window.Abyss.Lobby.App = (function () {
       ctx.clip();
 
       const winL = sx(0.194), winT = sy(0.215), winW = 0.096 * drawW, winH = 0.365 * drawH;
-      for (const fl of snowFlakes) {
+      const snowScale = Math.max(0.75, scale * 0.9);
+      ctx.fillStyle = 'rgb(222, 236, 255)';
+      for (let i = 0; i < snowFlakes.length; i++) {
+        const fl = snowFlakes[i];
         fl.y += fl.vy * dt;
         fl.x += (fl.vx + Math.sin(now * 0.001 + fl.r * 5) * 0.012) * dt;
         if (fl.y > 1.05) { fl.y = -0.05; fl.x = Math.random(); }
         if (fl.x < -0.05) fl.x = 1.05;
         if (fl.x > 1.05) fl.x = -0.05;
 
-        ctx.fillStyle = `rgba(222, 236, 255, ${fl.a * 0.85})`;
+        ctx.globalAlpha = fl.a * 0.85;
         ctx.beginPath();
-        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * Math.max(0.75, scale * 0.9), 0, Math.PI * 2);
+        ctx.arc(winL + fl.x * winW, winT + fl.y * winH, fl.r * snowScale, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
       ctx.restore();
 
-      // 2. Warm chiaroscuro candle glow on wrought-iron chandelier tapers, tabletop candlestick & hearth
+      // 2. Warm chiaroscuro candle glow (pre-baked radial stamp, zero per-frame createRadialGradient)
       const flames = [
         [0.426, 0.157, 26], [0.471, 0.136, 30], [0.536, 0.128, 30], [0.573, 0.157, 26],
         [0.582, 0.544, 48], [0.765, 0.655, 115]
@@ -575,17 +625,15 @@ window.Abyss.Lobby.App = (function () {
         const bx = sx(flames[i][0]);
         const by = sy(flames[i][1]);
         const rad = (flames[i][2] * (0.85 + 0.22 * pulse)) * scale;
-        const g = ctx.createRadialGradient(bx, by, 0, bx, by, rad);
-        g.addColorStop(0, `rgba(255, 224, 148, ${i === 5 ? 0.24 * pulse : 0.42 * pulse})`);
-        g.addColorStop(1, 'rgba(217, 119, 6, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(bx, by, rad, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = (i === 5 ? 0.58 : 1.0) * pulse;
+        ctx.drawImage(glowStamp, bx - rad, by - rad, rad * 2, rad * 2);
       }
 
       // 3. Slow drifting warm hearth embers rising inside the right stone fireplace
-      for (const em of embers) {
+      const emberScale = Math.max(0.7, scale);
+      ctx.fillStyle = 'rgb(255, 178, 72)';
+      for (let i = 0; i < embers.length; i++) {
+        const em = embers[i];
         em.life += dt * 0.30;
         em.y -= em.vy * dt;
         em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
@@ -594,12 +642,12 @@ window.Abyss.Lobby.App = (function () {
           em.x = 0.72 + Math.random() * 0.095;
           em.y = 0.69 + Math.random() * 0.05;
         }
-        const alpha = Math.sin(em.life * Math.PI) * 0.82;
-        ctx.fillStyle = `rgba(255, 178, 72, ${alpha})`;
+        ctx.globalAlpha = Math.sin(em.life * Math.PI) * 0.82;
         ctx.beginPath();
-        ctx.arc(sx(em.x), sy(em.y), em.r * Math.max(0.7, scale), 0, Math.PI * 2);
+        ctx.arc(sx(em.x), sy(em.y), em.r * emberScale, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
     }
 
     ambientRaf = requestAnimationFrame(frame);

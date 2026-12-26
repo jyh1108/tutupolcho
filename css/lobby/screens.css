@@ -54,8 +54,8 @@
 .login-badge-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
+  justify-content: center;
+  margin-bottom: 6px;
 }
 
 .virtual-pill {
@@ -583,7 +583,7 @@
 
 .login-ver-pill {
   display: inline-block;
-  margin-left: 5px;
+  margin-left: 0;
   padding: 1px 6px;
   border-radius: 3px;
   background: rgba(217, 166, 76, 0.18);

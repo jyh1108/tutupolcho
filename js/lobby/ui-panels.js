@@ -54,6 +54,10 @@ window.Abyss.Lobby.Panels = (function () {
     }[g] || '#78716c';
   }
 
+  function classMeta(DATA, classId) {
+    return DATA.CLASSES.find(c => c.id === classId) || DATA.CLASSES[0];
+  }
+
   function renderSubTab(tabId, state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
     const layer = document.getElementById('subtab-layer');
@@ -65,104 +69,13 @@ window.Abyss.Lobby.Panels = (function () {
 
     layer.classList.remove('hidden');
 
-    if (tabId === 'raid') {
-      layer.innerHTML = `
-        <div class="subtab-head">
-          <h3>레이드 <span class="sub-note">보스 토벌 · 준비 중</span></h3>
-          <span class="sub-note">업데이트 예정</span>
-        </div>
-        <div class="subtab-body compact-body">
-          <div class="raid-grid">
-            <div class="raid-card featured">
-              <div class="raid-banner">
-                <img src="${ASSETS.dungeons.crypt}" alt="지하 묘지의 리치">
-                <span class="raid-status-pill">COMING SOON</span>
-              </div>
-              <div class="raid-card-body">
-                <h4>지하 묘지의 대리치</h4>
-                <p>영혼 화로를 지키는 불사의 대마도사. 광역 저주와 탄막을 뚫고 토벌하세요.</p>
-                <div class="raid-foot">
-                  <span class="raid-reward-line">영웅~전설 무기 · +1,200G</span>
-                  <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
-                </div>
-              </div>
-            </div>
-            <div class="raid-card">
-              <div class="raid-banner">
-                <img src="${ASSETS.dungeons.ruins}" alt="미궁의 미노타우로스">
-                <span class="raid-status-pill">COMING SOON</span>
-              </div>
-              <div class="raid-card-body">
-                <h4>붉은 일식의 미노타우로스</h4>
-                <p>고대 폐허 중앙의 거대 괴수. 광폭화 돌진과 강타를 피해 약점을 공략하세요.</p>
-                <div class="raid-foot">
-                  <span class="raid-reward-line">전설~신화 유물 · +2,000G</span>
-                  <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-      layer.querySelectorAll('.raid-soon-btn').forEach(btn => {
-        bindPanelTap(btn, () => {
-          sfx.click();
-          if (actions.notify) actions.notify('레이드 콘텐츠는 추후 업데이트 예정입니다.');
-        }, true);
-      });
-      return;
-    }
-
-    if (tabId === 'class') {
-      const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
-      layer.innerHTML = `
-        <div class="subtab-head">
-          <h3>클래스 정보 <span class="sub-note">장착 직업 · 던전 전투 연동</span></h3>
-          <span class="sub-note">캐릭터 교체는 로비에서 가능</span>
-        </div>
-        <div class="subtab-body compact-body">
-          <div class="class-tab-grid">
-            <div class="class-summary-card">
-              <div class="class-summary-top">
-                <div class="class-portrait-frame">
-                  <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
-                </div>
-                <div class="class-summary-meta">
-                  <div class="class-summary-name">${cls.name} <span>${cls.eng}</span></div>
-                  <div class="class-summary-role">${cls.role}</div>
-                </div>
-              </div>
-              <div class="stat-list compact-stat-list">
-                ${renderMiniStat('체력', cls.stats.hp)}
-                ${renderMiniStat('공격', cls.stats.atk)}
-                ${renderMiniStat('민첩', cls.stats.agi)}
-                ${renderMiniStat('마법', cls.stats.mag)}
-              </div>
-            </div>
-            <div class="class-skills-list">
-              ${cls.skills.map(s => `
-                <div class="skill-item">
-                  <div class="skill-item-top">
-                    <span class="skill-tag">${s.tag}</span>
-                    <strong>${s.name}</strong>
-                  </div>
-                  <p>${s.desc}</p>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-      return;
-    }
-
     if (tabId === 'stash') {
       const invSlots = padSlots(state.inventory, 12);
       const stashSlots = padSlots(state.stash, 12);
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>보관함 <span class="sub-note">착용 장비 · 인벤토리 · 창고</span></h3>
-          <span class="sub-note" style="color:#d9a64c;font-weight:800;">${state.gold.toLocaleString()} G</span>
+          <h3>보관함</h3>
+          <span class="sub-gold">${state.gold.toLocaleString()} G</span>
         </div>
         <div class="subtab-body compact-body stash-body-wrap">
           <div class="stash-columns">
@@ -204,8 +117,7 @@ window.Abyss.Lobby.Panels = (function () {
             </div>
           </div>
           <div id="stash-detail-bar" class="stash-detail-bar">
-            <span>아이템 슬롯을 눌러 상세 능력치를 확인하세요.</span>
-            <span style="color:#d9a64c;font-weight:800;">총 30슬롯</span>
+            <span>아이템 선택 시 정보 표시</span>
           </div>
         </div>
       `;
@@ -228,11 +140,58 @@ window.Abyss.Lobby.Panels = (function () {
       return;
     }
 
+    if (tabId === 'class') {
+      const cls = classMeta(DATA, state.classId);
+      layer.innerHTML = `
+        <div class="subtab-head">
+          <h3>클래스</h3>
+          <button type="button" id="btn-class-tab-switch" class="sub-action-btn">캐릭터 교체</button>
+        </div>
+        <div class="subtab-body compact-body">
+          <div class="class-tab-grid">
+            <div class="class-summary-card">
+              <div class="class-summary-top">
+                <div class="class-portrait-frame">
+                  <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
+                </div>
+                <div class="class-summary-meta">
+                  <div class="class-summary-name">${cls.name}</div>
+                  <div class="class-summary-role">${cls.role}</div>
+                </div>
+              </div>
+              <div class="stat-list compact-stat-list">
+                ${renderMiniStat('체력', cls.stats.hp)}
+                ${renderMiniStat('공격', cls.stats.atk)}
+                ${renderMiniStat('민첩', cls.stats.agi)}
+                ${renderMiniStat('마법', cls.stats.mag)}
+              </div>
+            </div>
+            <div class="class-skills-list">
+              ${cls.skills.map(s => `
+                <div class="skill-item">
+                  <div class="skill-item-top">
+                    <span class="skill-tag">${s.tag}</span>
+                    <strong>${s.name}</strong>
+                  </div>
+                  <p>${s.desc}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      bindPanelTap(layer.querySelector('#btn-class-tab-switch'), () => {
+        sfx.click();
+        if (actions.openCharSwitchFromAnywhere) actions.openCharSwitchFromAnywhere();
+      }, false);
+      return;
+    }
+
     if (tabId === 'shop') {
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>선술집 상점 <span class="sub-note">구매 시 보관함 지급</span></h3>
-          <span style="font-size:12.5px;font-weight:900;color:#d9a64c;">보유 골드: ${state.gold.toLocaleString()} G</span>
+          <h3>상점</h3>
+          <span class="sub-gold">${state.gold.toLocaleString()} G</span>
         </div>
         <div class="subtab-body compact-body">
           <div class="shop-grid">
@@ -246,7 +205,7 @@ window.Abyss.Lobby.Panels = (function () {
                   </div>
                 </div>
                 <button type="button" class="btn-arcade btn-gold shop-buy-btn" data-shop-id="${item.id}">
-                  ${item.price.toLocaleString()} G 구매
+                  ${item.price.toLocaleString()} G
                 </button>
               </div>
             `).join('')}
@@ -264,25 +223,146 @@ window.Abyss.Lobby.Panels = (function () {
       return;
     }
 
-    if (tabId === 'ranking') {
-      const filter = state.rankFilter || 'score';
-      const rows = DATA.RANKING_DATA[filter] || DATA.RANKING_DATA.score;
-      const myClass = (DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0]).name;
-      const myVal = filter === 'score'
-        ? String(420 + state.totalKills * 10 + state.totalEscapes * 50)
-        : (filter === 'kills' ? `${12 + state.totalKills} 킬` : `${state.totalEscapes} 회`);
+    if (tabId === 'guild') {
+      const g = state.guild;
+      if (!g) {
+        layer.innerHTML = `
+          <div class="subtab-head">
+            <h3>길드</h3>
+            <span class="sub-note">미가입</span>
+          </div>
+          <div class="subtab-body compact-body">
+            <div class="guild-empty-box">
+              <h4>가입된 길드가 없습니다</h4>
+              <div class="guild-empty-actions">
+                <button type="button" id="btn-guild-rejoin" class="btn-arcade btn-gold">여명의 기사단 가입</button>
+                <form id="guild-create-form" class="guild-create-form" autocomplete="off">
+                  <input type="text" id="guild-create-input" maxlength="12" placeholder="새 길드명 (2자+)" />
+                  <button type="submit" class="btn-arcade">창설</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        `;
+        bindPanelTap(layer.querySelector('#btn-guild-rejoin'), () => {
+          if (actions.joinDefaultGuild) actions.joinDefaultGuild();
+        }, false);
+        const cForm = layer.querySelector('#guild-create-form');
+        if (cForm) {
+          cForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = layer.querySelector('#guild-create-input');
+            const name = inp ? inp.value.trim() : '';
+            if (actions.createGuild) actions.createGuild(name);
+          });
+        }
+        return;
+      }
+
+      const myCls = classMeta(DATA, state.classId);
+      const totalMembers = 1 + g.members.length;
+      const partyNicks = new Set((state.party || []).map(m => m.nick));
 
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>탐험 랭킹 <span class="sub-note">시즌 1 리더보드</span></h3>
-          <span class="sub-note">처치·탈출 기록 반영</span>
+          <h3>${escapeHtml(g.name)} <span class="sub-note">Lv.${g.level} · ${totalMembers}/${g.maxMembers}</span></h3>
+          <button type="button" id="btn-guild-leave" class="sub-action-btn danger">탈퇴</button>
+        </div>
+        <div class="subtab-body compact-body">
+          <div class="guild-layout">
+            <div class="guild-info-col">
+              <div class="guild-summary-card">
+                <div class="guild-crest-row">
+                  <span class="guild-crest">⚑</span>
+                  <div>
+                    <div class="guild-title-name">${escapeHtml(g.name)}</div>
+                    <div class="guild-title-meta">Lv.${g.level} · 길드원 ${totalMembers}/${g.maxMembers}</div>
+                  </div>
+                </div>
+                <button type="button" id="btn-guild-checkin" class="btn-arcade ${g.checkedIn ? '' : 'btn-gold'} guild-checkin-btn" ${g.checkedIn ? 'disabled' : ''}>
+                  ${g.checkedIn ? '출석 완료' : '길드 출석 (+100G)'}
+                </button>
+              </div>
+
+              <button type="button" id="btn-guild-tab-raid" class="guild-raid-shortcut">
+                <div class="grs-top">
+                  <strong>길드 레이드</strong>
+                  <span class="grs-pill">준비 중</span>
+                </div>
+                <div class="grs-boss">지하 묘지의 대리치 · 미노타우로스</div>
+              </button>
+            </div>
+
+            <div class="guild-members-col">
+              <div class="guild-member-row me">
+                <span class="gm-dot online"></span>
+                <span class="gm-nick">${escapeHtml(state.nickname || '모험가')} <small>나</small></span>
+                <span class="gm-cls">${myCls.name}</span>
+                <span class="gm-role">길드장</span>
+              </div>
+              ${g.members.map(m => {
+                const mc = classMeta(DATA, m.classId);
+                const inParty = partyNicks.has(m.nick);
+                return `
+                  <div class="guild-member-row">
+                    <span class="gm-dot ${m.online ? 'online' : ''}"></span>
+                    <span class="gm-nick">${escapeHtml(m.nick)} <small>Lv.${m.level}</small></span>
+                    <span class="gm-cls">${mc.name}</span>
+                    ${m.online ? `
+                      <button type="button" class="gm-invite-btn ${inParty ? 'joined' : ''}" data-gm-id="${m.id}" ${inParty ? 'disabled' : ''}>
+                        ${inParty ? '파티 중' : '초대'}
+                      </button>
+                    ` : `<span class="gm-off">오프라인</span>`}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      bindPanelTap(layer.querySelector('#btn-guild-checkin'), () => {
+        if (actions.guildCheckIn) actions.guildCheckIn();
+      }, false);
+      bindPanelTap(layer.querySelector('#btn-guild-tab-raid'), () => {
+        sfx.click();
+        openGuildRaidModal(state, actions);
+      }, false);
+      bindPanelTap(layer.querySelector('#btn-guild-leave'), () => {
+        if (actions.leaveGuild) actions.leaveGuild();
+      }, false);
+      layer.querySelectorAll('.gm-invite-btn[data-gm-id]').forEach(btn => {
+        bindPanelTap(btn, () => {
+          const member = g.members.find(x => x.id === btn.dataset.gmId);
+          if (!member) return;
+          if (actions.invitePartyMember) {
+            actions.invitePartyMember({ nick: member.nick, classId: member.classId, level: member.level });
+            renderSubTab('guild', state, actions);
+          }
+        }, true);
+      });
+      return;
+    }
+
+    if (tabId === 'ranking') {
+      const filter = state.rankFilter || 'score';
+      const rows = DATA.RANKING_DATA[filter] || DATA.RANKING_DATA.score;
+      const myClass = classMeta(DATA, state.classId).name;
+      const myVal = filter === 'score'
+        ? String(420 + state.totalKills * 10 + state.totalEscapes * 50)
+        : (filter === 'kills' ? String(12 + state.totalKills) : String(state.totalEscapes));
+
+      layer.innerHTML = `
+        <div class="subtab-head">
+          <h3>랭킹</h3>
+          <span class="sub-note">시즌 1</span>
         </div>
         <div class="subtab-body compact-body">
           <div class="rank-layout">
             <div class="rank-filters">
-              <button type="button" class="rank-filter-btn ${filter === 'score' ? 'active' : ''}" data-rf="score">랭크 점수</button>
-              <button type="button" class="rank-filter-btn ${filter === 'kills' ? 'active' : ''}" data-rf="kills">플레이어 킬</button>
-              <button type="button" class="rank-filter-btn ${filter === 'escapes' ? 'active' : ''}" data-rf="escapes">탈출 횟수</button>
+              <button type="button" class="rank-filter-btn ${filter === 'score' ? 'active' : ''}" data-rf="score">점수</button>
+              <button type="button" class="rank-filter-btn ${filter === 'kills' ? 'active' : ''}" data-rf="kills">킬</button>
+              <button type="button" class="rank-filter-btn ${filter === 'escapes' ? 'active' : ''}" data-rf="escapes">탈출</button>
             </div>
             <div class="rank-table">
               ${rows.map(r => `
@@ -294,8 +374,8 @@ window.Abyss.Lobby.Panels = (function () {
                 </div>
               `).join('')}
               <div class="rank-row me">
-                <span class="rank-num" style="color:#38bdf8;">내 순위</span>
-                <span>${escapeHtml(state.nickname)} (나)</span>
+                <span class="rank-num" style="color:#38bdf8;">나</span>
+                <span>${escapeHtml(state.nickname)}</span>
                 <span class="rank-cls">${myClass}</span>
                 <span class="rank-val">${myVal}</span>
               </div>
@@ -333,6 +413,135 @@ window.Abyss.Lobby.Panels = (function () {
     }
   }
 
+  function openGuildRaidModal(state, actions) {
+    const { ASSETS, DATA, sfx } = getDeps();
+    const backdrop = document.getElementById('modal-backdrop');
+    const guildLabel = state.guild ? escapeHtml(state.guild.name) : '길드 미가입';
+
+    backdrop.innerHTML = `
+      <div class="modal-box guild-raid-modal">
+        <div class="modal-header">
+          <h3>길드 레이드 <span class="sub-note">${guildLabel}</span></h3>
+          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+        </div>
+        <div class="modal-content">
+          <div class="raid-grid">
+            ${DATA.GUILD_RAIDS.map(r => `
+              <div class="raid-card ${r.featured ? 'featured' : ''}">
+                <div class="raid-banner">
+                  <img src="${ASSETS.dungeons[r.imgKey]}" alt="${r.name}">
+                  <span class="raid-status-pill">${r.status}</span>
+                </div>
+                <div class="raid-card-body">
+                  <h4>${r.name}</h4>
+                  <div class="raid-foot">
+                    <span class="raid-reward-line">${r.reward}</span>
+                    <button type="button" class="btn-arcade raid-soon-btn">준비 중</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="dungeon-modal-footer">
+          <div class="dungeon-footer-summary">길드 전용 보스 토벌</div>
+          <button type="button" id="btn-goto-guild-tab" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 14px;font-size:12px;">길드 보기</button>
+        </div>
+      </div>
+    `;
+
+    markModalOpened();
+    backdrop.classList.remove('hidden');
+
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
+    backdrop.querySelectorAll('.raid-soon-btn').forEach(btn => {
+      bindPanelTap(btn, () => {
+        sfx.click();
+        if (actions.notify) actions.notify('길드 레이드는 추후 업데이트 예정입니다.');
+      }, true);
+    });
+    bindPanelTap(backdrop.querySelector('#btn-goto-guild-tab'), () => {
+      sfx.tab();
+      closeModal();
+      if (actions.openTab) actions.openTab('guild');
+    }, false);
+  }
+
+  function openPartyInviteModal(state, actions) {
+    const { DATA, sfx } = getDeps();
+    const backdrop = document.getElementById('modal-backdrop');
+    const party = state.party || [];
+    const partyCount = 1 + party.length;
+    const partyNicks = new Set(party.map(m => m.nick));
+
+    backdrop.innerHTML = `
+      <div class="modal-box compact party-invite-modal">
+        <div class="modal-header">
+          <h3>파티 초대 <span class="sub-note">${partyCount}/4</span></h3>
+          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+        </div>
+        <div class="modal-content">
+          <form id="party-direct-form" class="party-direct-form" autocomplete="off">
+            <input type="text" id="party-direct-nick" maxlength="12" placeholder="닉네임 초대" ${partyCount >= 4 ? 'disabled' : ''} />
+            <button type="submit" class="btn-arcade btn-gold" ${partyCount >= 4 ? 'disabled' : ''}>초대</button>
+          </form>
+          <div class="party-cand-list">
+            ${DATA.PARTY_CANDIDATES.map(c => {
+              const cls = classMeta(DATA, c.classId);
+              const joined = partyNicks.has(c.nick);
+              return `
+                <div class="party-cand-row">
+                  <span class="pc-dot" style="background:${cls.accent};"></span>
+                  <span class="pc-name">${escapeHtml(c.nick)} <small>Lv.${c.level} ${cls.name}</small></span>
+                  <span class="pc-tag">${c.tag}</span>
+                  ${joined ? `
+                    <button type="button" class="pc-btn kick" data-kick-nick="${escapeHtml(c.nick)}">추방</button>
+                  ` : `
+                    <button type="button" class="pc-btn invite" data-cand-id="${c.id}" ${partyCount >= 4 ? 'disabled' : ''}>초대</button>
+                  `}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    markModalOpened();
+    backdrop.classList.remove('hidden');
+
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
+
+    const directForm = backdrop.querySelector('#party-direct-form');
+    if (directForm) {
+      directForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = backdrop.querySelector('#party-direct-nick');
+        const nick = inp ? inp.value.trim() : '';
+        if (!nick) return;
+        const ok = actions.invitePartyMember && actions.invitePartyMember({ nick, classId: 'fighter', level: state.level });
+        if (ok) openPartyInviteModal(state, actions);
+      });
+    }
+
+    backdrop.querySelectorAll('.pc-btn.invite[data-cand-id]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        const c = DATA.PARTY_CANDIDATES.find(x => x.id === btn.dataset.candId);
+        if (!c) return;
+        const ok = actions.invitePartyMember && actions.invitePartyMember({ nick: c.nick, classId: c.classId, level: c.level });
+        if (ok) openPartyInviteModal(state, actions);
+      }, true);
+    });
+
+    backdrop.querySelectorAll('.pc-btn.kick[data-kick-nick]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        sfx.cancel();
+        if (actions.kickPartyMember) actions.kickPartyMember(btn.dataset.kickNick);
+        openPartyInviteModal(state, actions);
+      }, true);
+    });
+  }
+
   function openDungeonModal(state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
@@ -357,8 +566,7 @@ window.Abyss.Lobby.Panels = (function () {
                     <strong>${d.name}</strong>
                     <span class="diff-pill" style="color:${d.diffColor};">${d.difficulty}</span>
                   </div>
-                  <div class="dungeon-card-meta">${d.players}</div>
-                  <div class="dungeon-card-desc">${d.desc}</div>
+                  <div class="dungeon-card-meta">${d.boss} · ${d.reward}</div>
                 </div>
               </div>
             `).join('')}
@@ -366,10 +574,10 @@ window.Abyss.Lobby.Panels = (function () {
         </div>
         <div class="dungeon-modal-footer">
           <div id="dungeon-footer-summary" class="dungeon-footer-summary">
-            선택: <strong>${initial.name}</strong> · ${initial.reward}
+            <strong>${initial.name}</strong> · ${initial.reward}
           </div>
           <div class="dungeon-footer-actions">
-            <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold" style="min-height:42px;padding:8px 18px;">이 던전 선택</button>
+            <button type="button" id="btn-dungeon-select-only" class="btn-arcade btn-gold" style="min-height:40px;padding:7px 20px;">선택</button>
           </div>
         </div>
       </div>
@@ -389,7 +597,7 @@ window.Abyss.Lobby.Panels = (function () {
         cards.forEach(c => c.classList.toggle('selected', c.dataset.did === tempId));
         const sel = getSelected();
         if (summaryEl) {
-          summaryEl.innerHTML = `선택: <strong>${sel.name}</strong> · ${sel.reward}`;
+          summaryEl.innerHTML = `<strong>${sel.name}</strong> · ${sel.reward}`;
         }
       }, true);
     });
@@ -407,31 +615,31 @@ window.Abyss.Lobby.Panels = (function () {
     const canFs = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || document.mozFullScreenEnabled);
     const isStandalone = !!(window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
     const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
-    const fsLabel = isStandalone ? '앱 전체화면 중' : (!canFs ? '사용법 보기' : (isFs ? '해제' : '전체화면'));
+    const fsLabel = isStandalone ? '앱 전체화면' : (!canFs ? '안내' : (isFs ? '해제' : '켜기'));
 
     backdrop.innerHTML = `
       <div class="modal-box compact">
         <div class="modal-header">
-          <h3>설정 및 메뉴</h3>
+          <h3>설정</h3>
           <button type="button" class="modal-close" id="modal-close-btn">×</button>
         </div>
         <div class="modal-content">
           <div class="settings-list">
             <div class="setting-row">
-              <span>UI / 전투 효과음</span>
-              <button type="button" id="btn-toggle-sfx" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;">
-                ${sfx.enabled ? '켜짐 ON' : '꺼짐 OFF'}
+              <span>효과음</span>
+              <button type="button" id="btn-toggle-sfx" class="btn-arcade" style="min-height:36px;padding:6px 14px;font-size:12.5px;">
+                ${sfx.enabled ? 'ON' : 'OFF'}
               </button>
             </div>
             <div class="setting-row">
-              <span>전체화면 전환</span>
-              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:38px;padding:7px 14px;font-size:12.5px;" ${isStandalone ? 'disabled' : ''}>
+              <span>전체화면</span>
+              <button type="button" id="btn-toggle-fs" class="btn-arcade" style="min-height:36px;padding:6px 14px;font-size:12.5px;" ${isStandalone ? 'disabled' : ''}>
                 ${fsLabel}
               </button>
             </div>
             <div class="setting-row">
-              <span>가상 로그인 화면으로</span>
-              <button type="button" id="btn-virtual-logout" class="btn-arcade btn-danger" style="min-height:38px;padding:7px 14px;font-size:12.5px;">로그아웃</button>
+              <span>계정</span>
+              <button type="button" id="btn-virtual-logout" class="btn-arcade btn-danger" style="min-height:36px;padding:6px 14px;font-size:12.5px;">로그아웃</button>
             </div>
           </div>
         </div>
@@ -454,7 +662,7 @@ window.Abyss.Lobby.Panels = (function () {
           window.Abyss.Systems.Storage.save();
         }
       }
-      if (sfxBtn) sfxBtn.textContent = sfx.enabled ? '켜짐 ON' : '꺼짐 OFF';
+      if (sfxBtn) sfxBtn.textContent = sfx.enabled ? 'ON' : 'OFF';
       if (sfx.enabled) sfx.click();
     }, true);
     bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
@@ -463,7 +671,7 @@ window.Abyss.Lobby.Panels = (function () {
       if (!canFs) {
         closeModal();
         if (actions.notify) {
-          actions.notify("아이폰은 Safari 공유(□↑) → '홈 화면에 추가' 후 가로로 돌리면 전체화면으로 실행됩니다.");
+          actions.notify("아이폰: Safari 공유 → '홈 화면에 추가' 후 실행");
         }
         return;
       }
@@ -495,14 +703,13 @@ window.Abyss.Lobby.Panels = (function () {
         </div>
         <div class="modal-content">
           <div class="settings-list">
-            <div class="setting-row" style="flex-direction:column;align-items:flex-start;gap:6px;">
-              <div style="display:flex;width:100%;justify-content:space-between;align-items:center;">
-                <strong style="color:#d9a64c;">겨울 선술집 개장 선물</strong>
-                <span style="font-size:11px;color:#94a3b8;">운영자</span>
+            <div class="setting-row">
+              <div>
+                <strong style="color:#d9a64c;display:block;">개장 보상</strong>
+                <span style="font-size:11.5px;color:#cbd5e1;">+500 G</span>
               </div>
-              <p style="font-size:12px;color:#cbd5e1;font-weight:500;">다크 앤 던전 로비에 오신 것을 환영합니다. 따듯한 선술집에서 던전을 준비하세요.</p>
-              <button type="button" id="btn-claim-mail" class="btn-arcade ${state.mailClaimed ? '' : 'btn-gold'}" style="width:100%;min-height:40px;padding:8px;font-size:12.5px;" ${state.mailClaimed ? 'disabled' : ''}>
-                ${state.mailClaimed ? '수령 완료 (+500 골드)' : '보상 수령 (+500 골드)'}
+              <button type="button" id="btn-claim-mail" class="btn-arcade ${state.mailClaimed ? '' : 'btn-gold'}" style="min-height:36px;padding:6px 14px;font-size:12px;" ${state.mailClaimed ? 'disabled' : ''}>
+                ${state.mailClaimed ? '완료' : '수령'}
               </button>
             </div>
           </div>
@@ -539,7 +746,7 @@ window.Abyss.Lobby.Panels = (function () {
     backdrop.innerHTML = `
       <div class="modal-box">
         <div class="modal-header">
-          <h3>📋 패치노트 ${pn ? escapeHtml(pn.CURRENT_VERSION) : ''}</h3>
+          <h3>패치노트 ${pn ? escapeHtml(pn.CURRENT_VERSION) : ''}</h3>
           <button type="button" class="modal-close" id="modal-close-btn">×</button>
         </div>
         <div class="modal-content">
@@ -557,7 +764,7 @@ window.Abyss.Lobby.Panels = (function () {
               </div>
             `).join('')}
           </div>
-          <button type="button" id="btn-patch-confirm" class="btn-arcade btn-gold" style="width:100%;min-height:42px;margin-top:10px;padding:9px;font-size:13px;">확인</button>
+          <button type="button" id="btn-patch-confirm" class="btn-arcade btn-gold" style="width:100%;min-height:40px;margin-top:10px;padding:8px;font-size:13px;">확인</button>
         </div>
       </div>
     `;
@@ -586,6 +793,8 @@ window.Abyss.Lobby.Panels = (function () {
   return {
     renderSubTab,
     openDungeonModal,
+    openGuildRaidModal,
+    openPartyInviteModal,
     openSettingsModal,
     openMailModal,
     openPatchNotesModal,

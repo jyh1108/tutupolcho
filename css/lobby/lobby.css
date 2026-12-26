@@ -1945,5 +1945,385 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
   }
 }
 
+/* =========================================================
+   v12.14 LOBBY OVERHAUL:
+   - Left Top Compact 4-Player Party Dock
+   - Right Stack: Solo / Squad Mode Toggle + Match Card + Guild Raid Slot
+   ========================================================= */
 
+/* Left Top: Compact 4-Player Party Dock (detached from flex flow like chat) */
+#dnd-lobby-app .lobby-party-dock {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  top: 6px;
+  z-index: 22;
+  width: clamp(192px, 21vw, 244px);
+  background: rgba(14, 11, 17, 0.72);
+  border: 1.5px solid rgba(138, 108, 60, 0.45);
+  border-radius: 7px;
+  padding: 6px 7px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
 
+.party-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  padding: 0 2px;
+}
+
+.party-dock-title {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #cbbba3;
+  letter-spacing: 0.03em;
+}
+
+.party-dock-title strong {
+  color: #f4d38b;
+  margin-left: 3px;
+}
+
+#dnd-lobby-app .party-disband-btn {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(168, 66, 77, 0.28);
+  border: 1px solid rgba(204, 88, 99, 0.65);
+  color: #fda4af;
+  cursor: pointer;
+}
+
+#dnd-lobby-app .party-disband-btn:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.4);
+  color: #ffffff;
+}
+
+#dnd-lobby-app .party-disband-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.party-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+}
+
+.party-slot {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.party-slot.filled {
+  background: rgba(24, 20, 29, 0.9);
+  border: 1px solid rgba(125, 98, 57, 0.55);
+  color: #f1f5f9;
+}
+
+.party-slot.leader {
+  border-color: rgba(217, 166, 76, 0.72);
+}
+
+#dnd-lobby-app .party-slot.empty {
+  justify-content: center;
+  background: rgba(16, 13, 20, 0.52);
+  border: 1px dashed rgba(178, 152, 114, 0.48);
+  color: rgba(228, 208, 174, 0.82);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+#dnd-lobby-app .party-slot.empty:hover:not(:disabled),
+#dnd-lobby-app .party-slot.empty.is-pressed:not(:disabled) {
+  border-color: #d9a64c;
+  color: #f8e3b0;
+  background: rgba(217, 166, 76, 0.16);
+}
+
+#dnd-lobby-app .party-slot.empty:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.ps-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ps-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+}
+
+.ps-crown {
+  font-size: 10px;
+  color: #f5b82e;
+  flex-shrink: 0;
+}
+
+#dnd-lobby-app .ps-kick-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#dnd-lobby-app .ps-kick-btn:hover:not(:disabled),
+#dnd-lobby-app .ps-kick-btn.is-pressed:not(:disabled) {
+  background: rgba(220, 38, 38, 0.38);
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+}
+
+#dnd-lobby-app .ps-kick-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Right Stack: Match Card + Dedicated Guild Raid Slot */
+.lobby-right-stack {
+  margin-left: auto;
+  align-self: center;
+  width: clamp(214px, 22.5vw, 272px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lobby-right-stack .match-card {
+  width: 100%;
+  margin-left: 0;
+  align-self: stretch;
+  padding: 10px 10px 10px;
+  gap: 7px;
+}
+
+/* Queue Mode Segmented Toggle (Solo 8P vs Squad 8P) */
+.queue-mode-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: rgba(10, 8, 13, 0.85);
+  border: 1.5px solid #4e3d2b;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+#dnd-lobby-app .mode-seg-btn {
+  min-height: 30px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #9ca3af;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+#dnd-lobby-app .mode-seg-btn .mode-cap {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #94a3b8;
+}
+
+#dnd-lobby-app .mode-seg-btn.active {
+  background: linear-gradient(180deg, rgba(217, 166, 76, 0.3) 0%, rgba(168, 122, 46, 0.16) 100%);
+  border: 1.5px solid #d9a64c;
+  color: #fdf2d6;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 175, 0.24);
+}
+
+#dnd-lobby-app .mode-seg-btn.active .mode-cap {
+  background: rgba(217, 166, 76, 0.32);
+  color: #fde68a;
+}
+
+#dnd-lobby-app .mode-seg-btn.locked {
+  opacity: 0.36;
+}
+
+#dnd-lobby-app .mode-seg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Dedicated Guild Raid Banner Slot directly under Match Card */
+#dnd-lobby-app .lobby-guild-raid-btn {
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 11px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: linear-gradient(180deg, rgba(44, 20, 26, 0.94) 0%, rgba(23, 12, 17, 0.96) 100%);
+  border: 1.8px solid #8f3943;
+  border-radius: 6px;
+  color: #fde2e4;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 196, 200, 0.12);
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app .lobby-guild-raid-btn:hover:not(:disabled),
+#dnd-lobby-app .lobby-guild-raid-btn.is-pressed:not(:disabled) {
+  border-color: #d9a64c;
+  color: #fff6dc;
+}
+
+#dnd-lobby-app .lobby-guild-raid-btn:active:not(:disabled),
+#dnd-lobby-app .lobby-guild-raid-btn.is-pressed:not(:disabled) {
+  transform: translateY(1px);
+}
+
+#dnd-lobby-app .lobby-guild-raid-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lobby-guild-raid-btn .gra-icon {
+  color: #f87171;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.lobby-guild-raid-btn .gra-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.lobby-guild-raid-btn .gra-tag {
+  margin-left: auto;
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(217, 166, 76, 0.16);
+  border: 1px solid rgba(217, 166, 76, 0.55);
+  color: #f4d38b;
+}
+
+@media (max-height: 460px) {
+  #dnd-lobby-app .lobby-party-dock {
+    left: max(16px, env(safe-area-inset-left));
+    top: 4px;
+    width: clamp(168px, 23vw, 198px);
+    padding: 4px 6px;
+  }
+  .party-dock-head {
+    margin-bottom: 3px;
+  }
+  .party-dock-title {
+    font-size: 9.5px;
+  }
+  .party-slot {
+    height: 24px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .ps-name,
+  #dnd-lobby-app .party-slot.empty {
+    font-size: 9.5px;
+  }
+  .lobby-right-stack {
+    width: 210px;
+    gap: 5px;
+  }
+  .lobby-right-stack .match-card {
+    padding: 7px 8px 7px;
+    gap: 5px;
+  }
+  #dnd-lobby-app .mode-seg-btn {
+    min-height: 26px;
+    padding: 2px 5px;
+    font-size: 11px;
+    gap: 4px;
+  }
+  #dnd-lobby-app .mode-seg-btn .mode-cap {
+    font-size: 8.5px;
+  }
+  .lobby-right-stack .match-dungeon-thumb {
+    height: clamp(48px, 13.5vh, 66px);
+  }
+  #dnd-lobby-app .lobby-right-stack .btn-match-action {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+  #dnd-lobby-app .lobby-right-stack .btn-match-action .main-lbl {
+    font-size: 13.5px;
+  }
+  #dnd-lobby-app .lobby-guild-raid-btn {
+    min-height: 31px;
+    padding: 4px 9px;
+    gap: 6px;
+  }
+  .lobby-guild-raid-btn .gra-title {
+    font-size: 11.5px;
+  }
+  .lobby-guild-raid-btn .gra-tag {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+}
+
+@media (max-height: 360px) {
+  #dnd-lobby-app .lobby-party-dock {
+    padding: 3px 5px;
+  }
+  .party-slot {
+    height: 22px;
+  }
+  .lobby-right-stack .match-dungeon-thumb {
+    height: 38px;
+  }
+  .lobby-right-stack .match-dungeon-mode {
+    display: none;
+  }
+  #dnd-lobby-app .lobby-right-stack .btn-match-action {
+    min-height: 36px;
+  }
+  #dnd-lobby-app .lobby-guild-raid-btn {
+    min-height: 28px;
+  }
+}

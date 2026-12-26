@@ -81,6 +81,8 @@ window.Abyss.Systems.UI = (function () {
       "sound-icon", "bag-notif", "skill-notif",
       "room-banner", "room-banner-title", "room-banner-sub", "potion-count",
       "icon-slotQ", "lvl-slotQ", "icon-slotE", "lvl-slotE", "icon-slotR", "tag-slotR",
+      "cd-slotQ", "cd-text-slotQ", "cd-slotE", "cd-text-slotE", "cd-slotR", "cd-text-slotR",
+      "cd-dash", "cd-text-dash", "cd-potion", "cd-text-potion",
       "inv-char-name", "inv-char-lv", "inv-combat-power", "inv-char-img",
       "inv-stats-bar", "inv-gold", "equip-col-left", "equip-col-right", "equip-row-bottom",
       "inv-feedback-bar", "inv-bag-grid", "inv-bag-footer", "bag-count",
@@ -277,6 +279,23 @@ window.Abyss.Systems.UI = (function () {
     bannerTimer = setTimeout(() => el["room-banner"].classList.add("hidden"), 2400);
   }
 
+  const hudCache = Object.create(null);
+  let lastMinimapSig = "";
+  let lastCooldownTickAt = 0;
+
+  function setTextIfChanged(id, val) {
+    if (hudCache[id] === val) return;
+    hudCache[id] = val;
+    if (el[id]) el[id].textContent = val;
+  }
+
+  function setWidthIfChanged(id, val) {
+    const key = "w:" + id;
+    if (hudCache[key] === val) return;
+    hudCache[key] = val;
+    if (el[id]) el[id].style.width = val;
+  }
+
   function syncSkillButtonVisuals() {
     const s = Systems.Storage.get();
     const skQ = Data.Skills[s.equippedSkills.slotQ];
@@ -284,25 +303,33 @@ window.Abyss.Systems.UI = (function () {
     const skR = Data.Skills[s.equippedSkills.slotR];
 
     if (skQ) {
-      el["icon-slotQ"].textContent = skQ.icon;
-      el["lvl-slotQ"].textContent = `Lv.${s.unlockedSkills[skQ.id] || 1}`;
+      setTextIfChanged("icon-slotQ", skQ.icon);
+      setTextIfChanged("lvl-slotQ", `Lv.${s.unlockedSkills[skQ.id] || 1}`);
     }
     if (skE) {
-      el["icon-slotE"].textContent = skE.icon;
-      el["lvl-slotE"].textContent = `Lv.${s.unlockedSkills[skE.id] || 1}`;
+      setTextIfChanged("icon-slotE", skE.icon);
+      setTextIfChanged("lvl-slotE", `Lv.${s.unlockedSkills[skE.id] || 1}`);
     }
     if (skR) {
-      el["icon-slotR"].textContent = skR.icon;
-      el["tag-slotR"].textContent = skR.name.slice(0, 5);
+      setTextIfChanged("icon-slotR", skR.icon);
+      setTextIfChanged("tag-slotR", skR.name.slice(0, 5));
     }
   }
 
-  function updateHUD() {
+  const LOBBY_CLASS_NAMES = { fighter: "전사", ranger: "궁수", wizard: "마법사", rogue: "도적" };
+
+  function updateHUD(force = false) {
     const world = Systems.Combat.getWorld();
     const p = Systems.PlayerManager.getLocalPlayer();
     const room = Systems.Combat.getActiveRoom();
     const profile = Systems.CharacterAdapter.getCharacterProfile();
     if (!world || !p || !room) return;
+
+    if (force) {
+      for (const k in hudCache) delete hudCache[k];
+      lastMinimapSig = "";
+      lastCooldownTickAt = 0;
+    }
 
     const cls = p.classData;
     const lobbyProf = window.Abyss.Lobby && window.Abyss.Lobby.App
@@ -314,69 +341,124 @@ window.Abyss.Systems.UI = (function () {
       ? window.Abyss.Lobby.Assets.classes[lobbyKey]
       : null;
     const portraitSrc = lobbyPortraitUri || cls.spritePath;
-    if (el["hud-hero-portrait"].getAttribute("src") !== portraitSrc) {
-      el["hud-hero-portrait"].src = portraitSrc;
+    if (hudCache._portraitSrc !== portraitSrc) {
+      hudCache._portraitSrc = portraitSrc;
+      if (el["hud-hero-portrait"] && el["hud-hero-portrait"].getAttribute("src") !== portraitSrc) {
+        el["hud-hero-portrait"].src = portraitSrc;
+      }
     }
-    const lobbyClassNames = { fighter: "전사", ranger: "궁수", wizard: "마법사", rogue: "도적" };
-    const displayClsName = lobbyClassNames[lobbyKey] || cls.shortName;
-    el["hud-portrait-ring"].style.borderColor = cls.ringColor;
-    el["hud-lv"].textContent = `Lv.${profile.level}`;
-    el["hud-hero-name"].textContent = (lobbyProf && lobbyProf.nickname)
-      ? `${lobbyProf.nickname} · ${displayClsName}`
-      : cls.name;
-    el["hud-class-tag"].textContent = `${displayClsName} · 포탈${p.portalSpeed.toFixed(1)}x`;
+    const displayClsName = LOBBY_CLASS_NAMES[lobbyKey] || cls.shortName;
+    if (hudCache._ringColor !== cls.ringColor) {
+      hudCache._ringColor = cls.ringColor;
+      if (el["hud-portrait-ring"]) el["hud-portrait-ring"].style.borderColor = cls.ringColor;
+    }
+    setTextIfChanged("hud-lv", `Lv.${profile.level}`);
+    setTextIfChanged(
+      "hud-hero-name",
+      (lobbyProf && lobbyProf.nickname) ? `${lobbyProf.nickname} · ${displayClsName}` : cls.name
+    );
+    setTextIfChanged("hud-class-tag", `${displayClsName} · 포탈${p.portalSpeed.toFixed(1)}x`);
 
-    el["hud-hp-bar"].style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
-    el["hud-shield-bar"].style.width = `${Math.min(100, (p.shield / p.maxHp) * 100)}%`;
-    el["hud-hp-text"].textContent = `${Utils.formatNumber(p.hp)} / ${Utils.formatNumber(p.maxHp)}`;
+    const hpPct = `${Math.max(0, (p.hp / p.maxHp) * 100).toFixed(1)}%`;
+    const shieldPct = `${Math.min(100, (p.shield / p.maxHp) * 100).toFixed(1)}%`;
+    setWidthIfChanged("hud-hp-bar", hpPct);
+    setWidthIfChanged("hud-shield-bar", shieldPct);
+    setTextIfChanged("hud-hp-text", `${Utils.formatNumber(p.hp)} / ${Utils.formatNumber(p.maxHp)}`);
 
     const bagGoldNow = Systems.CharacterAdapter.getBagGoldTotal ? Systems.CharacterAdapter.getBagGoldTotal() : 0;
-    el["hud-gold"].textContent = `💰 ${Utils.formatNumber(bagGoldNow)}G`;
-    el["hud-timer"].textContent = Utils.formatTime(world.elapsed);
-    el["hud-stage-label"].textContent = `${world.stage.id} · 방 (${room.x + 1},${room.y + 1})`;
+    if (hudCache._bagGold !== bagGoldNow) {
+      hudCache._bagGold = bagGoldNow;
+      if (el["hud-gold"]) el["hud-gold"].textContent = `💰 ${Utils.formatNumber(bagGoldNow)}G`;
+    }
+
+    const elapsedSec = Math.floor(world.elapsed);
+    if (hudCache._elapsedSec !== elapsedSec) {
+      hudCache._elapsedSec = elapsedSec;
+      if (el["hud-timer"]) el["hud-timer"].textContent = Utils.formatTime(elapsedSec);
+    }
+
+    setTextIfChanged("hud-stage-label", `${world.stage.id} · 방 (${room.x + 1},${room.y + 1})`);
 
     const prog = Systems.Dungeon.getProgressCounts();
-    el["room-counter"].textContent = `${prog.cleared}/${prog.total}`;
+    setTextIfChanged("room-counter", `${prog.cleared}/${prog.total}`);
+
     const invForPot = Systems.CharacterAdapter.getInventory ? Systems.CharacterAdapter.getInventory() : [];
-    const bagPotCnt = invForPot.filter((it) => Data.Items.isPotionItem(it)).length;
-    el["potion-count"].textContent = bagPotCnt > 0 ? `x${p.potions}+${bagPotCnt}` : `x${p.potions}`;
+    let bagPotCnt = 0;
+    for (let i = 0; i < invForPot.length; i++) {
+      if (Data.Items.isPotionItem(invForPot[i])) bagPotCnt++;
+    }
+    setTextIfChanged("potion-count", bagPotCnt > 0 ? `x${p.potions}+${bagPotCnt}` : `x${p.potions}`);
 
     if (room.boss) {
-      el["boss-hud"].classList.remove("hidden");
-      el["boss-name"].textContent = room.boss.name;
+      if (hudCache._bossVisible !== true) {
+        hudCache._bossVisible = true;
+        if (el["boss-hud"]) el["boss-hud"].classList.remove("hidden");
+      }
+      setTextIfChanged("boss-name", room.boss.name);
       const pct = Math.max(0, (room.boss.hp / room.boss.maxHp) * 100);
-      el["boss-hp-bar"].style.width = `${pct}%`;
-      el["boss-hp-text"].textContent = `${Math.ceil(pct)}%`;
-    } else {
-      el["boss-hud"].classList.add("hidden");
+      setWidthIfChanged("boss-hp-bar", `${pct.toFixed(1)}%`);
+      setTextIfChanged("boss-hp-text", `${Math.ceil(pct)}%`);
+    } else if (hudCache._bossVisible !== false) {
+      hudCache._bossVisible = false;
+      if (el["boss-hud"]) el["boss-hud"].classList.add("hidden");
     }
 
     syncSkillButtonVisuals();
 
+    // 쿨다운 오버레이는 ~15Hz 주기로만 DOM 스타일 갱신 (0 도달 시 즉시 반영)
+    const nowMs = performance.now();
+    const shouldTickCd = force || (nowMs - lastCooldownTickAt >= 64);
     const skQ = Data.Skills[p.equippedSkills.slotQ];
     const skE = Data.Skills[p.equippedSkills.slotE];
     const skR = Data.Skills[p.equippedSkills.slotR];
-    updateSkillCooldownUI("slotQ", p.cooldowns.slotQ, skQ ? skQ.cooldown : 5);
-    updateSkillCooldownUI("slotE", p.cooldowns.slotE, skE ? skE.cooldown : 7);
-    updateSkillCooldownUI("slotR", p.cooldowns.slotR, skR ? skR.cooldown : 15);
-    updateSkillCooldownUI("dash", p.cooldowns.dash, Config.DASH.cooldown);
-    updateSkillCooldownUI("potion", p.cooldowns.potion, Config.POTION_COOLDOWN, false);
+    if (shouldTickCd || p.cooldowns.slotQ <= 0) updateSkillCooldownUI("slotQ", p.cooldowns.slotQ, skQ ? skQ.cooldown : 5);
+    if (shouldTickCd || p.cooldowns.slotE <= 0) updateSkillCooldownUI("slotE", p.cooldowns.slotE, skE ? skE.cooldown : 7);
+    if (shouldTickCd || p.cooldowns.slotR <= 0) updateSkillCooldownUI("slotR", p.cooldowns.slotR, skR ? skR.cooldown : 15);
+    if (shouldTickCd || p.cooldowns.dash <= 0) updateSkillCooldownUI("dash", p.cooldowns.dash, Config.DASH.cooldown);
+    if (shouldTickCd || p.cooldowns.potion <= 0) updateSkillCooldownUI("potion", p.cooldowns.potion, Config.POTION_COOLDOWN, false);
+    if (shouldTickCd) lastCooldownTickAt = nowMs;
 
-    drawMinimap();
+    drawMinimap(force);
     updateChestLootPanel();
   }
 
   function updateSkillCooldownUI(key, rem, max, showText = true) {
-    const ov = document.getElementById(`cd-${key}`);
-    const tx = document.getElementById(`cd-text-${key}`);
-    if (ov) ov.style.transform = `scaleY(${max > 0 ? Math.min(1, rem / max) : 0})`;
-    if (tx && showText) tx.textContent = rem > 0.05 ? (rem >= 1 ? Math.ceil(rem) : rem.toFixed(1)) : "";
+    const ovId = `cd-${key}`;
+    const txId = `cd-text-${key}`;
+    const ratio = (max > 0 && rem > 0.01) ? Math.min(1, rem / max).toFixed(2) : "0";
+    const scaleKey = "cd:" + key;
+    if (hudCache[scaleKey] !== ratio) {
+      hudCache[scaleKey] = ratio;
+      const ov = el[ovId] || (el[ovId] = document.getElementById(ovId));
+      if (ov) ov.style.transform = `scaleY(${ratio})`;
+    }
+    if (showText) {
+      const txt = rem > 0.05 ? (rem >= 1 ? String(Math.ceil(rem)) : rem.toFixed(1)) : "";
+      if (hudCache[txId] !== txt) {
+        hudCache[txId] = txt;
+        const tx = el[txId] || (el[txId] = document.getElementById(txId));
+        if (tx) tx.textContent = txt;
+      }
+    }
   }
 
-  function drawMinimap() {
+  function drawMinimap(force = false) {
     const dungeon = Systems.Dungeon.getDungeon();
     const canvas = el["minimap-canvas"];
     if (!dungeon || !canvas) return;
+
+    const localPlayer = Systems.PlayerManager.getLocalPlayer();
+    const dummies = Systems.PlayerManager.getDummyPlayers();
+    let clearedBits = "";
+    for (let i = 0; i < dungeon.rooms.length; i++) {
+      const r = dungeon.rooms[i];
+      clearedBits += r.cleared ? "2" : (r.visited ? "1" : "0");
+    }
+    const dummySig = dummies.map((d) => d.roomId).join(",");
+    const sig = `${localPlayer ? localPlayer.roomId : ""}|${dummySig}|${clearedBits}`;
+    if (!force && sig === lastMinimapSig) return;
+    lastMinimapSig = sig;
+
     const g = canvas.getContext("2d");
     const W = canvas.width, H = canvas.height;
     g.clearRect(0, 0, W, H);
@@ -393,8 +475,6 @@ window.Abyss.Systems.UI = (function () {
     const offY = Math.floor((H - rows * cell) / 2);
     const gap = 4;
 
-    const localPlayer = Systems.PlayerManager.getLocalPlayer();
-    const dummies = Systems.PlayerManager.getDummyPlayers();
     const dummyRoomIds = new Set(dummies.map((d) => d.roomId));
 
     // Pass 1: Draw door connector corridors between rooms (like 1000015087.png minimap)
@@ -1644,18 +1724,25 @@ window.Abyss.Systems.UI = (function () {
     if (openBtn) {
       const canShowOpenBtn = !introFrozen && !isPanelOpen && !!nearbyCh && !nearbyCh.locked &&
         (!nearbyCh.opened || (Array.isArray(nearbyCh.lootItems) && nearbyCh.lootItems.length > 0));
-      openBtn.classList.toggle("hidden", !canShowOpenBtn);
+      if (hudCache._openBtnVis !== canShowOpenBtn) {
+        hudCache._openBtnVis = canShowOpenBtn;
+        openBtn.classList.toggle("hidden", !canShowOpenBtn);
+      }
       if (canShowOpenBtn && el["open-chest-label"]) {
-        const ico = openBtn.querySelector(".open-chest-icon");
-        if (nearbyCh.isGroundDrop) {
-          if (ico) ico.textContent = "🎒";
-          el["open-chest-label"].textContent = `전리품 열기 (${nearbyCh.lootItems.length})`;
-        } else {
-          if (ico) ico.textContent = "📦";
-          const baseLabel = nearbyCh.tier === "boss" ? "보스 상자 열기" : "상자 열기";
-          el["open-chest-label"].textContent = nearbyCh.opened
-            ? `${baseLabel} (${nearbyCh.lootItems.length})`
-            : baseLabel;
+        const icoChar = nearbyCh.isGroundDrop ? "🎒" : "📦";
+        const nextLabel = nearbyCh.isGroundDrop
+          ? `전리품 열기 (${nearbyCh.lootItems.length})`
+          : (nearbyCh.opened
+            ? `${nearbyCh.tier === "boss" ? "보스 상자 열기" : "상자 열기"} (${nearbyCh.lootItems.length})`
+            : (nearbyCh.tier === "boss" ? "보스 상자 열기" : "상자 열기"));
+        if (hudCache._openBtnIco !== icoChar) {
+          hudCache._openBtnIco = icoChar;
+          const ico = el._openChestIcon || (el._openChestIcon = openBtn.querySelector(".open-chest-icon"));
+          if (ico) ico.textContent = icoChar;
+        }
+        if (hudCache._openBtnLabel !== nextLabel) {
+          hudCache._openBtnLabel = nextLabel;
+          el["open-chest-label"].textContent = nextLabel;
         }
       }
     }

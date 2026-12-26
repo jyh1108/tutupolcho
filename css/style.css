@@ -79,8 +79,7 @@ html, body {
   flex-direction: column;
   justify-content: space-between;
   padding: 10px 12px 10px;
-  background: radial-gradient(circle at 50% 34%, rgba(62, 32, 112, 0.72) 0%, rgba(12, 8, 24, 0.94) 68%);
-  backdrop-filter: blur(3px);
+  background: radial-gradient(circle at 50% 34%, rgba(62, 32, 112, 0.72) 0%, rgba(12, 8, 24, 0.96) 68%);
 }
 
 .lobby-topbar {
@@ -430,11 +429,10 @@ html, body {
   display: flex;
   align-items: center;
   gap: 7px;
-  background: linear-gradient(90deg, rgba(17, 14, 30, 0.94) 0%, rgba(17, 14, 30, 0.62) 100%);
+  background: linear-gradient(90deg, rgba(17, 14, 30, 0.94) 0%, rgba(17, 14, 30, 0.78) 100%);
   border: 1.5px solid rgba(197, 155, 72, 0.55);
   border-radius: 28px 10px 10px 28px;
   padding: 4px 8px 4px 4px;
-  backdrop-filter: blur(4px);
 }
 
 .portrait-wrap {
@@ -781,8 +779,7 @@ html, body {
 /* ================= MODALS ================= */
 .overlay-modal {
   position: absolute; inset: 0;
-  background: rgba(6, 4, 14, 0.82);
-  backdrop-filter: blur(5px);
+  background: rgba(6, 4, 14, 0.86);
   display: flex; align-items: center; justify-content: center;
   padding: 14px; z-index: 35;
 }

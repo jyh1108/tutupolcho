@@ -5,8 +5,20 @@ window.Abyss.Lobby.Sfx = (function () {
   let enabled = true;
   let ctx = null;
 
+  function suspend() {
+    if (ctx && ctx.state === 'running') {
+      ctx.suspend().catch(() => {});
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) suspend();
+    });
+  }
+
   function ensure() {
-    if (!enabled) return null;
+    if (!enabled || (typeof document !== 'undefined' && document.hidden)) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -31,13 +43,17 @@ window.Abyss.Lobby.Sfx = (function () {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(gain);
     gain.connect(c.destination);
+    osc.onended = () => {
+      try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+    };
     osc.start(now);
     osc.stop(now + dur);
   }
 
   return {
     get enabled() { return enabled; },
-    set enabled(v) { enabled = !!v; },
+    set enabled(v) { enabled = !!v; if (!enabled) suspend(); },
+    suspend,
     click() { tone(520, 0.055, 'square', 0.035, 360); },
     confirm() {
       tone(440, 0.07, 'triangle', 0.06, 660);

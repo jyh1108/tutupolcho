@@ -9,7 +9,13 @@ window.Abyss.Systems.Renderer = (function () {
   const camera = { x: 0, y: 0 };
   const chamberCache = new Map();
   const lobbyHeroCache = {};
+  const glowStampCache = new Map();
+  const flashSpriteCache = new Map();
+  const labelWidthCache = Object.create(null);
+  let lockedChestCache = { src: null, canvas: null };
+  let vignetteCache = { w: 0, h: 0, canvas: null };
 
+  // SVG data URI 캐릭터를 매 프레임 재래스터화하지 않고 1회 오프스크린 비트맵으로 캐싱
   function getLobbyHeroSprite(lobbyClassId) {
     const key = lobbyClassId || "fighter";
     const uri = window.Abyss.Lobby && window.Abyss.Lobby.Assets && window.Abyss.Lobby.Assets.classes
@@ -19,16 +25,122 @@ window.Abyss.Systems.Renderer = (function () {
     let entry = lobbyHeroCache[key];
     if (!entry || entry.src !== uri) {
       const img = new Image();
+      entry = { img, src: uri, bitmap: null };
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          const off = document.createElement("canvas");
+          off.width = 144;
+          off.height = 170;
+          const g = off.getContext("2d");
+          g.drawImage(img, 0, 0, off.width, off.height);
+          entry.bitmap = off;
+        }
+      };
       img.src = uri;
-      entry = { img, src: uri };
       lobbyHeroCache[key] = entry;
     }
-    return (entry.img.complete && entry.img.naturalWidth > 0) ? entry.img : null;
+    if (entry.bitmap) return entry.bitmap;
+    if (entry.img.complete && entry.img.naturalWidth > 0) {
+      const off = document.createElement("canvas");
+      off.width = 144;
+      off.height = 170;
+      const g = off.getContext("2d");
+      g.drawImage(entry.img, 0, 0, off.width, off.height);
+      entry.bitmap = off;
+      return off;
+    }
+    return null;
+  }
+
+  // 모바일 GPU 발열 주범인 shadowBlur 및 매 프레임 createRadialGradient 대체용 사전 캐시 글로우 스탬프
+  function getGlowStamp(key, stops) {
+    let c = glowStampCache.get(key);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = 64;
+    c.height = 64;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    for (let i = 0; i < stops.length; i++) {
+      grad.addColorStop(stops[i][0], stops[i][1]);
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    glowStampCache.set(key, c);
+    return c;
+  }
+
+  function stampGlow(stamp, x, y, radius, alpha) {
+    if (alpha !== undefined && alpha !== 1) {
+      const prev = ctx.globalAlpha;
+      ctx.globalAlpha = prev * alpha;
+      ctx.drawImage(stamp, x - radius, y - radius, radius * 2, radius * 2);
+      ctx.globalAlpha = prev;
+    } else {
+      ctx.drawImage(stamp, x - radius, y - radius, radius * 2, radius * 2);
+    }
+  }
+
+  function getLockedChestBitmap(img) {
+    if (!img) return null;
+    if (lockedChestCache.src === img && lockedChestCache.canvas) return lockedChestCache.canvas;
+    const off = document.createElement("canvas");
+    off.width = 96;
+    off.height = 96;
+    const g = off.getContext("2d");
+    g.drawImage(img, 0, 0, 96, 96);
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = "rgba(18, 12, 24, 0.56)";
+    g.fillRect(0, 0, 96, 96);
+    lockedChestCache = { src: img, canvas: off };
+    return off;
+  }
+
+  function getFlashSpriteBitmap(cacheKey, img) {
+    if (!img) return null;
+    let entry = flashSpriteCache.get(cacheKey);
+    if (entry && entry.src === img) return entry.canvas;
+    const off = document.createElement("canvas");
+    off.width = 96;
+    off.height = 96;
+    const g = off.getContext("2d");
+    g.drawImage(img, 0, 0, 96, 96);
+    g.globalCompositeOperation = "source-in";
+    g.fillStyle = "#ffffff";
+    g.fillRect(0, 0, 96, 96);
+    flashSpriteCache.set(cacheKey, { src: img, canvas: off });
+    return off;
+  }
+
+  function getVignetteCanvas(W, H) {
+    if (vignetteCache.canvas && vignetteCache.w === W && vignetteCache.h === H) {
+      return vignetteCache.canvas;
+    }
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const g = off.getContext("2d");
+    const vig = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.72);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(5, 4, 7, 0.62)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+    vignetteCache = { w: W, h: H, canvas: off };
+    return off;
+  }
+
+  function getLabelWidth(label) {
+    let w = labelWidthCache[label];
+    if (w === undefined) {
+      w = ctx.measureText(label).width + 14;
+      labelWidthCache[label] = w;
+    }
+    return w;
   }
 
   function init() {
     canvas = document.getElementById("game-canvas");
-    ctx = canvas.getContext("2d");
+    ctx = canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d");
     ["fighter", "ranger", "wizard", "rogue"].forEach(getLobbyHeroSprite);
   }
 
@@ -564,7 +676,12 @@ window.Abyss.Systems.Renderer = (function () {
     const cached = getChamberCanvas(room);
     ctx.drawImage(cached.canvas, CX - cached.ox, CY - cached.oy);
 
-    // 2. Dynamic warm flickering fire braziers in the 4 chamber corners (like 1000015087.png!)
+    // 2. Dynamic warm flickering fire braziers in the 4 chamber corners (cached glow stamp)
+    const brazierGlow = getGlowStamp("brazier_fire", [
+      [0, "rgba(255, 168, 56, 0.34)"],
+      [0.5, "rgba(234, 88, 12, 0.14)"],
+      [1, "rgba(234, 88, 12, 0)"]
+    ]);
     const braziers = [
       [CX - hw + 62, CY - hh + 48],
       [CX + hw - 62, CY - hh + 48],
@@ -572,18 +689,14 @@ window.Abyss.Systems.Renderer = (function () {
       [CX + hw - 62, CY + hh - 56]
     ];
 
-    braziers.forEach(([bx, by], idx) => {
+    for (let idx = 0; idx < braziers.length; idx++) {
+      const bx = braziers[idx][0];
+      const by = braziers[idx][1];
       const flick = Math.sin(time * 9.5 + idx * 1.9) * 0.14 + Math.cos(time * 15 + idx) * 0.06;
       const glowR = 115 * (1 + flick * 0.6);
 
-      ctx.save();
       // Warm orange light pool across flagstones
-      const pool = ctx.createRadialGradient(bx, by, 6, bx, by, glowR);
-      pool.addColorStop(0, "rgba(255, 168, 56, 0.34)");
-      pool.addColorStop(0.5, "rgba(234, 88, 12, 0.14)");
-      pool.addColorStop(1, "rgba(234, 88, 12, 0)");
-      ctx.fillStyle = pool;
-      ctx.beginPath(); ctx.arc(bx, by, glowR, 0, Math.PI * 2); ctx.fill();
+      stampGlow(brazierGlow, bx, by, glowR, 1);
 
       // Iron tripod & bowl
       ctx.fillStyle = "rgba(0,0,0,0.52)";
@@ -616,23 +729,23 @@ window.Abyss.Systems.Renderer = (function () {
 
       ctx.fillStyle = "#fef3c7";
       ctx.beginPath(); ctx.arc(bx, by - 3, 4.5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
+    }
 
     // 3. Wall torches mounted on North stone wall flanking the central arch
+    const torchGlow = getGlowStamp("wall_torch", [
+      [0, "rgba(255, 192, 82, 0.42)"],
+      [0.55, "rgba(234, 88, 12, 0.14)"],
+      [1, "rgba(234, 88, 12, 0)"]
+    ]);
     const torches = [
       [CX - 118, CY - hh - 36],
       [CX + 118, CY - hh - 36]
     ];
-    torches.forEach(([tx, ty], idx) => {
+    for (let idx = 0; idx < torches.length; idx++) {
+      const tx = torches[idx][0];
+      const ty = torches[idx][1];
       const fl = 1 + Math.sin(time * 11 + idx * 2.3) * 0.14;
-      ctx.save();
-      const g = ctx.createRadialGradient(tx, ty, 2, tx, ty, 72 * fl);
-      g.addColorStop(0, "rgba(255, 192, 82, 0.42)");
-      g.addColorStop(0.55, "rgba(234, 88, 12, 0.14)");
-      g.addColorStop(1, "rgba(234, 88, 12, 0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(tx, ty, 72 * fl, 0, Math.PI * 2); ctx.fill();
+      stampGlow(torchGlow, tx, ty, 72 * fl, 1);
 
       ctx.fillStyle = "#3a3236";
       ctx.fillRect(tx - 3, ty + 2, 6, 16);
@@ -640,16 +753,11 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.beginPath(); ctx.ellipse(tx, ty - 2, 5.5, 9 * fl, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fef08a";
       ctx.beginPath(); ctx.ellipse(tx, ty, 3, 5 * fl, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
+    }
   }
 
   function drawDungeonVignette(W, H) {
-    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.38, W / 2, H / 2, Math.max(W, H) * 0.72);
-    vig.addColorStop(0, "rgba(0,0,0,0)");
-    vig.addColorStop(1, "rgba(5, 4, 7, 0.62)");
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(getVignetteCanvas(W, H), 0, 0);
   }
 
   // 넓은 방에서 화면 밖에 있는 보스/상자/포탈/더미 방향을 깔끔하게 표시
@@ -730,20 +838,23 @@ window.Abyss.Systems.Renderer = (function () {
       // - Visited / return portal: Luminous Ice-Blue vortex
       // - Unvisited / advancing portal: Arcane Purple-Gold vortex
       let mainCol = "#a855f7", subCol = "#f0abfc", sparkCol = "#fde047", label = `${p.label} 포탈`;
+      let glowKey = "portal_arcane";
       if (p.targetType === "boss") {
         mainCol = "#ff2d55"; subCol = "#e879f9"; sparkCol = "#ffb3c1"; label = "BOSS 포탈";
+        glowKey = "portal_boss";
       } else if (p.targetCleared || p.targetVisited) {
         mainCol = "#38bdf8"; subCol = "#bae6fd"; sparkCol = "#7dd3fc"; label = p.targetCleared ? `${p.label} ✓` : `${p.label} 포탈`;
+        glowKey = "portal_ice";
       }
 
-      // Floor light spill casting onto nearby stone flagstones
-      const spillR = p.radius * (isChannelingThis ? 2.1 : 1.75);
-      const spill = ctx.createRadialGradient(0, 0, 6, 0, 0, spillR);
-      spill.addColorStop(0, mainCol + "6e");
-      spill.addColorStop(0.55, mainCol + "22");
-      spill.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = spill;
-      ctx.beginPath(); ctx.arc(0, 0, spillR, 0, Math.PI * 2); ctx.fill();
+      // Floor light spill casting onto nearby stone flagstones (pre-baked glow stamp)
+      const spillStamp = getGlowStamp(glowKey, [
+        [0, mainCol + "78"],
+        [0.52, mainCol + "28"],
+        [1, "rgba(0,0,0,0)"]
+      ]);
+      const spillR = p.radius * (isChannelingThis ? 2.15 : 1.78);
+      stampGlow(spillStamp, 0, 0, spillR, 1);
 
       // Clear circular stay-inside zone ring matching exact portal radius (56px)
       ctx.save();
@@ -762,31 +873,31 @@ window.Abyss.Systems.Renderer = (function () {
       const rx = isSide ? p.radius * 0.48 : p.radius * 0.82;
       const ry = isSide ? p.radius * 0.88 : p.radius * 0.52;
 
-      // Dark void center
-      ctx.fillStyle = "#090612";
-      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      // Soft outer halo behind gate (replaces expensive 20~30px shadowBlur)
+      stampGlow(spillStamp, 0, 0, Math.max(rx, ry) * (isChannelingThis ? 1.55 : 1.32), isChannelingThis ? 0.95 : 0.72);
 
-      // Glowing vortex rim
-      ctx.shadowColor = mainCol;
-      ctx.shadowBlur = isChannelingThis ? 30 : 20;
-      const ringGrad = ctx.createRadialGradient(0, 0, rx * 0.25, 0, 0, Math.max(rx, ry));
-      ringGrad.addColorStop(0, "rgba(12, 8, 24, 0.25)");
-      ringGrad.addColorStop(0.58, mainCol);
-      ringGrad.addColorStop(0.84, subCol);
-      ringGrad.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = ringGrad;
+      // Outer luminous vortex body
+      ctx.fillStyle = mainCol;
+      ctx.globalAlpha = 0.86;
       ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = subCol;
+      ctx.lineWidth = isChannelingThis ? 4.5 : 3;
+      ctx.stroke();
+
+      // Dark void center
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#090612";
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.68, ry * 0.68, 0, 0, Math.PI * 2); ctx.fill();
 
       // Crisp luminous inner swirl ring
       ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = isChannelingThis ? 3.5 : 2.2;
+      ctx.lineWidth = isChannelingThis ? 3.2 : 2.1;
       ctx.setLineDash([12, 8]);
       ctx.lineDashOffset = -time * (isChannelingThis ? 68 : 34);
       ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.82, ry * 0.82, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
       // Energy tendrils streaming inward from portal
-      ctx.shadowBlur = 6;
       ctx.strokeStyle = sparkCol;
       ctx.lineWidth = 1.6;
       const inDir = p.dir === "W" ? 1 : (p.dir === "E" ? -1 : 0);
@@ -810,10 +921,10 @@ window.Abyss.Systems.Renderer = (function () {
         ctx.stroke();
       }
 
-      // Dark stone-brass nameplate above portal
+      // Dark stone-brass nameplate above portal (cached label width)
       ctx.font = "bold 11px sans-serif";
       ctx.textAlign = "center";
-      const tw = ctx.measureText(label).width + 14;
+      const tw = getLabelWidth(label);
       const ly = -ry - 18;
       ctx.fillStyle = "rgba(15, 13, 18, 0.88)";
       ctx.strokeStyle = "#8a6d3b";
@@ -831,12 +942,17 @@ window.Abyss.Systems.Renderer = (function () {
     const ch = p.channeling;
     if (!ch || !ch.active) return;
     ctx.save();
-    ctx.strokeStyle = "rgba(110, 238, 255, 0.72)";
-    ctx.shadowColor = "#5beeff";
-    ctx.shadowBlur = 12;
-    ctx.lineWidth = 3;
     ctx.setLineDash([10, 7]);
     ctx.lineDashOffset = -time * 60;
+    ctx.strokeStyle = "rgba(91, 238, 255, 0.24)";
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(ch.portalX, ch.portalY);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(130, 244, 255, 0.85)";
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(ch.portalX, ch.portalY);
@@ -916,11 +1032,14 @@ window.Abyss.Systems.Renderer = (function () {
       }
 
       if (ch.opened && lootCount > 0) {
-        ctx.shadowColor = "#ffd85e";
-        ctx.shadowBlur = 16;
+        const chestGlow = getGlowStamp("chest_gold", [
+          [0, "rgba(255, 216, 94, 0.52)"],
+          [0.55, "rgba(255, 216, 94, 0.16)"],
+          [1, "rgba(255, 216, 94, 0)"]
+        ]);
+        stampGlow(chestGlow, 0, bob, 46, 1);
         if (img) ctx.drawImage(img, -33, -33 + bob, 66, 66);
         else { ctx.fillStyle = "#e0a52c"; ctx.fillRect(-20, -14, 40, 28); }
-        ctx.shadowBlur = 0;
 
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
@@ -935,11 +1054,9 @@ window.Abyss.Systems.Renderer = (function () {
       }
 
       if (ch.locked) {
-        ctx.save();
-        ctx.filter = "brightness(0.55) saturate(0.45)";
-        if (img) ctx.drawImage(img, -32, -32, 64, 64);
+        const dimmedChest = getLockedChestBitmap(img);
+        if (dimmedChest) ctx.drawImage(dimmedChest, -32, -32, 64, 64);
         else { ctx.fillStyle = "#5c422a"; ctx.fillRect(-18, -14, 36, 26); }
-        ctx.restore();
 
         ctx.strokeStyle = "rgba(255, 78, 96, 0.8)";
         ctx.lineWidth = 2;
@@ -965,11 +1082,20 @@ window.Abyss.Systems.Renderer = (function () {
         ctx.fillStyle = "#ff8595";
         ctx.fillText(lockTxt, 0, -34);
       } else {
-        ctx.shadowColor = ch.tier === "boss" ? "#ff57d2" : "#ffd85e";
-        ctx.shadowBlur = 18;
+        const openGlow = ch.tier === "boss"
+          ? getGlowStamp("chest_boss", [
+            [0, "rgba(255, 87, 210, 0.56)"],
+            [0.55, "rgba(255, 87, 210, 0.18)"],
+            [1, "rgba(255, 87, 210, 0)"]
+          ])
+          : getGlowStamp("chest_gold", [
+            [0, "rgba(255, 216, 94, 0.52)"],
+            [0.55, "rgba(255, 216, 94, 0.16)"],
+            [1, "rgba(255, 216, 94, 0)"]
+          ]);
+        stampGlow(openGlow, 0, bob, 48, 1);
         if (img) ctx.drawImage(img, -34, -34 + bob, 68, 68);
         else { ctx.fillStyle = "#e0a52c"; ctx.fillRect(-20, -14, 40, 28); }
-        ctx.shadowBlur = 0;
 
         ctx.font = "bold 11px sans-serif";
         ctx.textAlign = "center";
@@ -1012,9 +1138,18 @@ window.Abyss.Systems.Renderer = (function () {
         ctx.stroke();
         ctx.setLineDash([]);
       }
+      // Subtle translucent halo + sharp arrow (replaces shadowBlur)
+      ctx.fillStyle = cls.bulletColor;
+      ctx.globalAlpha = aimingStick ? 0.34 : 0.24;
+      ctx.beginPath();
+      ctx.moveTo(47, 0);
+      ctx.lineTo(29, -9.5);
+      ctx.lineTo(33, 0);
+      ctx.lineTo(29, 9.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.fillStyle = aimingStick ? "#ffe694" : cls.bulletColor;
-      ctx.shadowColor = cls.bulletColor;
-      ctx.shadowBlur = aimingStick ? 12 : 8;
       ctx.beginPath();
       ctx.moveTo(44, 0);
       ctx.lineTo(31, -7.5);
@@ -1063,19 +1198,22 @@ window.Abyss.Systems.Renderer = (function () {
       atkScaleY = 1 - impulse * 0.04;
     }
 
-    // Render the exact selected lobby character in the dungeon so character is always visible & consistent
+    // Render the exact selected lobby character in the dungeon (pre-baked bitmap, zero shadowBlur!)
     const lobbyKey = p.lobbyClassId
       || (p.classId === "swordsman" ? "fighter" : (p.classId === "mage" ? "wizard" : "ranger"));
     const lobbyImg = getLobbyHeroSprite(lobbyKey);
     const fallbackImg = Systems.Assets.get(cls.spriteKey);
 
     if (lobbyImg) {
+      const heroGlow = getGlowStamp(p.isDummy ? "hero_dummy" : "hero_local", [
+        [0, p.isDummy ? "rgba(255, 174, 66, 0.28)" : "rgba(232, 184, 96, 0.24)"],
+        [1, "rgba(0, 0, 0, 0)"]
+      ]);
+      stampGlow(heroGlow, atkLungeX, strideY + atkLungeY - 14, 46, 1);
       ctx.save();
       ctx.translate(atkLungeX, strideY + atkLungeY);
       ctx.rotate(strideTilt + atkTilt);
       ctx.scale(p.facingFlip ? -atkScaleX : atkScaleX, atkScaleY);
-      ctx.shadowColor = p.isDummy ? "rgba(255, 174, 66, 0.42)" : "rgba(232, 184, 96, 0.36)";
-      ctx.shadowBlur = 10;
       const drawW = 72;
       const drawH = 85;
       ctx.drawImage(lobbyImg, -drawW / 2, -drawH + 22, drawW, drawH);
@@ -1124,12 +1262,12 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.translate(e.x, e.y);
 
     if (e.isElite) {
-      const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, e.radius * 1.9);
-      aura.addColorStop(0, "rgba(255, 58, 92, 0.48)");
-      aura.addColorStop(0.6, "rgba(150, 38, 224, 0.24)");
-      aura.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath(); ctx.arc(0, 0, e.radius * 1.9, 0, Math.PI * 2); ctx.fill();
+      const eliteGlow = getGlowStamp("elite_aura", [
+        [0, "rgba(255, 58, 92, 0.48)"],
+        [0.6, "rgba(150, 38, 224, 0.24)"],
+        [1, "rgba(0,0,0,0)"]
+      ]);
+      stampGlow(eliteGlow, 0, 0, e.radius * 1.9, 1);
     }
 
     ctx.fillStyle = "rgba(0,0,0,0.44)";
@@ -1146,11 +1284,20 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.scale(1 + bounce * 0.08, 1 - bounce * 0.08);
     }
 
-    const customSprite = (e.spriteKey && Systems.Assets.get(e.spriteKey)) || Systems.Assets.get("monster_" + e.typeKey);
+    const spriteKey = (e.spriteKey && Systems.Assets.get(e.spriteKey)) ? e.spriteKey : ("monster_" + e.typeKey);
+    const customSprite = Systems.Assets.get(spriteKey);
     if (customSprite) {
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.3)";
       const sz = e.radius * (isSlime ? 2.85 : 2.6);
-      ctx.drawImage(customSprite, -sz / 2, -sz / 2 - (isSlime ? 4 : 0), sz, sz);
+      const oy = -sz / 2 - (isSlime ? 4 : 0);
+      ctx.drawImage(customSprite, -sz / 2, oy, sz, sz);
+      if (e.hitFlash > 0) {
+        const flashBmp = getFlashSpriteBitmap(spriteKey, customSprite);
+        if (flashBmp) {
+          ctx.globalAlpha = 0.65;
+          ctx.drawImage(flashBmp, -sz / 2, oy, sz, sz);
+          ctx.globalAlpha = 1;
+        }
+      }
     } else {
       drawFantasyMonsterVector(e, time);
     }
@@ -1267,11 +1414,10 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    const aura = ctx.createRadialGradient(0, 0, 14, 0, 0, b.radius * 2.0);
-    aura.addColorStop(0, b.archetype === "lich" ? "rgba(130, 62, 235, 0.45)" : "rgba(224, 64, 38, 0.45)");
-    aura.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, 0, b.radius * 2.0, 0, Math.PI * 2); ctx.fill();
+    const bossAura = b.archetype === "lich"
+      ? getGlowStamp("boss_lich", [[0, "rgba(130, 62, 235, 0.45)"], [1, "rgba(0,0,0,0)"]])
+      : getGlowStamp("boss_brute", [[0, "rgba(224, 64, 38, 0.45)"], [1, "rgba(0,0,0,0)"]]);
+    stampGlow(bossAura, 0, 0, b.radius * 2.0, 1);
 
     ctx.fillStyle = "rgba(0,0,0,0.5)";
     ctx.beginPath(); ctx.ellipse(0, b.radius * 0.9, b.radius * 1.1, b.radius * 0.42, 0, 0, Math.PI * 2); ctx.fill();
@@ -1296,7 +1442,8 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.lineTo(r * 0.25, -r * 1.05); ctx.lineTo(r * 0.35, -r * 0.65);
       ctx.closePath(); ctx.fill();
 
-      ctx.shadowColor = "#78ffd6"; ctx.shadowBlur = 12;
+      const lichOrbGlow = getGlowStamp("lich_orb", [[0, "rgba(120, 255, 214, 0.65)"], [1, "rgba(120, 255, 214, 0)"]]);
+      stampGlow(lichOrbGlow, r * 0.9, -r * 0.25, 22, 1);
       ctx.fillStyle = "#78ffd6";
       ctx.fillRect(-11, -r * 0.4, 7, 5); ctx.fillRect(4, -r * 0.4, 7, 5);
       ctx.beginPath(); ctx.arc(r * 0.9, -r * 0.25, 11, 0, Math.PI * 2); ctx.fill();
@@ -1316,7 +1463,8 @@ window.Abyss.Systems.Renderer = (function () {
 
       ctx.strokeStyle = "#f4c96b"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 6, 8, 0, Math.PI * 2); ctx.stroke();
-      ctx.shadowColor = "#ff3b3b"; ctx.shadowBlur = 12;
+      ctx.fillStyle = "rgba(255, 59, 59, 0.35)";
+      ctx.fillRect(-17, -17, 15, 11); ctx.fillRect(2, -17, 15, 11);
       ctx.fillStyle = "#ff3b3b";
       ctx.fillRect(-14, -14, 9, 5); ctx.fillRect(5, -14, 9, 5);
     }
@@ -1325,11 +1473,18 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawDrops(drops) {
-    (drops || []).forEach((pile) => {
+    if (!drops || drops.length === 0) return;
+    const bagCol = "#e6b85c";
+    const bagImg = Systems.Assets.get("loot_bag");
+    const bagGlow = getGlowStamp("loot_bag_gold", [
+      [0, "rgba(230, 184, 92, 0.48)"],
+      [0.55, "rgba(230, 184, 92, 0.14)"],
+      [1, "rgba(230, 184, 92, 0)"]
+    ]);
+
+    drops.forEach((pile) => {
       if (!pile || !pile.isGroundDrop || !Array.isArray(pile.lootItems) || pile.lootItems.length === 0) return;
 
-      // 내용물과 상관없이 모든 바닥 전리품을 동일한 가방 모양으로 렌더링
-      const bagCol = "#e6b85c";
       const bob = Math.sin(pile.pulse || 0) * 2.5;
 
       ctx.save();
@@ -1350,10 +1505,8 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // 통일된 가방 PNG 스프라이트
-      const bagImg = Systems.Assets.get("loot_bag");
-      ctx.shadowColor = bagCol;
-      ctx.shadowBlur = 10;
+      // 통일된 가방 PNG 스프라이트 (사전 캐시 글로우 스탬프)
+      stampGlow(bagGlow, 0, -4 + bob, 28, 1);
       if (bagImg) {
         ctx.drawImage(bagImg, -20, -24 + bob, 40, 40);
       } else {
@@ -1366,7 +1519,6 @@ window.Abyss.Systems.Renderer = (function () {
         ctx.fill();
         ctx.stroke();
       }
-      ctx.shadowBlur = 0;
 
       // 전리품 개수 라벨
       const lbl = `전리품 (${pile.lootItems.length})`;
@@ -1454,9 +1606,7 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.fill();
     ctx.stroke();
 
-    // Faceted two-tone steel/gold greatsword blade
-    ctx.shadowColor = "#ffd972";
-    ctx.shadowBlur = 10;
+    // Faceted two-tone steel/gold greatsword blade (crisp edge, zero shadowBlur)
     ctx.fillStyle = "#dfd4bc";
     ctx.beginPath();
     ctx.moveTo(24, -6);
@@ -1475,7 +1625,6 @@ window.Abyss.Systems.Renderer = (function () {
     ctx.closePath();
     ctx.fill();
 
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = "#0d0a0c";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1516,12 +1665,10 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.translate(s.x, s.y - 6);
       ctx.globalAlpha = alpha;
 
-      // Outer warm amber-crimson cleave sweep
-      ctx.shadowColor = "#f5a623";
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = "rgba(235, 168, 62, 0.42)";
+      // Outer warm amber-crimson cleave sweep (layered glow without shadowBlur)
+      ctx.fillStyle = "rgba(245, 166, 35, 0.44)";
       ctx.beginPath();
-      ctx.arc(0, 0, outerR, startA, endA, false);
+      ctx.arc(0, 0, outerR + 3, startA, endA, false);
       ctx.arc(0, 0, innerR, endA, startA, true);
       ctx.closePath();
       ctx.fill();
@@ -1535,7 +1682,6 @@ window.Abyss.Systems.Renderer = (function () {
       ctx.stroke();
 
       // Razor bright ivory-white core rim
-      ctx.shadowBlur = 6;
       ctx.strokeStyle = "#fff8dc";
       ctx.lineWidth = 3 * (1 - prog * 0.5);
       ctx.beginPath();
@@ -1547,92 +1693,128 @@ window.Abyss.Systems.Renderer = (function () {
   }
 
   function drawLightningArcs(arcs) {
-    arcs.forEach((a) => {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, a.life / a.maxLife);
-      ctx.strokeStyle = "#8cf0ff";
-      ctx.shadowColor = "#5eeeff"; ctx.shadowBlur = 14;
-      ctx.lineWidth = 4;
+    if (!arcs || arcs.length === 0) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 0; i < arcs.length; i++) {
+      const a = arcs[i];
+      const alpha = Math.max(0, a.life / a.maxLife);
+      const mx = (a.x1 + a.x2) / 2 + (Math.random() - 0.5) * 26;
+      const my = (a.y1 + a.y2) / 2 + (Math.random() - 0.5) * 26;
+      // Soft outer halo stroke + crisp core stroke (replaces shadowBlur)
+      ctx.globalAlpha = alpha * 0.3;
+      ctx.strokeStyle = "#5eeeff";
+      ctx.lineWidth = 10;
       ctx.beginPath();
       ctx.moveTo(a.x1, a.y1);
-      ctx.lineTo((a.x1 + a.x2) / 2 + (Math.random() - 0.5) * 26, (a.y1 + a.y2) / 2 + (Math.random() - 0.5) * 26);
+      ctx.lineTo(mx, my);
       ctx.lineTo(a.x2, a.y2);
       ctx.stroke();
-      ctx.restore();
-    });
+
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "#d8fbff";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawBullets(playerBullets, enemyBullets) {
-    playerBullets.forEach((b) => {
+    for (let i = 0; i < playerBullets.length; i++) {
+      const b = playerBullets[i];
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.angle);
-      ctx.shadowColor = b.color; ctx.shadowBlur = 10;
       if (b.style === "slash") {
+        ctx.globalAlpha = 0.28;
         ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.ellipse(0, 0, b.radius * 2.15, b.radius * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.ellipse(0, 0, b.radius * 1.8, b.radius * 0.45, 0, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.beginPath(); ctx.ellipse(2, 0, b.radius, b.radius * 0.22, 0, 0, Math.PI * 2); ctx.fill();
       } else if (b.style === "arrow") {
+        ctx.globalAlpha = 0.26;
         ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.ellipse(0, 0, b.radius * 2.2, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath();
         ctx.moveTo(b.radius * 2.1, 0); ctx.lineTo(-b.radius * 1.4, -4); ctx.lineTo(-b.radius, 0); ctx.lineTo(-b.radius * 1.4, 4);
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.fillRect(-b.radius, -1, b.radius * 2.4, 2);
       } else {
+        ctx.globalAlpha = 0.28;
         ctx.fillStyle = b.color;
+        ctx.beginPath(); ctx.arc(0, 0, b.radius * 1.65, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.arc(0, 0, b.radius, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#fff";
         ctx.beginPath(); ctx.arc(0, 0, b.radius * 0.48, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-    });
+    }
 
-    enemyBullets.forEach((b) => {
-      ctx.save();
-      ctx.shadowColor = b.color; ctx.shadowBlur = 10;
+    for (let i = 0; i < enemyBullets.length; i++) {
+      const b = enemyBullets[i];
+      ctx.globalAlpha = 0.28;
       ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.radius * 1.65, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#fff5fa";
       ctx.beginPath(); ctx.arc(b.x, b.y, b.radius * 0.45, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawShockwaves(shockwaves) {
-    shockwaves.forEach((s) => {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
-      ctx.strokeStyle = s.color; ctx.lineWidth = 5;
-      ctx.shadowColor = s.color; ctx.shadowBlur = 14;
+    if (!shockwaves || shockwaves.length === 0) return;
+    for (let i = 0; i < shockwaves.length; i++) {
+      const s = shockwaves[i];
+      const alpha = Math.max(0, s.life / s.maxLife);
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = alpha * 0.28;
+      ctx.lineWidth = 11;
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    });
+
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawParticles(particles) {
-    particles.forEach((p) => {
-      ctx.save();
+    if (!particles || particles.length === 0) return;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawFloatTexts(texts) {
-    texts.forEach((f) => {
-      ctx.save();
+    if (!texts || texts.length === 0) return;
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#000";
+    let lastFont = "";
+    for (let i = 0; i < texts.length; i++) {
+      const f = texts[i];
       ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 1.4);
-      ctx.font = `${f.bold ? "900" : "700"} ${f.size}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3; ctx.strokeStyle = "#000";
+      const font = `${f.bold ? "900" : "700"} ${f.size}px sans-serif`;
+      if (font !== lastFont) {
+        ctx.font = font;
+        lastFont = font;
+      }
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillStyle = f.color;
       ctx.fillText(f.text, f.x, f.y);
-      ctx.restore();
-    });
+    }
+    ctx.globalAlpha = 1;
   }
 
 
@@ -1778,10 +1960,13 @@ window.Abyss.Systems.Renderer = (function () {
     // 전면 중앙 르네상스 황동 봉인 자물쇠 (카운트다운 중 붉은-황금 맥동)
     if (intro.phase === "hold" || intro.phase === "countdown") {
       const pulse = 0.55 + 0.45 * Math.sin(time * 8.5);
+      const sealGlow = getGlowStamp("cage_seal_gold", [
+        [0, "rgba(230, 166, 50, 0.58)"],
+        [1, "rgba(230, 166, 50, 0)"]
+      ]);
       ctx.save();
       ctx.translate(0, hh - barH * 0.41);
-      ctx.shadowColor = "#e6a632";
-      ctx.shadowBlur = 10 + pulse * 10;
+      stampGlow(sealGlow, 0, 0, 18 + pulse * 10, 0.9);
       ctx.fillStyle = "#7a1b24";
       ctx.strokeStyle = "#d9a64c";
       ctx.lineWidth = 2.4;

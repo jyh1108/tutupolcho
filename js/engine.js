@@ -6,6 +6,21 @@ window.Abyss.Engine = (function () {
   let currentStageIndex = 0;
   let bossVictoryShown = false;
   let lastFrame = 0;
+  let rafId = null;
+  const MIN_FRAME_MS = 15.5; // 120Hz/144Hz 모바일 기기에서 60fps 상한 유지 (60Hz 기기는 매 프레임 유지)
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startLoop() {
+    if (rafId !== null || document.hidden || gameState !== "PLAYING") return;
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
 
   function updateViewportLayout() {
     const vv = window.visualViewport;
@@ -52,6 +67,9 @@ window.Abyss.Engine = (function () {
       Config.CANVAS_HEIGHT = canvasH;
       canvas.width = canvasW;
       canvas.height = canvasH;
+      if (gameState !== "LOBBY" && Systems.Renderer && Systems.Renderer.render) {
+        Systems.Renderer.render();
+      }
     }
   }
 
@@ -65,6 +83,16 @@ window.Abyss.Engine = (function () {
       window.visualViewport.addEventListener("resize", updateViewportLayout);
       window.visualViewport.addEventListener("scroll", updateViewportLayout);
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        stopLoop();
+        if (Systems.Input && Systems.Input.resetJoy) Systems.Input.resetJoy();
+        if (Systems.Audio && Systems.Audio.suspend) Systems.Audio.suspend();
+      } else if (gameState === "PLAYING") {
+        startLoop();
+      }
+    });
 
     Systems.Storage.load();
     Systems.Renderer.init();
@@ -114,19 +142,17 @@ window.Abyss.Engine = (function () {
         if (gameState === "PAUSED" && prevPlayState === "PLAYING") resumeGame();
         else if (prevPlayState === "LOBBY") {
           gameState = "LOBBY";
+          stopLoop();
           Systems.UI.renderLobby();
         }
       }
     });
 
-    // 시작 시 새 로비 화면이 먼저 뜨도록 대기 상태 유지
+    // 시작 시 새 로비 화면이 먼저 뜨도록 대기 상태 유지 (로비에서는 던전 루프 완전 정지)
     gameState = "LOBBY";
     prevPlayState = "LOBBY";
     Systems.UI.hideAllModals();
     Systems.UI.showLobbyScreen(true);
-
-    lastFrame = performance.now();
-    requestAnimationFrame(loop);
   }
 
   function enterLobby(reason) {
@@ -164,6 +190,7 @@ window.Abyss.Engine = (function () {
     gameState = "LOBBY";
     prevPlayState = "LOBBY";
     bossVictoryShown = false;
+    stopLoop();
     if (Systems.Combat.closeChestLoot) Systems.Combat.closeChestLoot();
     Systems.Input.resetJoy();
     Systems.UI.hideAllModals();
@@ -192,16 +219,18 @@ window.Abyss.Engine = (function () {
     Systems.UI.hideAllModals();
     Systems.UI.showLobbyScreen(false);
     updateViewportLayout();
-    Systems.UI.updateHUD();
+    Systems.UI.updateHUD(true);
     gameState = "PLAYING";
     prevPlayState = "PLAYING";
-    lastFrame = performance.now();
+    Systems.Renderer.render();
+    startLoop();
   }
 
   function togglePause() {
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
+      stopLoop();
       Systems.Input.resetJoy();
       Systems.UI.openModal("modal-pause");
     } else if (gameState === "PAUSED") {
@@ -213,6 +242,7 @@ window.Abyss.Engine = (function () {
     if (gameState !== "PLAYING" && gameState !== "PAUSED") return;
     prevPlayState = "PLAYING";
     gameState = "PAUSED";
+    stopLoop();
     Systems.Input.resetJoy();
     Systems.UI.hideAllModals();
     Systems.UI.renderEscapeModal();
@@ -224,7 +254,8 @@ window.Abyss.Engine = (function () {
     if (Systems.Combat.getWorld()) {
       gameState = "PLAYING";
       prevPlayState = "PLAYING";
-      lastFrame = performance.now();
+      Systems.UI.updateHUD(true);
+      startLoop();
     }
   }
 
@@ -232,6 +263,7 @@ window.Abyss.Engine = (function () {
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
+      stopLoop();
       Systems.Input.resetJoy();
     } else if (gameState === "LOBBY") {
       prevPlayState = "LOBBY";
@@ -245,6 +277,7 @@ window.Abyss.Engine = (function () {
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
+      stopLoop();
       Systems.Input.resetJoy();
     } else if (gameState === "LOBBY") {
       prevPlayState = "LOBBY";
@@ -258,6 +291,7 @@ window.Abyss.Engine = (function () {
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
+      stopLoop();
       Systems.Input.resetJoy();
     } else if (gameState === "LOBBY") {
       prevPlayState = "LOBBY";
@@ -270,6 +304,7 @@ window.Abyss.Engine = (function () {
     if (gameState === "PLAYING") {
       prevPlayState = "PLAYING";
       gameState = "PAUSED";
+      stopLoop();
       Systems.Input.resetJoy();
     } else if (gameState === "LOBBY") {
       prevPlayState = "LOBBY";
@@ -279,38 +314,46 @@ window.Abyss.Engine = (function () {
   }
 
   function loop(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    rafId = null;
+    if (document.hidden || gameState !== "PLAYING") return;
+
+    const elapsedMs = now - lastFrame;
+    if (elapsedMs < MIN_FRAME_MS) {
+      rafId = requestAnimationFrame(loop);
+      return;
+    }
+
+    const dt = Math.min(0.05, Math.max(0, elapsedMs / 1000));
     lastFrame = now;
 
-    if (gameState === "PLAYING") {
-      const event = Systems.Combat.update(dt);
-      Systems.UI.updateHUD();
+    const event = Systems.Combat.update(dt);
+    Systems.UI.updateHUD();
 
-      if (event === "GAME_OVER") {
-        gameState = "GAME_OVER";
+    if (event === "GAME_OVER") {
+      gameState = "GAME_OVER";
+      Systems.Input.resetJoy();
+      Systems.UI.openModal("modal-gameover");
+    } else {
+      // 보스 처치 후 보스 상자까지 열면 승리/탈출 모달 표시
+      const world = Systems.Combat.getWorld();
+      const room = Systems.Combat.getActiveRoom();
+      if (
+        world && world.bossDefeated && !bossVictoryShown &&
+        room && room.type === "boss" && room.chests.length > 0 &&
+        room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0))
+      ) {
+        bossVictoryShown = true;
+        gameState = "VICTORY";
         Systems.Input.resetJoy();
-        Systems.UI.openModal("modal-gameover");
-      } else {
-        // 보스 처치 후 보스 상자까지 열면 승리/탈출 모달 표시
-        const world = Systems.Combat.getWorld();
-        const room = Systems.Combat.getActiveRoom();
-        if (
-          world && world.bossDefeated && !bossVictoryShown &&
-          room && room.type === "boss" && room.chests.length > 0 &&
-          room.chests.every((c) => c.opened && (!c.lootItems || c.lootItems.length === 0))
-        ) {
-          bossVictoryShown = true;
-          gameState = "VICTORY";
-          Systems.Input.resetJoy();
-          Systems.UI.showVictoryModal();
-        }
+        Systems.UI.showVictoryModal();
       }
     }
 
-    if (gameState !== "LOBBY") {
-      Systems.Renderer.render();
+    Systems.Renderer.render();
+
+    if (gameState === "PLAYING" && !document.hidden) {
+      rafId = requestAnimationFrame(loop);
     }
-    requestAnimationFrame(loop);
   }
 
 

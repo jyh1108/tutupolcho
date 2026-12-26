@@ -111,7 +111,6 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.88)) sepia(0.14) saturate(0.92) brightness(0.95) contrast(1.06);
 }
 
 .lobby-char-rig svg.hero-rig,
@@ -140,15 +139,21 @@
   transform: scaleY(0.08);
 }
 
-.hero-rig .rig-arm-l,
-.hero-rig .rig-arm-r,
-.hero-rig .rig-weapon-fg {
+.hero-rig.do-gear-check .rig-arm-l,
+.hero-rig.do-gear-check .rig-arm-r,
+.hero-rig.do-gear-check .rig-weapon-fg {
   will-change: transform;
 }
 
 /* Wizard astrolabe inner brass ring slowly precesses (torso stays completely still) */
 .hero-wizard .rig-astrolabe-ring {
   animation: astrolabeSpin 24s linear infinite;
+}
+body:not(.in-lobby) .candle-flicker,
+body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
+#screen-lobby.in-subtab .candle-flicker,
+#screen-lobby.in-subtab .hero-wizard .rig-astrolabe-ring {
+  animation-play-state: paused;
 }
 @keyframes astrolabeSpin {
   0% { transform: rotate(0deg); }
@@ -496,7 +501,6 @@
   background: rgba(14, 12, 18, 0.78);
   border: 1.5px solid rgba(112, 98, 111, 0.65);
   border-radius: var(--radius-md);
-  backdrop-filter: blur(4px);
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
   display: flex;
   flex-direction: column;
@@ -862,8 +866,7 @@
   position: fixed;
   inset: 0;
   z-index: 460;
-  background: rgba(7, 5, 10, 0.78);
-  backdrop-filter: blur(3px);
+  background: rgba(7, 5, 10, 0.84);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1201,8 +1204,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background: rgba(11, 9, 15, 0.90);
-  backdrop-filter: blur(2px);
+  background: rgba(11, 9, 15, 0.93);
   border: 1.5px solid #d9a64c;
   border-radius: 3px;
   padding: 8px 10px;

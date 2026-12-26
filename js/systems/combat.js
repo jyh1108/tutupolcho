@@ -140,8 +140,14 @@ window.Abyss.Systems.Combat = (function () {
     world.shakeMag = Math.max(world.shakeMag, mag);
   }
 
+  const MAX_FLOAT_TEXTS = 24;
+  const MAX_PARTICLES = 70;
+
   function addFloatText(x, y, text, color = "#fff", size = 15, bold = false) {
     if (!world) return;
+    if (world.floatTexts.length >= MAX_FLOAT_TEXTS) {
+      world.floatTexts.shift();
+    }
     world.floatTexts.push({
       x: x + Utils.rand(-10, 10),
       y: y + Utils.rand(-8, 6),
@@ -157,7 +163,10 @@ window.Abyss.Systems.Combat = (function () {
 
   function spawnParticles(x, y, color, count = 8, speed = 130, size = 4) {
     if (!world) return;
-    for (let i = 0; i < count; i++) {
+    const room = MAX_PARTICLES - world.particles.length;
+    if (room <= 0) return;
+    const n = Math.min(count, room);
+    for (let i = 0; i < n; i++) {
       const a = Utils.rand(0, Math.PI * 2);
       const sp = Utils.rand(speed * 0.35, speed);
       world.particles.push({
@@ -1898,31 +1907,56 @@ window.Abyss.Systems.Combat = (function () {
     updateChestReveal(room, p, dt);
   }
 
+  function compactLife(arr) {
+    let w = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i].life > 0) arr[w++] = arr[i];
+    }
+    arr.length = w;
+  }
+
   function updateEffects(dt) {
-    world.particles.forEach((pt) => {
-      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= 0.94; pt.vy *= 0.94; pt.life -= dt;
-    });
-    world.particles = world.particles.filter((pt) => pt.life > 0);
+    const pts = world.particles;
+    if (pts.length) {
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.vx *= 0.94; pt.vy *= 0.94; pt.life -= dt;
+      }
+      compactLife(pts);
+    }
 
-    world.floatTexts.forEach((f) => { f.y += f.vy * dt; f.life -= dt; });
-    world.floatTexts = world.floatTexts.filter((f) => f.life > 0);
+    const fts = world.floatTexts;
+    if (fts.length) {
+      for (let i = 0; i < fts.length; i++) {
+        fts[i].y += fts[i].vy * dt; fts[i].life -= dt;
+      }
+      compactLife(fts);
+    }
 
-    world.shockwaves.forEach((s) => {
-      s.life -= dt;
-      s.r = Utils.lerp(16, s.maxR, 1 - s.life / s.maxLife);
-    });
-    world.shockwaves = world.shockwaves.filter((s) => s.life > 0);
-
-    world.lightningArcs.forEach((a) => (a.life -= dt));
-    world.lightningArcs = world.lightningArcs.filter((a) => a.life > 0);
-
-    const lp = Systems.PlayerManager.getLocalPlayer();
-    if (world.slashArcs) {
-      world.slashArcs.forEach((s) => {
+    const sws = world.shockwaves;
+    if (sws.length) {
+      for (let i = 0; i < sws.length; i++) {
+        const s = sws[i];
         s.life -= dt;
-        if (lp) { s.x = lp.x; s.y = lp.y; }
-      });
-      world.slashArcs = world.slashArcs.filter((s) => s.life > 0);
+        s.r = Utils.lerp(16, s.maxR, 1 - s.life / s.maxLife);
+      }
+      compactLife(sws);
+    }
+
+    const lts = world.lightningArcs;
+    if (lts.length) {
+      for (let i = 0; i < lts.length; i++) lts[i].life -= dt;
+      compactLife(lts);
+    }
+
+    if (world.slashArcs && world.slashArcs.length) {
+      const lp = Systems.PlayerManager.getLocalPlayer();
+      const sas = world.slashArcs;
+      for (let i = 0; i < sas.length; i++) {
+        sas[i].life -= dt;
+        if (lp) { sas[i].x = lp.x; sas[i].y = lp.y; }
+      }
+      compactLife(sas);
     }
   }
 

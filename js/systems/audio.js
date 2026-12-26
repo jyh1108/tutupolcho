@@ -11,11 +11,26 @@ window.Abyss.Systems.Audio = (function () {
     if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
   }
 
-  function setEnabled(v) { enabled = !!v; }
+  function suspend() {
+    if (ctx && ctx.state === "running") {
+      ctx.suspend().catch(() => {});
+    }
+  }
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) suspend();
+    });
+  }
+
+  function setEnabled(v) {
+    enabled = !!v;
+    if (!enabled) suspend();
+  }
   function isEnabled() { return enabled; }
 
   function tone(freqStart, freqEnd, duration, type, volume, throttleKey = null, minGap = 45) {
-    if (!enabled) return;
+    if (!enabled || (typeof document !== "undefined" && document.hidden)) return;
     if (throttleKey) {
       const now = performance.now();
       if (now - (lastPlay[throttleKey] || 0) < minGap) return;
@@ -33,12 +48,16 @@ window.Abyss.Systems.Audio = (function () {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
+    osc.onended = () => {
+      try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+    };
     osc.start(now);
     osc.stop(now + duration);
   }
 
   return {
     init,
+    suspend,
     setEnabled,
     isEnabled,
     playSlash: () => tone(520, 180, 0.08, "sawtooth", 0.04, "slash", 65),

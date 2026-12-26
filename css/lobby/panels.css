@@ -1793,8 +1793,8 @@
 }
 
 .subtab-layer {
-  top: 50px;
-  bottom: 82px;
+  top: 56px;
+  bottom: 94px;
   background: rgba(24, 19, 17, 0.96);
   border-color: #8c6e42;
 }
@@ -1844,13 +1844,13 @@
 
 @media (max-height: 480px) {
   .subtab-layer {
-    top: 42px;
-    bottom: 62px;
+    top: 48px;
+    bottom: 76px;
   }
   #dnd-lobby-app .subtab-close-btn {
-    width: 25px;
-    height: 25px;
-    font-size: 15px;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
   }
 }
 

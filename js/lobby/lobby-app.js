@@ -562,15 +562,15 @@ window.Abyss.Lobby.App = (function () {
     const scale = Math.max(cw / imgW, ch / imgH);
     const drawW = imgW * scale;
     const drawH = imgH * scale;
-    // On ultra-wide mobile landscape (aspect > 1.85), anchor slightly lower (0.62) so top rafters crop gently
-    // while the FULL round oak table, map, and floor stay cleanly visible above the floating bottom dock
+    // On ultra-wide mobile landscape (aspect > 1.85), anchor near bottom (0.84) so ceiling beams crop gently
+    // while the FULL round oak table, map, and floor stay cleanly visible above the larger floating bottom dock
     const aspect = cw / Math.max(1, ch);
-    const posY = aspect > 1.85 ? 0.62 : 0.5;
+    const posY = aspect > 1.85 ? 0.84 : 0.5;
     const offX = (cw - drawW) * 0.5;
     const offY = (ch - drawH) * posY;
     const bgImg = document.getElementById('tavern-bg-img');
     if (bgImg) {
-      const targetPos = aspect > 1.85 ? '50% 62%' : '50% 50%';
+      const targetPos = aspect > 1.85 ? '50% 84%' : '50% 50%';
       if (bgImg.style.objectPosition !== targetPos) bgImg.style.objectPosition = targetPos;
     }
     return { scale, drawW, drawH, offX, offY, posY };
@@ -2274,6 +2274,8 @@ window.Abyss.Lobby.App = (function () {
       chatBlurResetTimer = null;
     }
     resetChatKeyboardLayout();
+    const lobbyScreen = document.getElementById('screen-lobby');
+    if (lobbyScreen) lobbyScreen.classList.remove('chat-is-expanded');
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     chatBox.classList.remove('expanded');
@@ -2298,6 +2300,8 @@ window.Abyss.Lobby.App = (function () {
   function expandLobbyChat(forceSchedule) {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
+    const lobbyScreen = document.getElementById('screen-lobby');
+    if (lobbyScreen) lobbyScreen.classList.add('chat-is-expanded');
     if (!chatBox.classList.contains('expanded')) {
       chatBox.classList.add('expanded');
       requestAnimationFrame(scrollChatToBottom);

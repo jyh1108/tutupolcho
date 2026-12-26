@@ -2052,12 +2052,251 @@
 
 @media (max-height: 480px) {
   .subtab-layer {
-    bottom: 80px;
+    bottom: 84px;
   }
   .friend-row {
     padding: 5px 8px;
   }
 }
+
+/* =========================================================================
+   v12.18 AAA GOTHIC 9-SLICE & BASALT STONE UNIFICATION FOR ALL MODALS & SUB-TABS
+   (Class · Stash · Shop · Guild · Ranking · Friends · Party · Mail · Settings · Patchnotes · Dungeon Select · Match Found)
+   ========================================================================= */
+
+/* Backdrop warmth */
+.modal-backdrop,
+.subtab-backdrop {
+  background: rgba(7, 5, 4, 0.74);
+}
+
+/* Main Sub-Tab Container & Modal Box: Hand-Painted Chiseled Basalt + 9-Slice Forged Iron Horns */
+.subtab-layer,
+.modal-box,
+.match-found-plaque {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(28, 22, 18, 0.96) 0%, rgba(13, 10, 9, 0.98) 100%),
+    var(--ui-obsidian-tex) center / 160px repeat !important;
+  border: 2px solid #7d603a !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 0 28px rgba(0, 0, 0, 0.78),
+    0 18px 46px rgba(0, 0, 0, 0.9) !important;
+  overflow: visible !important;
+}
+
+.subtab-layer {
+  position: absolute;
+}
+
+/* Hand-painted forged-iron gothic corner horns & double bronze frame floating cleanly over box rim */
+.subtab-layer::after,
+.modal-box::after,
+.match-found-plaque::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 22px solid transparent;
+  border-image: var(--ui-frame-9slice) 76 / 22px stretch;
+  pointer-events: none;
+  z-index: 30;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75));
+}
+
+/* Inner clip wrappers so scrolling stays crisp inside the carved stone frame */
+.subtab-head,
+.modal-header {
+  position: relative;
+  z-index: 2;
+  background:
+    linear-gradient(180deg, rgba(46, 36, 28, 0.92) 0%, rgba(22, 17, 14, 0.96) 100%),
+    var(--ui-obsidian-tex) center / 128px repeat !important;
+  border-bottom: 1.6px solid #7c5f3a !important;
+  box-shadow: inset 0 1px 0 rgba(248, 218, 152, 0.2), 0 3px 10px rgba(0, 0, 0, 0.55);
+  border-radius: 2px 2px 0 0;
+}
+
+.subtab-head h3,
+.modal-header h3,
+.mf-title {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  color: #faf0d8 !important;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.92);
+}
+
+.subtab-head .sub-note,
+.modal-header h3 .sub-note {
+  color: #cfa968 !important;
+}
+
+#dnd-lobby-app .modal-close,
+#dnd-lobby-app .subtab-close-btn {
+  background:
+    linear-gradient(180deg, #3c3026 0%, #1c1612 100%);
+  border: 1.4px solid #9a7745;
+  border-radius: 3px;
+  color: #f4dfb4;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.22), 0 2px 6px rgba(0, 0, 0, 0.72);
+}
+
+#dnd-lobby-app .modal-close:hover,
+#dnd-lobby-app .subtab-close-btn:hover {
+  border-color: #f0c975;
+  color: #fff8e4;
+}
+
+.subtab-body,
+.modal-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* Unified Dark Basalt & Weathered Bronze Interior Cards across ALL Sub-Tabs & Modals */
+.class-summary-card,
+.skill-item,
+.stash-col,
+.stash-detail-bar,
+.shop-card,
+.rank-filter-btn,
+.rank-row,
+.guild-summary-card,
+.guild-member-row,
+.guild-empty-box,
+.dungeon-card,
+.friend-row,
+.mail-item,
+.setting-row,
+.patch-card,
+.party-cand-row {
+  background:
+    linear-gradient(180deg, rgba(33, 27, 22, 0.9) 0%, rgba(18, 14, 12, 0.95) 100%),
+    var(--ui-obsidian-tex) center / 140px repeat !important;
+  border: 1.5px solid #5c462d !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(246, 214, 148, 0.1), 0 3px 8px rgba(0, 0, 0, 0.52);
+}
+
+.dungeon-card.selected,
+.rank-filter-btn.active,
+.rank-row.me,
+.guild-member-row.me,
+.friend-row.req,
+.raid-card.selected {
+  background:
+    linear-gradient(180deg, rgba(68, 50, 26, 0.92) 0%, rgba(30, 22, 13, 0.96) 100%),
+    var(--ui-obsidian-tex) center / 140px repeat !important;
+  border-color: #dfb059 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 234, 178, 0.25), 0 0 14px rgba(217, 168, 78, 0.22);
+}
+
+.stash-col-title,
+.friends-sec-title,
+.dungeon-card-top strong,
+.shop-card h4,
+.guild-title-name,
+.skill-item-top strong {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  color: #f8ebd0;
+}
+
+.stash-col-title {
+  color: #e4ba68 !important;
+  border-bottom-color: rgba(146, 112, 64, 0.42) !important;
+}
+
+/* Recessed Forged-Iron RPG Equipment & Inventory Slots (Diablo / Dark & Darker Stash) */
+.item-slot,
+.shop-glyph-box {
+  background: radial-gradient(circle at 50% 35%, #251e19 0%, #120e0c 100%) !important;
+  border: 1.5px solid #634d33 !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.88), 0 1px 0 rgba(244, 210, 144, 0.12);
+}
+
+.item-slot.empty {
+  background: rgba(12, 9, 8, 0.82) !important;
+  border: 1.4px dashed #423324 !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.item-slot.grade-uncommon { border-color: #5ea672 !important; box-shadow: inset 0 0 10px rgba(94, 166, 114, 0.22), inset 0 2px 8px rgba(0,0,0,0.85); }
+.item-slot.grade-rare     { border-color: #629ec9 !important; box-shadow: inset 0 0 10px rgba(98, 158, 201, 0.26), inset 0 2px 8px rgba(0,0,0,0.85); }
+.item-slot.grade-epic     { border-color: #a170cc !important; box-shadow: inset 0 0 10px rgba(161, 112, 204, 0.28), inset 0 2px 8px rgba(0,0,0,0.85); }
+
+.item-name {
+  color: #efe2c8 !important;
+}
+
+/* Unified Forged Inputs inside Modals/Sub-Tabs (Friends Add, Guild Create, Party Invite) */
+#dnd-lobby-app .modal-box input[type="text"],
+#dnd-lobby-app .subtab-layer input[type="text"],
+#dnd-lobby-app .guild-create-form input {
+  background: rgba(11, 9, 8, 0.94) !important;
+  border: 1.5px solid #634c31 !important;
+  border-radius: 3px !important;
+  color: #faf0d8 !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.84);
+}
+
+#dnd-lobby-app .modal-box input[type="text"]:focus,
+#dnd-lobby-app .subtab-layer input[type="text"]:focus {
+  border-color: #e4b65c !important;
+}
+
+/* Unified Small Action Buttons inside Friends / Party / Mail / Modals */
+#dnd-lobby-app .pc-btn {
+  border-radius: 3px;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+}
+
+#dnd-lobby-app .pc-btn.invite {
+  background: linear-gradient(180deg, #b07f36 0%, #754e1a 100%) !important;
+  border: 1.2px solid #ecc472 !important;
+  color: #fff6df !important;
+}
+
+#dnd-lobby-app .pc-btn.kick {
+  background: linear-gradient(180deg, #87232a 0%, #521116 100%) !important;
+  border: 1.2px solid #cf7872 !important;
+  color: #ffecec !important;
+}
+
+.dungeon-modal-footer {
+  position: relative;
+  z-index: 2;
+  background: rgba(16, 13, 11, 0.94) !important;
+  border-top: 1.5px solid #664f33 !important;
+}
+
+.pcs-chip {
+  background: rgba(24, 19, 15, 0.92) !important;
+  border: 1.2px solid #755936 !important;
+  border-radius: 3px !important;
+  color: #f6ead2 !important;
+}
+
+/* Antique status dot (refined emerald, not harsh neon) */
+.fr-status-dot.on {
+  background: #6cc484;
+  box-shadow: 0 0 6px rgba(108, 196, 132, 0.55);
+}
+
+@media (max-height: 480px) {
+  .subtab-layer {
+    top: 56px;
+    bottom: 86px;
+  }
+  .subtab-layer::after,
+  .modal-box::after,
+  .match-found-plaque::after {
+    inset: -6px;
+    border-width: 16px;
+    border-image-width: 16px;
+  }
+}
+
 
 
 

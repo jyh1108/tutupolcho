@@ -21,10 +21,10 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/style.css?v=45" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
-  <link rel="stylesheet" href="./css/lobby/base.css?v=43" />
-  <link rel="stylesheet" href="./css/lobby/screens.css?v=46" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=54" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=54" />
+  <link rel="stylesheet" href="./css/lobby/base.css?v=55" />
+  <link rel="stylesheet" href="./css/lobby/screens.css?v=55" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=55" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=55" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -53,7 +53,7 @@
 
       <div class="login-shell">
         <div class="login-badge-row">
-          <strong id="login-version-badge" class="login-ver-pill">v12.17</strong>
+          <strong id="login-version-badge" class="login-ver-pill">v12.18</strong>
         </div>
 
         <div class="game-title-block">
@@ -82,7 +82,7 @@
 
         <p class="login-footnote hidden"></p>
       </div>
-      <div id="login-corner-ver" class="login-corner-ver">v12.17</div>
+      <div id="login-corner-ver" class="login-corner-ver">v12.18</div>
     </section>
 
     <!-- SCREEN 2: LOADING -->
@@ -150,6 +150,7 @@
         <img id="tavern-bg-img" class="tavern-bg" src="" alt="겨울 선술집 배경" />
         <canvas id="lobby-ambient-canvas"></canvas>
         <div class="candle-flicker"></div>
+        <div class="tavern-atmosphere-vignette" aria-hidden="true"></div>
 
         <!-- Party mates seated in crane-wing huddle around the round oak table -->
         <div id="lobby-party-stage" class="lobby-party-stage"></div>
@@ -185,11 +186,10 @@
             </span>
           </button>
 
-          <!-- Hanging Medieval Guild Pennant Banner for Party -->
+          <!-- Hanging Hand-Painted Medieval Guild Pennant Banner for Party -->
           <button type="button" id="btn-party-open" class="party-pennant-btn" title="파티 초대 및 관리">
             <span class="pp-label">파티</span>
             <strong id="party-count-badge" class="pp-count">1/4</strong>
-            <span class="pp-ornament" aria-hidden="true">❖</span>
           </button>
         </div>
 
@@ -214,7 +214,7 @@
             <span id="hud-gem">320</span>
           </div>
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트">
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.17</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.18</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
 
@@ -257,7 +257,7 @@
         </div>
       </header>
 
-      <!-- MIDDLE LOBBY CONTROLS: Crane-Wing Round Table | Left Smoky Chat | Right Gothic Monolith Card -->
+      <!-- MIDDLE LOBBY CONTROLS: Crane-Wing Round Table | Left Smoky Chat | Right Hand-Painted Gothic Monolith -->
       <main id="lobby-main-controls" class="lobby-middle">
         <!-- Left Bottom: Weathered Iron Translucent Tavern Chat -->
         <section id="lobby-mini-chat" class="lobby-mini-chat" aria-label="선술집 채팅">
@@ -268,19 +268,9 @@
           </form>
         </section>
 
-        <!-- Right: Gothic Chiseled Stone & Forged Steel Dungeon Monolith -->
+        <!-- Right: Hand-Painted Gothic Chiseled Stone & Forged Steel Dungeon Monolith -->
         <aside id="match-card" class="match-card">
-          <svg class="gothic-crown-svg" viewBox="0 0 180 24" aria-hidden="true">
-            <path d="M6 22L28 19L48 15L66 17L78 10L90 1.5L102 10L114 17L132 15L152 19L174 22Z" fill="#1e1814" stroke="#b9904e" stroke-width="1.8" stroke-linejoin="round"/>
-            <path d="M26 21L56 18L76 14L90 5L104 14L124 18L154 21" fill="none" stroke="#6c512c" stroke-width="1"/>
-            <polygon points="90,5 95.5,12.5 90,19.5 84.5,12.5" fill="#f5cc72" stroke="#2c1b0c" stroke-width="1.2"/>
-            <polygon points="48,14 51,17.5 48,20.5 45,17.5" fill="#cfa04f"/>
-            <polygon points="132,14 135,17.5 132,20.5 129,17.5" fill="#cfa04f"/>
-          </svg>
-          <span class="plaque-rivet tl" aria-hidden="true"></span>
-          <span class="plaque-rivet tr" aria-hidden="true"></span>
-          <span class="plaque-rivet bl" aria-hidden="true"></span>
-          <span class="plaque-rivet br" aria-hidden="true"></span>
+          <div class="monolith-frame-bg" aria-hidden="true"></div>
 
           <div id="queue-mode-toggle" class="queue-mode-toggle" role="tablist" aria-label="전투 모드">
             <button type="button" class="mode-seg-btn active" data-mode="solo" role="tab" aria-selected="true">솔로</button>
@@ -310,10 +300,6 @@
             <span id="match-btn-main" class="main-lbl">던전 입장</span>
             <span id="match-btn-sub" class="sub-lbl">솔로 · 8인</span>
           </button>
-          <svg class="gothic-foot-svg" viewBox="0 0 132 16" aria-hidden="true">
-            <path d="M6 1.5L38 2.5L54 6L66 14.5L78 6L94 2.5L126 1.5Z" fill="#1a1411" stroke="#a68044" stroke-width="1.6" stroke-linejoin="round"/>
-            <polygon points="66,3 70.5,7.5 66,12 61.5,7.5" fill="#edc268" stroke="#2a190a" stroke-width="1"/>
-          </svg>
         </aside>
 
         <!-- Bottom-Right Open Corner: Decorated Gothic Game Title Emblem -->
@@ -328,50 +314,30 @@
       <div id="subtab-backdrop" class="subtab-backdrop hidden" aria-hidden="true"></div>
       <div id="subtab-layer" class="subtab-layer hidden"></div>
 
-      <!-- BOTTOM FLOATING GOTHIC BASALT & BRONZE 5-ARCH ALTAR DOCK -->
+      <!-- BOTTOM FLOATING HAND-PAINTED GOTHIC 5-ARCH MEDALLION DOCK -->
       <nav class="lobby-bottom-bar" aria-label="메인 메뉴">
         <div class="bottom-tabs">
           <button type="button" class="nav-tab" data-tab="class">
-            <svg class="nav-arch-svg" viewBox="0 0 88 22" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1 21 C10 11 26 6 44 1.5 C62 6 78 11 87 21" fill="#231c17" stroke="#c89e55" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="44,1.5 48,7 44,11.5 40,7" fill="#f7d37d" stroke="#22160a" stroke-width="1"/>
-            </svg>
             <img class="nav-painted-icon" data-icon="class" src="" alt="" />
             <span>클래스</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="stash">
-            <svg class="nav-arch-svg" viewBox="0 0 88 22" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1 21 C10 11 26 6 44 1.5 C62 6 78 11 87 21" fill="#231c17" stroke="#c89e55" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="44,1.5 48,7 44,11.5 40,7" fill="#f7d37d" stroke="#22160a" stroke-width="1"/>
-            </svg>
             <img class="nav-painted-icon" data-icon="stash" src="" alt="" />
             <span>보관함</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="shop">
-            <svg class="nav-arch-svg" viewBox="0 0 88 22" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1 21 C10 11 26 6 44 1.5 C62 6 78 11 87 21" fill="#231c17" stroke="#c89e55" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="44,1.5 48,7 44,11.5 40,7" fill="#f7d37d" stroke="#22160a" stroke-width="1"/>
-            </svg>
             <img class="nav-painted-icon" data-icon="shop" src="" alt="" />
             <span>상점</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="guild">
-            <svg class="nav-arch-svg" viewBox="0 0 88 22" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1 21 C10 11 26 6 44 1.5 C62 6 78 11 87 21" fill="#231c17" stroke="#c89e55" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="44,1.5 48,7 44,11.5 40,7" fill="#f7d37d" stroke="#22160a" stroke-width="1"/>
-            </svg>
             <img class="nav-painted-icon" data-icon="guild" src="" alt="" />
             <span>길드</span>
           </button>
 
           <button type="button" class="nav-tab" data-tab="ranking">
-            <svg class="nav-arch-svg" viewBox="0 0 88 22" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M1 21 C10 11 26 6 44 1.5 C62 6 78 11 87 21" fill="#231c17" stroke="#c89e55" stroke-width="2.2" stroke-linejoin="round"/>
-              <polygon points="44,1.5 48,7 44,11.5 40,7" fill="#f7d37d" stroke="#22160a" stroke-width="1"/>
-            </svg>
             <img class="nav-painted-icon" data-icon="ranking" src="" alt="" />
             <span>랭킹</span>
           </button>
@@ -802,13 +768,13 @@
 
   <!-- Polcho 코어 및 던전 모듈 (상대경로, 무빌드 실행) -->
   <script src="./js/namespace.js"></script>
-  <script src="./js/config.js?v=54"></script>
+  <script src="./js/config.js?v=55"></script>
   <script src="./js/data/classes.js"></script>
   <script src="./js/data/skills.js"></script>
   <script src="./js/data/items.js"></script>
   <script src="./js/data/monsters.js"></script>
   <script src="./js/data/stages.js"></script>
-  <script src="./js/data/patchnotes.js?v=54"></script>
+  <script src="./js/data/patchnotes.js?v=55"></script>
   <script src="./js/systems/assets.js"></script>
   <script src="./js/systems/storage.js"></script>
   <script src="./js/systems/audio.js?v=45"></script>
@@ -824,11 +790,11 @@
   <script src="./js/engine.js?v=45"></script>
 
   <!-- Tuturu 로비 UI 모듈 -->
-  <script src="./js/lobby/assets-data.js?v=54"></script>
+  <script src="./js/lobby/assets-data.js?v=55"></script>
   <script src="./js/lobby/audio.js?v=45"></script>
-  <script src="./js/lobby/game-data.js?v=54"></script>
-  <script src="./js/lobby/ui-panels.js?v=54"></script>
-  <script src="./js/lobby/lobby-app.js?v=54"></script>
+  <script src="./js/lobby/game-data.js?v=55"></script>
+  <script src="./js/lobby/ui-panels.js?v=55"></script>
+  <script src="./js/lobby/lobby-app.js?v=55"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

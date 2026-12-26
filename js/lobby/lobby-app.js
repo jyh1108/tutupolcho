@@ -433,6 +433,25 @@ window.Abyss.Lobby.App = (function () {
       });
     }
 
+    // Mount hand-painted AAA Gothic stone/forged-iron UI frame sprites onto CSS variables
+    const appRoot = document.getElementById('dnd-lobby-app');
+    if (appRoot && ASSETS.ui) {
+      const uiMap = {
+        '--ui-monolith': ASSETS.ui.monolith,
+        '--ui-banner-party': ASSETS.ui.bannerParty,
+        '--ui-banner-idle': ASSETS.ui.bannerIdle,
+        '--ui-obsidian-tex': ASSETS.ui.obsidianTex,
+        '--ui-frame-9slice': ASSETS.ui.frame9,
+        '--ui-btn-crimson': ASSETS.ui.btnCrimson,
+        '--ui-arch': ASSETS.ui.arch,
+        '--ui-arch-active': ASSETS.ui.archActive,
+        '--ui-plaque-profile': ASSETS.ui.plaqueProfile
+      };
+      Object.entries(uiMap).forEach(([varName, dataUri]) => {
+        if (dataUri) appRoot.style.setProperty(varName, `url("${dataUri}")`);
+      });
+    }
+
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && saved.nickname) {
@@ -443,7 +462,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.17';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.18';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');

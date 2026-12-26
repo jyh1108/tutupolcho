@@ -92,7 +92,7 @@ window.Abyss.Lobby.Data = {
       mode: '1-1 · 리치',
       boss: '지하 묘지의 리치',
       difficulty: '초급',
-      diffColor: '#22c55e',
+      diffColor: '#86c496',
       reward: '+260G'
     },
     {
@@ -102,7 +102,7 @@ window.Abyss.Lobby.Data = {
       mode: '1-2 · 미노타우로스',
       boss: '미궁의 미노타우로스',
       difficulty: '중급',
-      diffColor: '#38bdf8',
+      diffColor: '#88bede',
       reward: '+400G'
     },
     {
@@ -112,7 +112,7 @@ window.Abyss.Lobby.Data = {
       mode: '1-3 · 강화 리치',
       boss: '강화된 리치',
       difficulty: '상급',
-      diffColor: '#ef4444',
+      diffColor: '#e07a7a',
       reward: '+560G'
     }
   ],

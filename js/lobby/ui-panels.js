@@ -58,6 +58,28 @@ window.Abyss.Lobby.Panels = (function () {
     return DATA.CLASSES.find(c => c.id === classId) || DATA.CLASSES[0];
   }
 
+  function attachSubtabClose(layer, actions, sfx) {
+    const head = layer.querySelector('.subtab-head');
+    if (!head || head.querySelector('.subtab-close-btn')) return;
+    const h3 = head.querySelector('h3');
+    const extras = Array.from(head.children).filter(el => el !== h3);
+    const rightWrap = document.createElement('div');
+    rightWrap.className = 'subtab-head-right';
+    extras.forEach(el => rightWrap.appendChild(el));
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'subtab-close-btn';
+    closeBtn.title = '로비로 돌아가기';
+    closeBtn.setAttribute('aria-label', '로비로 돌아가기');
+    closeBtn.textContent = '×';
+    rightWrap.appendChild(closeBtn);
+    head.appendChild(rightWrap);
+    bindPanelTap(closeBtn, () => {
+      sfx.tab();
+      if (actions.openTab) actions.openTab('lobby');
+    }, false);
+  }
+
   function renderSubTab(tabId, state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
     const layer = document.getElementById('subtab-layer');
@@ -68,6 +90,7 @@ window.Abyss.Lobby.Panels = (function () {
     }
 
     layer.classList.remove('hidden');
+    try {
 
     if (tabId === 'stash') {
       const invSlots = padSlots(state.inventory, 12);
@@ -392,6 +415,9 @@ window.Abyss.Lobby.Panels = (function () {
         }, true);
       });
     }
+    } finally {
+      attachSubtabClose(layer, actions, sfx);
+    }
   }
 
   let modalOpenedAt = 0;
@@ -480,6 +506,21 @@ window.Abyss.Lobby.Panels = (function () {
     const partyNicks = new Set(party.map(m => m.nick));
     const myCls = classMeta(DATA, state.classId);
 
+    const seenNicks = new Set();
+    const candidates = [];
+    DATA.PARTY_CANDIDATES.forEach(c => {
+      if (!seenNicks.has(c.nick)) {
+        seenNicks.add(c.nick);
+        candidates.push(c);
+      }
+    });
+    (state.friends || []).forEach(f => {
+      if (!seenNicks.has(f.nick)) {
+        seenNicks.add(f.nick);
+        candidates.push({ id: f.id, nick: f.nick, classId: f.classId, level: f.level, tag: '친구' });
+      }
+    });
+
     backdrop.innerHTML = `
       <div class="modal-box compact party-invite-modal">
         <div class="modal-header">
@@ -504,7 +545,7 @@ window.Abyss.Lobby.Panels = (function () {
             <button type="submit" class="btn-arcade btn-gold" ${partyCount >= 4 ? 'disabled' : ''}>초대</button>
           </form>
           <div class="party-cand-list">
-            ${DATA.PARTY_CANDIDATES.map(c => {
+            ${candidates.map(c => {
               const cls = classMeta(DATA, c.classId);
               const joined = partyNicks.has(c.nick);
               return `
@@ -552,7 +593,7 @@ window.Abyss.Lobby.Panels = (function () {
 
     backdrop.querySelectorAll('.pc-btn.invite[data-cand-id]').forEach(btn => {
       bindPanelTap(btn, () => {
-        const c = DATA.PARTY_CANDIDATES.find(x => x.id === btn.dataset.candId);
+        const c = candidates.find(x => x.id === btn.dataset.candId);
         if (!c) return;
         const ok = actions.invitePartyMember && actions.invitePartyMember({ nick: c.nick, classId: c.classId, level: c.level });
         if (ok) openPartyInviteModal(state, actions);
@@ -754,6 +795,124 @@ window.Abyss.Lobby.Panels = (function () {
     }
   }
 
+  function openFriendsModal(state, actions) {
+    const { DATA, sfx } = getDeps();
+    const backdrop = document.getElementById('modal-backdrop');
+    const friends = state.friends || [];
+    const reqs = state.friendRequests || [];
+    const party = state.party || [];
+    const partyCount = 1 + party.length;
+    const partyNicks = new Set(party.map(m => m.nick));
+    const onlineCnt = friends.filter(f => f.online).length;
+
+    backdrop.innerHTML = `
+      <div class="modal-box compact friends-modal">
+        <div class="modal-header">
+          <h3>친구 <span class="sub-note">온라인 ${onlineCnt}/${friends.length}</span></h3>
+          <button type="button" class="modal-close" id="modal-close-btn">×</button>
+        </div>
+        <div class="modal-content">
+          <form id="friend-add-form" class="party-direct-form" autocomplete="off">
+            <input type="text" id="friend-add-nick" maxlength="12" placeholder="친구 추가할 닉네임" />
+            <button type="submit" class="btn-arcade btn-gold">추가</button>
+          </form>
+
+          ${reqs.length > 0 ? `
+            <div class="friends-sec-title">받은 요청 (${reqs.length})</div>
+            <div class="friends-req-list">
+              ${reqs.map(r => {
+                const cls = classMeta(DATA, r.classId);
+                return `
+                  <div class="friend-row req">
+                    <span class="pc-dot" style="background:${cls.accent};"></span>
+                    <span class="pc-name">${escapeHtml(r.nick)} <small>Lv.${r.level} ${cls.name}</small></span>
+                    <div class="fr-actions">
+                      <button type="button" class="pc-btn invite" data-accept-req="${r.id}">수락</button>
+                      <button type="button" class="pc-btn kick" data-decline-req="${r.id}">거절</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
+          <div class="friends-sec-title">친구 목록 (${friends.length})</div>
+          <div class="party-cand-list">
+            ${friends.length === 0 ? `<div class="friends-empty">등록된 친구가 없습니다.</div>` : friends.map(f => {
+              const cls = classMeta(DATA, f.classId);
+              const joined = partyNicks.has(f.nick);
+              return `
+                <div class="friend-row ${f.online ? 'online' : 'offline'}">
+                  <span class="fr-status-dot ${f.online ? 'on' : 'off'}"></span>
+                  <div class="fr-info">
+                    <div class="pc-name">${escapeHtml(f.nick)} <small>Lv.${f.level} ${cls.name}</small></div>
+                    <div class="fr-sub">${escapeHtml(f.status || (f.online ? '접속 중' : '오프라인'))}</div>
+                  </div>
+                  <div class="fr-actions">
+                    ${joined ? `
+                      <span class="pc-tag in-party">파티중</span>
+                    ` : `
+                      <button type="button" class="pc-btn invite" data-fr-invite="${f.id}" ${(!f.online || partyCount >= 4 || state.isSearching) ? 'disabled' : ''}>파티초대</button>
+                    `}
+                    <button type="button" class="fr-del-btn" data-fr-del="${f.id}" title="친구 삭제">×</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    markModalOpened();
+    backdrop.classList.remove('hidden');
+
+    bindPanelTap(backdrop.querySelector('#modal-close-btn'), closeModal, false);
+
+    const addForm = backdrop.querySelector('#friend-add-form');
+    if (addForm) {
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = backdrop.querySelector('#friend-add-nick');
+        const nick = inp ? inp.value.trim() : '';
+        if (!nick) return;
+        const ok = actions.addFriend && actions.addFriend(nick);
+        if (ok) openFriendsModal(state, actions);
+      });
+    }
+
+    backdrop.querySelectorAll('[data-accept-req]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        if (actions.acceptFriendRequest) actions.acceptFriendRequest(btn.dataset.acceptReq);
+        openFriendsModal(state, actions);
+      }, true);
+    });
+
+    backdrop.querySelectorAll('[data-decline-req]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        if (actions.declineFriendRequest) actions.declineFriendRequest(btn.dataset.declineReq);
+        openFriendsModal(state, actions);
+      }, true);
+    });
+
+    backdrop.querySelectorAll('[data-fr-invite]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        const f = friends.find(x => x.id === btn.dataset.frInvite);
+        if (!f) return;
+        const ok = actions.invitePartyMember && actions.invitePartyMember({ nick: f.nick, classId: f.classId, level: f.level });
+        if (ok) openFriendsModal(state, actions);
+      }, true);
+    });
+
+    backdrop.querySelectorAll('[data-fr-del]').forEach(btn => {
+      bindPanelTap(btn, () => {
+        sfx.cancel();
+        if (actions.removeFriend) actions.removeFriend(btn.dataset.frDel);
+        openFriendsModal(state, actions);
+      }, true);
+    });
+  }
+
   function openPatchNotesModal() {
     const { sfx } = getDeps();
     const backdrop = document.getElementById('modal-backdrop');
@@ -821,6 +980,7 @@ window.Abyss.Lobby.Panels = (function () {
     openDungeonModal,
     openGuildRaidModal,
     openPartyInviteModal,
+    openFriendsModal,
     openSettingsModal,
     openMailModal,
     openPatchNotesModal,

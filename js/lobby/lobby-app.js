@@ -19,6 +19,7 @@ window.Abyss.Lobby.App = (function () {
   let idleBlinkTimer = null;
   let idleHeadTimer = null;
   let idleGearTimer = null;
+  let partyIdleTimers = [];
   let gearAltToggle = false;
   const CHAT_COLLAPSE_DELAY = 6000;
   let lobbyChatCollapseTimer = null;
@@ -336,10 +337,40 @@ window.Abyss.Lobby.App = (function () {
       } else if (Panels && Panels.isModalOpen && Panels.isModalOpen()) {
         sfx.click();
         Panels.closeModal();
+      } else if (isTopMenuOpen()) {
+        sfx.click();
+        closeTopMenu();
       } else if (isLobbyChatExpanded()) {
         collapseLobbyChat();
       }
     });
+  }
+
+  function isTopMenuOpen() {
+    const drawer = document.getElementById('top-menu-drawer');
+    return !!(drawer && !drawer.classList.contains('hidden'));
+  }
+
+  function closeTopMenu() {
+    const drawer = document.getElementById('top-menu-drawer');
+    const btn = document.getElementById('btn-top-menu');
+    if (drawer) drawer.classList.add('hidden');
+    if (btn) {
+      btn.classList.remove('menu-open');
+      btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function toggleTopMenu(forceOpen) {
+    const drawer = document.getElementById('top-menu-drawer');
+    const btn = document.getElementById('btn-top-menu');
+    if (!drawer) return;
+    const willOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !willOpen);
+    if (btn) {
+      btn.classList.toggle('menu-open', willOpen);
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    }
   }
 
   // ===== INIT =====
@@ -359,6 +390,8 @@ window.Abyss.Lobby.App = (function () {
       queueMode: 'solo',
       party: [],
       guild: cloneData(DATA.INITIAL_GUILD),
+      friends: cloneData(DATA.INITIAL_FRIENDS || []),
+      friendRequests: cloneData(DATA.INITIAL_FRIEND_REQUESTS || []),
       activeTab: 'lobby',
       rankFilter: 'score',
       mailClaimed: false,
@@ -388,6 +421,37 @@ window.Abyss.Lobby.App = (function () {
     document.getElementById('create-bg').style.backgroundImage = bgUri;
     document.getElementById('tavern-bg-img').src = ASSETS.bg.tavern;
 
+    // Mount hand-painted gothic metallic RPG icons
+    if (ASSETS.icons) {
+      const goldIcon = document.getElementById('hud-icon-gold');
+      if (goldIcon && ASSETS.icons.gold) goldIcon.src = ASSETS.icons.gold;
+      const gemIcon = document.getElementById('hud-icon-gem');
+      if (gemIcon && ASSETS.icons.gem) gemIcon.src = ASSETS.icons.gem;
+      document.querySelectorAll('.nav-painted-icon[data-icon]').forEach(img => {
+        const key = img.dataset.icon;
+        if (ASSETS.icons[key]) img.src = ASSETS.icons[key];
+      });
+    }
+
+    // Mount hand-painted AAA Gothic stone/forged-iron UI frame sprites onto CSS variables
+    const appRoot = document.getElementById('dnd-lobby-app');
+    if (appRoot && ASSETS.ui) {
+      const uiMap = {
+        '--ui-monolith': ASSETS.ui.monolith,
+        '--ui-banner-party': ASSETS.ui.bannerParty,
+        '--ui-banner-idle': ASSETS.ui.bannerIdle,
+        '--ui-obsidian-tex': ASSETS.ui.obsidianTex,
+        '--ui-frame-9slice': ASSETS.ui.frame9,
+        '--ui-btn-crimson': ASSETS.ui.btnCrimson,
+        '--ui-arch': ASSETS.ui.arch,
+        '--ui-arch-active': ASSETS.ui.archActive,
+        '--ui-plaque-profile': ASSETS.ui.plaqueProfile
+      };
+      Object.entries(uiMap).forEach(([varName, dataUri]) => {
+        if (dataUri) appRoot.style.setProperty(varName, `url("${dataUri}")`);
+      });
+    }
+
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
       if (saved && saved.nickname) {
@@ -398,7 +462,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.15';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.18';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -557,6 +621,25 @@ window.Abyss.Lobby.App = (function () {
     return off;
   }
 
+  function getTavernBgTransform(cw, ch) {
+    const imgW = 1280, imgH = 720;
+    const scale = Math.max(cw / imgW, ch / imgH);
+    const drawW = imgW * scale;
+    const drawH = imgH * scale;
+    // On ultra-wide mobile landscape (aspect > 1.85), anchor near bottom (0.84) so ceiling beams crop gently
+    // while the FULL round oak table, map, and floor stay cleanly visible above the larger floating bottom dock
+    const aspect = cw / Math.max(1, ch);
+    const posY = aspect > 1.85 ? 0.84 : 0.5;
+    const offX = (cw - drawW) * 0.5;
+    const offY = (ch - drawH) * posY;
+    const bgImg = document.getElementById('tavern-bg-img');
+    if (bgImg) {
+      const targetPos = aspect > 1.85 ? '50% 84%' : '50% 50%';
+      if (bgImg.style.objectPosition !== targetPos) bgImg.style.objectPosition = targetPos;
+    }
+    return { scale, drawW, drawH, offX, offY, posY };
+  }
+
   function startAmbientLoop() {
     if (ambientRaf) return;
     const canvas = document.getElementById('lobby-ambient-canvas');
@@ -580,12 +663,7 @@ window.Abyss.Lobby.App = (function () {
       const layoutChanged = (cw !== lastLayoutW || ch !== lastLayoutH);
 
       // Update hero seats & candle layout immediately whenever viewport dimensions change
-      const imgW = 1280, imgH = 720;
-      const scale = Math.max(cw / imgW, ch / imgH);
-      const drawW = imgW * scale;
-      const drawH = imgH * scale;
-      const offX = (cw - drawW) * 0.5;
-      const offY = (ch - drawH) * 0.5;
+      const { scale, drawW, drawH, offX, offY } = getTavernBgTransform(cw, ch);
 
       const sx = (nx) => offX + nx * drawW;
       const sy = (ny) => offY + ny * drawH;
@@ -595,8 +673,8 @@ window.Abyss.Lobby.App = (function () {
         lastLayoutH = ch;
         layoutTableSeats(cw, ch);
         if (candleEl) {
-          candleEl.style.left = `${sx(0.582)}px`;
-          candleEl.style.top = `${sy(0.544)}px`;
+          candleEl.style.left = `${sx(0.542)}px`;
+          candleEl.style.top = `${sy(0.562)}px`;
         }
       }
 
@@ -621,14 +699,14 @@ window.Abyss.Lobby.App = (function () {
       // 1. Quiet winter snowfall clipped neatly inside the left arched leaded window
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(sx(0.194), sy(0.578));
-      ctx.lineTo(sx(0.194), sy(0.320));
-      ctx.ellipse(sx(0.242), sy(0.320), 0.048 * drawW, 0.105 * drawH, 0, Math.PI, 0, false);
-      ctx.lineTo(sx(0.290), sy(0.578));
+      ctx.moveTo(sx(0.196), sy(0.568));
+      ctx.lineTo(sx(0.196), sy(0.315));
+      ctx.ellipse(sx(0.240), sy(0.315), 0.044 * drawW, 0.095 * drawH, 0, Math.PI, 0, false);
+      ctx.lineTo(sx(0.284), sy(0.568));
       ctx.closePath();
       ctx.clip();
 
-      const winL = sx(0.194), winT = sy(0.215), winW = 0.096 * drawW, winH = 0.365 * drawH;
+      const winL = sx(0.196), winT = sy(0.220), winW = 0.088 * drawW, winH = 0.348 * drawH;
       const snowScale = Math.max(0.75, scale * 0.9);
       ctx.fillStyle = 'rgb(222, 236, 255)';
       for (let i = 0; i < snowFlakes.length; i++) {
@@ -649,8 +727,8 @@ window.Abyss.Lobby.App = (function () {
 
       // 2. Warm chiaroscuro candle glow (pre-baked radial stamp, zero per-frame createRadialGradient)
       const flames = [
-        [0.426, 0.157, 26], [0.471, 0.136, 30], [0.536, 0.128, 30], [0.573, 0.157, 26],
-        [0.582, 0.544, 48], [0.765, 0.655, 115]
+        [0.426, 0.155, 22], [0.466, 0.125, 26], [0.536, 0.125, 26], [0.573, 0.155, 22],
+        [0.542, 0.562, 42], [0.768, 0.655, 105]
       ];
       const tSec = now * 0.0024;
       for (let i = 0; i < flames.length; i++) {
@@ -670,9 +748,9 @@ window.Abyss.Lobby.App = (function () {
         em.life += dt * 0.30;
         em.y -= em.vy * dt;
         em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
-        if (em.life >= 1 || em.y < 0.47) {
+        if (em.life >= 1 || em.y < 0.48) {
           em.life = 0;
-          em.x = 0.72 + Math.random() * 0.095;
+          em.x = 0.72 + Math.random() * 0.09;
           em.y = 0.69 + Math.random() * 0.05;
         }
         ctx.globalAlpha = Math.sin(em.life * Math.PI) * 0.82;
@@ -693,11 +771,98 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
-  // ===== NATURAL SEATED IDLE MOTION DIRECTOR (Blink, Subtle Glance, Periodic Equipment Maintenance) =====
+  // ===== NATURAL SEATED IDLE MOTION DIRECTOR (Player + All Round-Table Party Mates) =====
+  function stopPartyIdleDirectors() {
+    partyIdleTimers.forEach(id => clearTimeout(id));
+    partyIdleTimers = [];
+  }
+
   function stopCharIdleDirector() {
     if (idleBlinkTimer) { clearTimeout(idleBlinkTimer); idleBlinkTimer = null; }
     if (idleHeadTimer) { clearTimeout(idleHeadTimer); idleHeadTimer = null; }
     if (idleGearTimer) { clearTimeout(idleGearTimer); idleGearTimer = null; }
+    stopPartyIdleDirectors();
+  }
+
+  function startPartyIdleDirectors() {
+    stopPartyIdleDirectors();
+    if (currentScreenId !== 'screen-lobby' || !document.body.classList.contains('in-lobby')) return;
+    const stage = document.getElementById('lobby-party-stage');
+    if (!stage) return;
+    const seats = Array.from(stage.querySelectorAll('.lobby-party-seat'));
+    if (seats.length === 0) return;
+
+    const track = (fn, ms) => {
+      const id = setTimeout(() => {
+        const idx = partyIdleTimers.indexOf(id);
+        if (idx >= 0) partyIdleTimers.splice(idx, 1);
+        fn();
+      }, ms);
+      partyIdleTimers.push(id);
+    };
+
+    seats.forEach((seatEl, seatIdx) => {
+      let altToggle = (seatIdx % 2 === 1);
+      const getSvg = () => (seatEl.isConnected ? seatEl.querySelector('svg.hero-rig') : null);
+      const canAnimate = () => !document.hidden && currentScreenId === 'screen-lobby' && (!state || state.activeTab === 'lobby');
+
+      function blinkLoop() {
+        track(() => {
+          const svg = getSvg();
+          if (!svg) return;
+          if (canAnimate()) {
+            svg.classList.add('is-blinking');
+            track(() => {
+              if (svg.isConnected) svg.classList.remove('is-blinking');
+              blinkLoop();
+            }, 140);
+          } else {
+            blinkLoop();
+          }
+        }, 2600 + seatIdx * 650 + Math.random() * 3200);
+      }
+
+      function glanceLoop() {
+        track(() => {
+          const svg = getSvg();
+          if (!svg) return;
+          if (canAnimate() && !svg.classList.contains('do-gear-check') && !svg.classList.contains('do-gear-alt')) {
+            const dir = Math.random() < 0.5 ? 'head-tilt-l' : 'head-tilt-r';
+            svg.classList.remove('head-tilt-l', 'head-tilt-r');
+            svg.classList.add(dir);
+            track(() => {
+              if (svg.isConnected) svg.classList.remove('head-tilt-l', 'head-tilt-r');
+            }, 1500 + Math.random() * 1300);
+          }
+          glanceLoop();
+        }, 3200 + seatIdx * 900 + Math.random() * 3400);
+      }
+
+      function gearLoop(initialMs) {
+        track(() => {
+          const svg = getSvg();
+          if (!svg) return;
+          if (canAnimate()) {
+            svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
+            void svg.getBoundingClientRect();
+            const hasAlt = svg.classList.contains('hero-ranger') || svg.classList.contains('hero-rogue');
+            const clsName = (hasAlt && altToggle) ? 'do-gear-alt' : 'do-gear-check';
+            altToggle = !altToggle;
+            svg.classList.add(clsName);
+            track(() => {
+              if (svg.isConnected) svg.classList.remove(clsName);
+              gearLoop(5200 + Math.random() * 4000);
+            }, 2600);
+          } else {
+            gearLoop(3200 + Math.random() * 2000);
+          }
+        }, initialMs);
+      }
+
+      blinkLoop();
+      glanceLoop();
+      gearLoop(850 + seatIdx * 900 + Math.random() * 450);
+    });
   }
 
   function startCharIdleDirector(containerId, playInitialGesture) {
@@ -714,17 +879,21 @@ window.Abyss.Lobby.App = (function () {
       idleBlinkTimer = setTimeout(() => {
         const svg = getRigSvg();
         if (!svg) return;
-        svg.classList.add('is-blinking');
-        setTimeout(() => {
-          svg.classList.remove('is-blinking');
-          if (Math.random() < 0.24) {
-            setTimeout(() => {
-              svg.classList.add('is-blinking');
-              setTimeout(() => svg.classList.remove('is-blinking'), 130);
-            }, 170);
-          }
+        if (!document.hidden && (!state || state.activeTab === 'lobby' || containerId === 'create-char-rig')) {
+          svg.classList.add('is-blinking');
+          setTimeout(() => {
+            svg.classList.remove('is-blinking');
+            if (Math.random() < 0.24) {
+              setTimeout(() => {
+                svg.classList.add('is-blinking');
+                setTimeout(() => svg.classList.remove('is-blinking'), 130);
+              }, 170);
+            }
+            scheduleBlink();
+          }, 140);
+        } else {
           scheduleBlink();
-        }, 140);
+        }
       }, delay);
     }
 
@@ -734,13 +903,15 @@ window.Abyss.Lobby.App = (function () {
       idleHeadTimer = setTimeout(() => {
         const svg = getRigSvg();
         if (!svg) return;
-        if (!svg.classList.contains('do-gear-check') && !svg.classList.contains('do-gear-alt')) {
-          const dir = Math.random() < 0.5 ? 'head-tilt-l' : 'head-tilt-r';
-          svg.classList.remove('head-tilt-l', 'head-tilt-r');
-          svg.classList.add(dir);
-          setTimeout(() => {
+        if (!document.hidden && (!state || state.activeTab === 'lobby' || containerId === 'create-char-rig')) {
+          if (!svg.classList.contains('do-gear-check') && !svg.classList.contains('do-gear-alt')) {
+            const dir = Math.random() < 0.5 ? 'head-tilt-l' : 'head-tilt-r';
             svg.classList.remove('head-tilt-l', 'head-tilt-r');
-          }, 1600 + Math.random() * 1400);
+            svg.classList.add(dir);
+            setTimeout(() => {
+              svg.classList.remove('head-tilt-l', 'head-tilt-r');
+            }, 1600 + Math.random() * 1400);
+          }
         }
         scheduleHeadGlance();
       }, delay);
@@ -750,6 +921,10 @@ window.Abyss.Lobby.App = (function () {
     function triggerGearGesture() {
       const svg = getRigSvg();
       if (!svg) return;
+      if (document.hidden || (containerId === 'lobby-char-rig' && state && state.activeTab !== 'lobby')) {
+        scheduleNextGear(3200);
+        return;
+      }
       svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
       void svg.getBoundingClientRect();
 
@@ -771,6 +946,9 @@ window.Abyss.Lobby.App = (function () {
     scheduleBlink();
     scheduleHeadGlance();
     scheduleNextGear(playInitialGesture ? 1400 : (4500 + Math.random() * 2500));
+    if (containerId === 'lobby-char-rig') {
+      startPartyIdleDirectors();
+    }
   }
 
 
@@ -1177,26 +1355,49 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
+  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션 (광각 원탁 기준 · 자연스러운 안쪽 시선/각도):
   const TABLE_SEAT_LAYOUTS = {
     1: [
-      { nx: 0.435, ny: 0.735, h: 0.315, z: 4 }
+      { nx: 0.415, ny: 0.672, h: 0.270, z: 4, flip: false, lean: 1.4 }
     ],
     2: [
-      { nx: 0.375, ny: 0.742, h: 0.290, z: 5 },
-      { nx: 0.525, ny: 0.732, h: 0.275, z: 3 }
+      { nx: 0.376, ny: 0.672, h: 0.252, z: 4, flip: false, lean: 2.0 },
+      { nx: 0.506, ny: 0.678, h: 0.254, z: 5, flip: true, lean: 2.2 }
     ],
     3: [
-      { nx: 0.435, ny: 0.750, h: 0.280, z: 5 },
-      { nx: 0.305, ny: 0.730, h: 0.258, z: 3 },
-      { nx: 0.565, ny: 0.730, h: 0.258, z: 3 }
+      { nx: 0.440, ny: 0.654, h: 0.236, z: 3, flip: false, lean: 1.0 },
+      { nx: 0.336, ny: 0.696, h: 0.250, z: 5, flip: false, lean: 2.6 },
+      { nx: 0.556, ny: 0.692, h: 0.248, z: 5, flip: true, lean: 2.6 }
     ],
     4: [
-      { nx: 0.375, ny: 0.756, h: 0.268, z: 5 },
-      { nx: 0.505, ny: 0.752, h: 0.262, z: 4 },
-      { nx: 0.265, ny: 0.728, h: 0.242, z: 2 },
-      { nx: 0.618, ny: 0.728, h: 0.242, z: 2 }
+      { nx: 0.406, ny: 0.660, h: 0.232, z: 3, flip: false, lean: 1.2 },
+      { nx: 0.496, ny: 0.660, h: 0.230, z: 3, flip: true, lean: 1.2 },
+      { nx: 0.312, ny: 0.708, h: 0.250, z: 5, flip: false, lean: 2.8 },
+      { nx: 0.584, ny: 0.702, h: 0.244, z: 5, flip: true, lean: 2.6 }
     ]
   };
+
+  const HERO_QUOTES = {
+    fighter: ['지도 경로 확인 끝.', '선봉은 내가 맡지.', '방패 점검 완료!'],
+    ranger: ['화살은 충분해.', '저 구석 함정 조심해.', '뒤는 내가 지킬게.'],
+    wizard: ['보스 방이 여기군.', '마력 충전 완료.', '비전 결계 준비됐어.'],
+    rogue: ['보물 상자부터 털자.', '문 따는 건 맡겨.', '기습 각은 완벽해.']
+  };
+
+  function triggerSeatSpeech(anchorEl, classId) {
+    if (!anchorEl) return;
+    const bubble = anchorEl.querySelector('.hero-speech');
+    if (!bubble) return;
+    const pool = HERO_QUOTES[classId] || HERO_QUOTES.fighter;
+    const line = pool[Math.floor(Math.random() * pool.length)];
+    bubble.textContent = line;
+    bubble.classList.remove('hidden');
+    if (bubble._timer) clearTimeout(bubble._timer);
+    bubble._timer = setTimeout(() => {
+      bubble.classList.add('hidden');
+      bubble._timer = null;
+    }, 2200);
+  }
 
   function getPartyCount() {
     return 1 + ((state && state.party) ? state.party.length : 0);
@@ -1216,12 +1417,7 @@ window.Abyss.Lobby.App = (function () {
     const ch = chOverride || (canvas && canvas.clientHeight) || window.innerHeight;
     if (!cw || !ch) return;
 
-    const imgW = 1280, imgH = 720;
-    const scale = Math.max(cw / imgW, ch / imgH);
-    const drawW = imgW * scale;
-    const drawH = imgH * scale;
-    const offX = (cw - drawW) * 0.5;
-    const offY = (ch - drawH) * 0.5;
+    const { drawW, drawH, offX, offY } = getTavernBgTransform(cw, ch);
 
     const sx = (nx) => offX + nx * drawW;
     const sy = (ny) => offY + ny * drawH;
@@ -1240,9 +1436,16 @@ window.Abyss.Lobby.App = (function () {
         frame.style.height = `${fh}px`;
         frame.style.width = `${Math.round(fh * 1.26)}px`;
       }
+      const rig = anchorEl.querySelector('.lobby-char-rig');
+      if (rig) {
+        const deg = seat.lean || 0;
+        rig.style.transform = seat.flip
+          ? `scaleX(-1) rotate(${deg}deg)`
+          : `rotate(${deg}deg)`;
+      }
     };
 
-    const heroAnchor = document.querySelector('.lobby-stage > .lobby-character-anchor');
+    const heroAnchor = document.getElementById('lobby-player-seat') || document.querySelector('.lobby-stage > .lobby-character-anchor');
     applySeat(heroAnchor, seats[0]);
 
     const partyStage = document.getElementById('lobby-party-stage');
@@ -1255,7 +1458,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function renderPartyStage() {
-    const { ASSETS, DATA, Panels } = getDeps();
+    const { ASSETS, DATA, sfx, Panels } = getDeps();
     const party = (state && state.party) ? state.party : [];
     const total = 1 + party.length;
     const locked = !!(state && (state.isSearching || state.isEnteringDungeon));
@@ -1282,7 +1485,8 @@ window.Abyss.Lobby.App = (function () {
       const cls = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
       const svgRaw = decodeSvgDataUri(ASSETS.classes[cls.id]);
       return `
-        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}">
+        <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}" data-cls="${cls.id}">
+          <div class="hero-speech hidden"></div>
           <div class="lobby-char-nametag party-mate-tag">
             <span class="cls-dot" style="background:${cls.accent};"></span>
             <span>${cls.name}</span>
@@ -1296,7 +1500,16 @@ window.Abyss.Lobby.App = (function () {
       `;
     }).join('');
 
+    stage.querySelectorAll('.lobby-party-seat').forEach(el => {
+      bindReliableTap(el, () => {
+        if (state.activeTab !== 'lobby') return;
+        sfx.click();
+        triggerSeatSpeech(el, el.dataset.cls);
+      });
+    });
+
     layoutTableSeats();
+    startPartyIdleDirectors();
   }
 
   function updateQueueModeUI() {
@@ -1459,7 +1672,14 @@ window.Abyss.Lobby.App = (function () {
 
     document.getElementById('hud-gold').textContent = state.gold.toLocaleString();
     document.getElementById('hud-gem').textContent = state.gem.toLocaleString();
-    document.getElementById('mail-dot').classList.toggle('hidden', state.mailClaimed);
+    const hasMailNotif = !state.mailClaimed;
+    const hasFriendNotif = !!(state.friendRequests && state.friendRequests.length > 0);
+    const mailDot = document.getElementById('mail-dot');
+    if (mailDot) mailDot.classList.toggle('hidden', !hasMailNotif);
+    const friendsDot = document.getElementById('friends-dot');
+    if (friendsDot) friendsDot.classList.toggle('hidden', !hasFriendNotif);
+    const menuDot = document.getElementById('menu-dot');
+    if (menuDot) menuDot.classList.toggle('hidden', !(hasMailNotif || hasFriendNotif));
     const pn = window.Abyss && window.Abyss.Data && window.Abyss.Data.PatchNotes;
     const patchVerEl = document.getElementById('lobby-patch-ver');
     const patchDotEl = document.getElementById('lobby-patch-dot');
@@ -1700,18 +1920,50 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
+  function triggerLobbyReturnFade() {
+    const chatBox = document.getElementById('lobby-mini-chat');
+    if (chatBox) {
+      chatBox.classList.remove('chat-return-fade');
+      void chatBox.offsetWidth;
+      chatBox.classList.add('chat-return-fade');
+      if (chatBox._fadeTimer) clearTimeout(chatBox._fadeTimer);
+      chatBox._fadeTimer = setTimeout(() => {
+        chatBox.classList.remove('chat-return-fade');
+        chatBox._fadeTimer = null;
+      }, 420);
+      requestAnimationFrame(scrollChatToBottom);
+    }
+    const matchCard = document.getElementById('match-card');
+    if (matchCard) {
+      matchCard.classList.remove('card-return-fade');
+      void matchCard.offsetWidth;
+      matchCard.classList.add('card-return-fade');
+      if (matchCard._fadeTimer) clearTimeout(matchCard._fadeTimer);
+      matchCard._fadeTimer = setTimeout(() => {
+        matchCard.classList.remove('card-return-fade');
+        matchCard._fadeTimer = null;
+      }, 360);
+    }
+  }
+
   function updateNavTabs() {
     const isSubtab = state.activeTab !== 'lobby';
+    const lobbyScreen = document.getElementById('screen-lobby');
+    const wasSubtab = !!(lobbyScreen && lobbyScreen.classList.contains('in-subtab'));
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       tab.classList.toggle('active', tab.dataset.tab === state.activeTab);
     });
     const titleEl = document.getElementById('top-center-title');
     if (titleEl) titleEl.textContent = TAB_TITLES[state.activeTab] || '로비';
     document.getElementById('lobby-main-controls').classList.toggle('hidden', isSubtab);
-    const lobbyScreen = document.getElementById('screen-lobby');
+    const subtabBackdrop = document.getElementById('subtab-backdrop');
+    if (subtabBackdrop) subtabBackdrop.classList.toggle('hidden', !isSubtab);
     if (lobbyScreen) lobbyScreen.classList.toggle('in-subtab', isSubtab);
     const profileSwitchBtn = document.getElementById('btn-profile-switch');
     if (profileSwitchBtn) profileSwitchBtn.disabled = isSubtab;
+    if (wasSubtab && !isSubtab) {
+      triggerLobbyReturnFade();
+    }
   }
 
   const panelActions = {
@@ -1858,6 +2110,74 @@ window.Abyss.Lobby.App = (function () {
       updateLobbyUI();
       showToast('우편 보상 +500G 수령');
     },
+    addFriend(nick) {
+      const { sfx } = getDeps();
+      const clean = String(nick || '').trim();
+      if (clean.length < 2) {
+        sfx.cancel();
+        showToast('닉네임은 2자 이상 입력해 주세요.');
+        return false;
+      }
+      if (clean === (state.nickname || '').trim()) {
+        sfx.cancel();
+        showToast('본인은 추가할 수 없습니다.');
+        return false;
+      }
+      if ((state.friends || []).some(f => f.nick === clean)) {
+        sfx.cancel();
+        showToast('이미 등록된 친구입니다.');
+        return false;
+      }
+      const pool = ['fighter', 'ranger', 'wizard', 'rogue'];
+      const clsId = pool[Math.floor(Math.random() * pool.length)];
+      state.friends.unshift({
+        id: 'fr_' + Date.now(),
+        nick: clean,
+        classId: clsId,
+        level: Math.max(1, state.level + Math.floor(Math.random() * 5)),
+        online: true,
+        status: '선술집 대기 중'
+      });
+      sfx.confirm();
+      updateLobbyUI();
+      showToast(`${clean}님을 친구로 추가했습니다.`);
+      return true;
+    },
+    removeFriend(id) {
+      const idx = (state.friends || []).findIndex(f => f.id === id);
+      if (idx < 0) return;
+      const removed = state.friends.splice(idx, 1)[0];
+      updateLobbyUI();
+      showToast(`${removed.nick}님을 친구에서 삭제했습니다.`);
+    },
+    acceptFriendRequest(id) {
+      const { sfx } = getDeps();
+      const idx = (state.friendRequests || []).findIndex(r => r.id === id);
+      if (idx < 0) return;
+      const req = state.friendRequests.splice(idx, 1)[0];
+      if (!(state.friends || []).some(f => f.nick === req.nick)) {
+        state.friends.unshift({
+          id: 'fr_' + Date.now(),
+          nick: req.nick,
+          classId: req.classId,
+          level: req.level,
+          online: true,
+          status: '방금 친구가 됨'
+        });
+      }
+      sfx.confirm();
+      updateLobbyUI();
+      showToast(`${req.nick}님과 친구가 되었습니다.`);
+    },
+    declineFriendRequest(id) {
+      const { sfx } = getDeps();
+      const idx = (state.friendRequests || []).findIndex(r => r.id === id);
+      if (idx < 0) return;
+      const req = state.friendRequests.splice(idx, 1)[0];
+      sfx.cancel();
+      updateLobbyUI();
+      showToast(`${req.nick}님의 요청을 거절했습니다.`);
+    },
     enterFullscreen() {
       userDisabledFullscreen = false;
       requestFullscreenAndLandscape();
@@ -1871,6 +2191,7 @@ window.Abyss.Lobby.App = (function () {
     },
     logout() {
       markIntentionalFsExit();
+      closeTopMenu();
       cancelSearch(true);
       state.party = [];
       state.queueMode = 'solo';
@@ -1884,6 +2205,7 @@ window.Abyss.Lobby.App = (function () {
 
     bindReliableTap(document.getElementById('btn-profile-switch'), () => {
       if (state.activeTab !== 'lobby') return;
+      closeTopMenu();
       sfx.click();
       panelActions.openCharSwitch();
     });
@@ -1891,6 +2213,7 @@ window.Abyss.Lobby.App = (function () {
     const partyOpenBtn = document.getElementById('btn-party-open');
     if (partyOpenBtn) {
       bindReliableTap(partyOpenBtn, () => {
+        closeTopMenu();
         if (state.isSearching || state.isEnteringDungeon) {
           sfx.cancel();
           showToast('매칭 중에는 파티를 변경할 수 없습니다.');
@@ -1910,12 +2233,14 @@ window.Abyss.Lobby.App = (function () {
 
     document.querySelectorAll('#queue-mode-toggle .mode-seg-btn').forEach(btn => {
       bindReliableTap(btn, () => {
+        closeTopMenu();
         setQueueMode(btn.dataset.mode);
       });
     });
 
     const openPlaySelector = () => {
       if (state.isSearching || state.isEnteringDungeon) return;
+      closeTopMenu();
       sfx.click();
       if (state.queueMode === 'guild_raid') {
         Panels.openGuildRaidModal(state, panelActions);
@@ -1926,6 +2251,7 @@ window.Abyss.Lobby.App = (function () {
     bindReliableTap(document.getElementById('match-dungeon-preview'), openPlaySelector);
 
     bindReliableTap(document.getElementById('btn-match-action'), () => {
+      closeTopMenu();
       if (state.isSearching) {
         cancelSearch(false);
       } else if (state.queueMode === 'guild_raid') {
@@ -1936,10 +2262,31 @@ window.Abyss.Lobby.App = (function () {
       }
     });
 
+    const playerSeat = document.getElementById('lobby-player-seat');
+    if (playerSeat) {
+      bindReliableTap(playerSeat, () => {
+        if (state.activeTab !== 'lobby') return;
+        closeTopMenu();
+        sfx.click();
+        triggerSeatSpeech(playerSeat, state.classId || 'fighter');
+      });
+    }
+
+    const subtabBackdrop = document.getElementById('subtab-backdrop');
+    if (subtabBackdrop) {
+      bindReliableTap(subtabBackdrop, () => {
+        if (state.activeTab === 'lobby') return;
+        closeTopMenu();
+        sfx.tab();
+        panelActions.openTab('lobby');
+      });
+    }
+
     document.querySelectorAll('#dnd-lobby-app .nav-tab').forEach(tab => {
       bindReliableTap(tab, () => {
-        const next = tab.dataset.tab;
-        if (next === state.activeTab) return;
+        closeTopMenu();
+        const clicked = tab.dataset.tab;
+        const next = (clicked === state.activeTab) ? 'lobby' : clicked;
         collapseLobbyChat();
         sfx.tab();
         state.activeTab = next;
@@ -1948,18 +2295,45 @@ window.Abyss.Lobby.App = (function () {
       });
     });
 
+    const topMenuBtn = document.getElementById('btn-top-menu');
+    if (topMenuBtn) {
+      bindReliableTap(topMenuBtn, () => {
+        sfx.click();
+        toggleTopMenu();
+      });
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!isTopMenuOpen()) return;
+      const wrap = document.querySelector('.top-menu-wrap');
+      if (wrap && !wrap.contains(e.target)) {
+        closeTopMenu();
+      }
+    });
+
     bindReliableTap(document.getElementById('btn-mail'), () => {
+      closeTopMenu();
       sfx.click();
       Panels.openMailModal(state, panelActions);
     });
+    const friendsBtn = document.getElementById('btn-friends');
+    if (friendsBtn) {
+      bindReliableTap(friendsBtn, () => {
+        closeTopMenu();
+        sfx.click();
+        Panels.openFriendsModal(state, panelActions);
+      });
+    }
     const patchBtn = document.getElementById('btn-lobby-patchnotes');
     if (patchBtn) {
       bindReliableTap(patchBtn, () => {
+        closeTopMenu();
         sfx.click();
         Panels.openPatchNotesModal();
       });
     }
     bindReliableTap(document.getElementById('btn-settings'), () => {
+      closeTopMenu();
       sfx.click();
       Panels.openSettingsModal(state, panelActions);
     });
@@ -2175,6 +2549,8 @@ window.Abyss.Lobby.App = (function () {
       chatBlurResetTimer = null;
     }
     resetChatKeyboardLayout();
+    const lobbyScreen = document.getElementById('screen-lobby');
+    if (lobbyScreen) lobbyScreen.classList.remove('chat-is-expanded');
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
     chatBox.classList.remove('expanded');
@@ -2199,6 +2575,8 @@ window.Abyss.Lobby.App = (function () {
   function expandLobbyChat(forceSchedule) {
     const chatBox = document.getElementById('lobby-mini-chat');
     if (!chatBox) return;
+    const lobbyScreen = document.getElementById('screen-lobby');
+    if (lobbyScreen) lobbyScreen.classList.add('chat-is-expanded');
     if (!chatBox.classList.contains('expanded')) {
       chatBox.classList.add('expanded');
       requestAnimationFrame(scrollChatToBottom);

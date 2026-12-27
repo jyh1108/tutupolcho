@@ -20,39 +20,39 @@ body {
 }
 
 #dnd-lobby-app {
-  --bg-deep: #0a090d;
-  --panel-bg: rgba(20, 18, 24, 0.93);
-  --panel-solid: #17151c;
-  --panel-elev: #221f29;
-  --panel-hover: #2d2836;
-  --border-main: #4a414d;
-  --border-light: #70626f;
-  --border-dark: #09080c;
+  --bg-deep: #0b0908;
+  --panel-bg: rgba(21, 17, 14, 0.95);
+  --panel-solid: #181310;
+  --panel-elev: #251e19;
+  --panel-hover: #332922;
+  --border-main: #665035;
+  --border-light: #a8844c;
+  --border-dark: #0a0806;
 
-  --accent-gold: #d9a64c;
-  --accent-gold-hover: #ebb960;
-  --accent-gold-lip: #8f6420;
-  --accent-danger: #dc2626;
-  --accent-danger-hover: #ef4444;
-  --accent-danger-lip: #7f1d1d;
-  --accent-cyan: #38bdf8;
-  --accent-green: #22c55e;
+  --accent-gold: #d9a84e;
+  --accent-gold-hover: #efc068;
+  --accent-gold-lip: #7a541a;
+  --accent-danger: #9e242b;
+  --accent-danger-hover: #bd3038;
+  --accent-danger-lip: #4d0e13;
+  --accent-cyan: #7db4d4;
+  --accent-green: #7ebf90;
 
-  --text-main: #f1f5f9;
-  --text-sub: #94a3b8;
-  --text-muted: #64748b;
+  --text-main: #f6ecd7;
+  --text-sub: #c2b094;
+  --text-muted: #8a7a64;
 
-  --grade-common: #94a3b8;
-  --grade-uncommon: #22c55e;
-  --grade-rare: #38bdf8;
-  --grade-epic: #a855f7;
-  --grade-legendary: #f5b82e;
-  --grade-mythic: #ff4769;
+  --grade-common: #9c9284;
+  --grade-uncommon: #68b07a;
+  --grade-rare: #6ba8d6;
+  --grade-epic: #a978d4;
+  --grade-legendary: #e8b44c;
+  --grade-mythic: #e05a6d;
 
-  --radius-sm: 4px;
-  --radius-md: 7px;
-  --radius-lg: 10px;
-  --shadow-arcade: 0 4px 0 rgba(8, 12, 18, 0.85), 0 8px 20px rgba(0, 0, 0, 0.45);
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --shadow-arcade: 0 4px 0 rgba(8, 6, 5, 0.9), 0 10px 24px rgba(0, 0, 0, 0.65);
   --font-main: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
 
   position: fixed;
@@ -130,68 +130,88 @@ body {
   to { opacity: 1; }
 }
 
-/* Reusable Flat Arcade Buttons */
+/* Reusable Forged Black-Iron & Antique-Gold Dark-Fantasy Buttons */
 #dnd-lobby-app .btn-arcade {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 10px 16px;
-  background: var(--panel-elev);
-  border: 2px solid var(--border-main);
+  background:
+    linear-gradient(180deg, rgba(54, 44, 35, 0.88) 0%, rgba(24, 19, 15, 0.96) 100%),
+    var(--ui-obsidian-tex) center / 128px repeat;
+  border: 1.6px solid #7d613b;
   border-radius: var(--radius-md);
-  color: var(--text-main);
-  font-weight: 700;
+  color: #f4e4c4;
+  font-weight: 800;
   font-size: 14px;
-  letter-spacing: -0.01em;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 3px 0 var(--border-dark);
-  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow:
+    inset 0 0 0 1px rgba(10, 8, 6, 0.78),
+    inset 0 1px 0 rgba(250, 222, 162, 0.2),
+    0 3px 0 #0c0907,
+    0 5px 12px rgba(0, 0, 0, 0.52);
+  transition: transform 0.08s ease, background 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
 }
 
 #dnd-lobby-app .btn-arcade:hover {
-  background: var(--panel-hover);
-  border-color: var(--border-light);
+  background:
+    linear-gradient(180deg, rgba(72, 58, 44, 0.92) 0%, rgba(32, 25, 20, 0.98) 100%),
+    var(--ui-obsidian-tex) center / 128px repeat;
+  border-color: #c99d4f;
 }
 
 #dnd-lobby-app .btn-arcade:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 1px 0 var(--border-dark);
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.14), 0 1px 0 #0c0907;
 }
 
 #dnd-lobby-app .btn-gold {
-  background: var(--accent-gold);
-  border-color: #f0cb7a;
-  color: #11161f;
+  background: linear-gradient(180deg, #b8873c 0%, #865c20 62%, #634114 100%);
+  border: 1.8px solid #f0cb78;
+  color: #fff7e2;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
   font-weight: 900;
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), 0 4px 0 var(--accent-gold-lip), 0 6px 14px rgba(0,0,0,0.45);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.88);
+  box-shadow:
+    inset 0 0 0 1px rgba(38, 22, 6, 0.72),
+    inset 0 1px 0 rgba(255, 240, 194, 0.48),
+    0 3px 0 #261606,
+    0 6px 14px rgba(0, 0, 0, 0.62);
 }
 
 #dnd-lobby-app .btn-gold:hover {
-  background: var(--accent-gold-hover);
+  background: linear-gradient(180deg, #ca9848 0%, #966826 62%, #734d19 100%);
   border-color: #fae0a2;
 }
 
 #dnd-lobby-app .btn-gold:active {
-  transform: translateY(2px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 0 var(--accent-gold-lip);
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.3), 0 1.5px 0 #261606;
 }
 
 #dnd-lobby-app .btn-danger {
-  background: var(--accent-danger);
-  border-color: #f87171;
-  color: #ffffff;
+  background: linear-gradient(180deg, #98242b 0%, #631319 65%, #4a0c11 100%);
+  border: 1.6px solid #d4807a;
+  color: #fff0ed;
   font-weight: 800;
-  box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), 0 4px 0 var(--accent-danger-lip), 0 6px 14px rgba(0,0,0,0.45);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.88);
+  box-shadow:
+    inset 0 0 0 1px rgba(32, 6, 9, 0.75),
+    inset 0 1px 0 rgba(255, 200, 190, 0.28),
+    0 3px 0 #24070a,
+    0 6px 14px rgba(0, 0, 0, 0.56);
 }
 
 #dnd-lobby-app .btn-danger:hover {
-  background: var(--accent-danger-hover);
-  border-color: #fca5a5;
+  background: linear-gradient(180deg, #b02b34 0%, #751820 65%, #591016 100%);
+  border-color: #ebb0a8;
 }
 
 #dnd-lobby-app .btn-danger:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 var(--accent-danger-lip);
+  transform: translateY(1.5px);
+  box-shadow: 0 1.5px 0 #24070a;
 }
 
 /* Toast notifications (centered above bottom bar, never covering patchnotes or character) */

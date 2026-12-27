@@ -15,6 +15,7 @@ window.Abyss.Lobby.App = (function () {
   let ambientRaf = null;
   let snowFlakes = [];
   let embers = [];
+  let dustMotes = [];
   let mountedLobbyClass = null;
   let idleBlinkTimer = null;
   let idleHeadTimer = null;
@@ -62,13 +63,25 @@ window.Abyss.Lobby.App = (function () {
     }
   }
 
-  function mountRigSvg(containerId, classId) {
+  function buildHeroMarkup(classId, seatIdx) {
     const { ASSETS } = getDeps();
+    const uri = ASSETS && ASSETS.classes ? ASSETS.classes[classId] : '';
+    if (!uri) return '';
+    if (uri.indexOf('image/svg+xml') !== -1) {
+      return decodeSvgDataUri(uri);
+    }
+    const idx = typeof seatIdx === 'number' ? seatIdx : 0;
+    const delay = (-idx * 1.15).toFixed(2);
+    const dur = (4.1 + (idx % 3) * 0.48).toFixed(2);
+    return `<div class="hero-rig hero-painted hero-${classId}" data-cls="${classId}" style="--breath-delay:${delay}s;--breath-dur:${dur}s;"><img class="hero-painted-img" src="${uri}" alt="${classId}" /><span class="hero-rim-sheen" aria-hidden="true"></span></div>`;
+  }
+
+  function mountRigSvg(containerId, classId) {
     const wrap = document.getElementById(containerId);
     if (!wrap) return false;
-    const raw = decodeSvgDataUri(ASSETS.classes[classId]);
-    wrap.innerHTML = raw || '';
-    return !!raw;
+    const html = buildHeroMarkup(classId, 0);
+    wrap.innerHTML = html || '';
+    return !!html;
   }
 
   function clearRigContainer(containerId) {
@@ -462,11 +475,21 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.18';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.19';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
     if (cornerVer) cornerVer.textContent = appVer;
+
+    // Unlock crackling hearth & dark-fantasy tavern BGM on first user gesture inside lobby
+    const unlockAmbience = () => {
+      const { sfx } = getDeps();
+      if (sfx && sfx.enabled && sfx.startAmbience && document.body.classList.contains('in-lobby') && currentScreenId === 'screen-lobby') {
+        sfx.startAmbience();
+      }
+    };
+    document.addEventListener('pointerdown', unlockAmbience, { passive: true });
+    document.addEventListener('keydown', unlockAmbience, { passive: true });
 
     const loginNote = document.querySelector('#screen-login .login-footnote');
     if (loginNote) {
@@ -494,6 +517,9 @@ window.Abyss.Lobby.App = (function () {
         if (currentScreenId === 'screen-lobby') {
           startAmbientLoop();
           startCharIdleDirector('lobby-char-rig', false);
+          if (getDeps().sfx && getDeps().sfx.enabled && getDeps().sfx.startAmbience) {
+            getDeps().sfx.startAmbience();
+          }
         } else if (currentScreenId === 'screen-create') {
           startCharIdleDirector('create-char-rig', false);
         }
@@ -505,7 +531,7 @@ window.Abyss.Lobby.App = (function () {
 
   // ===== SCREEN TRANSITIONS =====
   function showScreen(id) {
-    const { Panels } = getDeps();
+    const { Panels, sfx } = getDeps();
     if (Panels && typeof Panels.closeModal === 'function') {
       Panels.closeModal();
     }
@@ -522,7 +548,7 @@ window.Abyss.Lobby.App = (function () {
       clearRigContainer('create-char-rig');
       const lobbyWrap = document.getElementById('lobby-char-rig');
       const activeCid = (state && state.classId) || 'fighter';
-      if (lobbyWrap && (mountedLobbyClass !== activeCid || !lobbyWrap.querySelector('svg.hero-rig'))) {
+      if (lobbyWrap && (mountedLobbyClass !== activeCid || !lobbyWrap.querySelector('.hero-rig'))) {
         if (mountRigSvg('lobby-char-rig', activeCid)) {
           mountedLobbyClass = activeCid;
         }
@@ -530,12 +556,13 @@ window.Abyss.Lobby.App = (function () {
       renderPartyStage();
       startAmbientLoop();
       startCharIdleDirector('lobby-char-rig', true);
+      if (sfx && sfx.enabled && sfx.startAmbience) sfx.startAmbience();
     } else if (id === 'screen-create' && document.body.classList.contains('in-lobby')) {
       clearRigContainer('lobby-char-rig');
       clearRigContainer('lobby-party-stage');
       mountedLobbyClass = null;
       const createWrap = document.getElementById('create-char-rig');
-      if (createWrap && !createWrap.querySelector('svg.hero-rig')) {
+      if (createWrap && !createWrap.querySelector('.hero-rig')) {
         mountRigSvg('create-char-rig', (state && state.selectedCreateClass) || 'fighter');
       }
       stopAmbientLoop();
@@ -547,6 +574,7 @@ window.Abyss.Lobby.App = (function () {
       mountedLobbyClass = null;
       stopAmbientLoop();
       stopCharIdleDirector();
+      if (sfx && sfx.stopAmbience) sfx.stopAmbience();
     }
   }
 
@@ -583,7 +611,7 @@ window.Abyss.Lobby.App = (function () {
     }, 2400);
   }
 
-  // ===== REAL-TIME AMBIENT CANVAS (Window Snow + Subtle Hearth Embers) =====
+  // ===== REAL-TIME AMBIENT CANVAS (Window Snow + Glowing Hearth Embers + Moonbeam Dust) =====
   function initAmbientParticles() {
     snowFlakes = Array.from({ length: 28 }, () => ({
       x: Math.random(),
@@ -593,17 +621,27 @@ window.Abyss.Lobby.App = (function () {
       vx: -0.012 + Math.random() * 0.024,
       a: 0.45 + Math.random() * 0.5
     }));
-    embers = Array.from({ length: 16 }, () => ({
-      x: 0.72 + Math.random() * 0.14,
-      y: 0.52 + Math.random() * 0.22,
-      r: 1.0 + Math.random() * 1.8,
-      vy: 0.03 + Math.random() * 0.055,
+    embers = Array.from({ length: 22 }, () => ({
+      x: 0.70 + Math.random() * 0.14,
+      y: 0.50 + Math.random() * 0.24,
+      r: 1.8 + Math.random() * 2.6,
+      vy: 0.032 + Math.random() * 0.068,
+      vx: -0.008 + Math.random() * 0.016,
       sway: Math.random() * Math.PI * 2,
       life: Math.random()
+    }));
+    dustMotes = Array.from({ length: 12 }, () => ({
+      x: 0.21 + Math.random() * 0.36,
+      y: 0.28 + Math.random() * 0.38,
+      r: 0.9 + Math.random() * 1.4,
+      vx: 0.004 + Math.random() * 0.007,
+      vy: -0.003 + Math.random() * 0.006,
+      phase: Math.random() * Math.PI * 2
     }));
   }
 
   let lobbyCandleGlowStamp = null;
+  let lobbyEmberStamp = null;
 
   function getLobbyCandleGlowStamp() {
     if (lobbyCandleGlowStamp) return lobbyCandleGlowStamp;
@@ -618,6 +656,23 @@ window.Abyss.Lobby.App = (function () {
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
     lobbyCandleGlowStamp = off;
+    return off;
+  }
+
+  function getLobbyEmberStamp() {
+    if (lobbyEmberStamp) return lobbyEmberStamp;
+    const off = document.createElement('canvas');
+    off.width = 32;
+    off.height = 32;
+    const g = off.getContext('2d');
+    const grad = g.createRadialGradient(16, 16, 0.8, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255, 250, 220, 0.98)');
+    grad.addColorStop(0.28, 'rgba(255, 186, 68, 0.85)');
+    grad.addColorStop(0.62, 'rgba(232, 86, 20, 0.32)');
+    grad.addColorStop(1, 'rgba(210, 48, 8, 0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 32);
+    lobbyEmberStamp = off;
     return off;
   }
 
@@ -648,6 +703,7 @@ window.Abyss.Lobby.App = (function () {
     const candleEl = document.querySelector('.candle-flicker');
     const modalBackdrop = document.getElementById('modal-backdrop');
     const glowStamp = getLobbyCandleGlowStamp();
+    const emberStamp = getLobbyEmberStamp();
     const AMBIENT_MIN_FRAME_MS = 41; // ~24fps: 로비 눈/촛불/불티 체감 유지 + 모바일 GPU 부하 75~80% 절감
     let lastLayoutW = 0;
     let lastLayoutH = 0;
@@ -728,7 +784,7 @@ window.Abyss.Lobby.App = (function () {
       // 2. Warm chiaroscuro candle glow (pre-baked radial stamp, zero per-frame createRadialGradient)
       const flames = [
         [0.426, 0.155, 22], [0.466, 0.125, 26], [0.536, 0.125, 26], [0.573, 0.155, 22],
-        [0.542, 0.562, 42], [0.768, 0.655, 105]
+        [0.542, 0.562, 42], [0.768, 0.655, 108]
       ];
       const tSec = now * 0.0024;
       for (let i = 0; i < flames.length; i++) {
@@ -736,27 +792,43 @@ window.Abyss.Lobby.App = (function () {
         const bx = sx(flames[i][0]);
         const by = sy(flames[i][1]);
         const rad = (flames[i][2] * (0.85 + 0.22 * pulse)) * scale;
-        ctx.globalAlpha = (i === 5 ? 0.58 : 1.0) * pulse;
+        ctx.globalAlpha = (i === 5 ? 0.60 : 1.0) * pulse;
         ctx.drawImage(glowStamp, bx - rad, by - rad, rad * 2, rad * 2);
       }
 
-      // 3. Slow drifting warm hearth embers rising inside the right stone fireplace
-      const emberScale = Math.max(0.7, scale);
-      ctx.fillStyle = 'rgb(255, 178, 72)';
+      // 3. Subtle cool moonbeam dust motes drifting across the candlelit tavern air
+      const dustScale = Math.max(0.75, scale);
+      ctx.fillStyle = 'rgb(248, 228, 186)';
+      for (let i = 0; i < dustMotes.length; i++) {
+        const dm = dustMotes[i];
+        dm.x += dm.vx * dt;
+        dm.y += (dm.vy + Math.sin(tSec * 0.8 + dm.phase) * 0.004) * dt;
+        if (dm.x > 0.62) { dm.x = 0.20; dm.y = 0.26 + Math.random() * 0.38; }
+        if (dm.y < 0.20) dm.y = 0.66;
+        if (dm.y > 0.68) dm.y = 0.22;
+        const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(tSec * 1.4 + dm.phase));
+        ctx.globalAlpha = 0.24 * twinkle;
+        ctx.beginPath();
+        ctx.arc(sx(dm.x), sy(dm.y), dm.r * dustScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 4. Glowing rising fireplace embers (pre-baked radial ember stamp for rich AAA warmth)
+      const emberScale = Math.max(0.85, scale * 1.25);
       for (let i = 0; i < embers.length; i++) {
         const em = embers[i];
-        em.life += dt * 0.30;
+        em.life += dt * 0.28;
         em.y -= em.vy * dt;
-        em.x += Math.sin(tSec * 2.2 + em.sway) * 0.005 * dt;
-        if (em.life >= 1 || em.y < 0.48) {
+        em.x += (em.vx + Math.sin(tSec * 2.4 + em.sway) * 0.011) * dt;
+        if (em.life >= 1 || em.y < 0.38) {
           em.life = 0;
-          em.x = 0.72 + Math.random() * 0.09;
-          em.y = 0.69 + Math.random() * 0.05;
+          em.x = 0.70 + Math.random() * 0.11;
+          em.y = 0.68 + Math.random() * 0.07;
         }
-        ctx.globalAlpha = Math.sin(em.life * Math.PI) * 0.82;
-        ctx.beginPath();
-        ctx.arc(sx(em.x), sy(em.y), em.r * emberScale, 0, Math.PI * 2);
-        ctx.fill();
+        const flicker = 0.68 + 0.32 * Math.sin(tSec * 6.5 + em.sway);
+        const rad = em.r * 3.1 * emberScale * (1.15 - em.life * 0.45);
+        ctx.globalAlpha = Math.sin(em.life * Math.PI) * 0.92 * flicker;
+        ctx.drawImage(emberStamp, sx(em.x) - rad, sy(em.y) - rad, rad * 2, rad * 2);
       }
       ctx.globalAlpha = 1;
     }
@@ -803,7 +875,7 @@ window.Abyss.Lobby.App = (function () {
 
     seats.forEach((seatEl, seatIdx) => {
       let altToggle = (seatIdx % 2 === 1);
-      const getSvg = () => (seatEl.isConnected ? seatEl.querySelector('svg.hero-rig') : null);
+      const getSvg = () => (seatEl.isConnected ? seatEl.querySelector('.hero-rig') : null);
       const canAnimate = () => !document.hidden && currentScreenId === 'screen-lobby' && (!state || state.activeTab === 'lobby');
 
       function blinkLoop() {
@@ -870,7 +942,7 @@ window.Abyss.Lobby.App = (function () {
 
     function getRigSvg() {
       const wrap = document.getElementById(containerId);
-      return wrap ? wrap.querySelector('svg.hero-rig') : null;
+      return wrap ? wrap.querySelector('.hero-rig') : null;
     }
 
     // 1. Natural human blink rhythm (every 2.8s ~ 5.6s, occasional double blink)
@@ -1289,7 +1361,7 @@ window.Abyss.Lobby.App = (function () {
     listEl.innerHTML = DATA.CLASSES.map(c => `
       <button type="button" class="class-option ${c.id === state.selectedCreateClass ? 'selected' : ''}" data-cid="${c.id}">
         <div class="class-opt-thumb">
-          <img src="${ASSETS.classes[c.id]}" alt="${c.name}">
+          <img src="${(ASSETS.portraits && ASSETS.portraits[c.id]) || ASSETS.classes[c.id]}" alt="${c.name}">
         </div>
         <div class="class-opt-meta">
           <strong>${c.name}</strong>
@@ -1355,25 +1427,25 @@ window.Abyss.Lobby.App = (function () {
     showScreen('screen-lobby');
   }
 
-  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션 (광각 원탁 기준 · 자연스러운 안쪽 시선/각도):
+  // 학익진(鶴翼陣) 원탁 지도 작전회의 포메이션 (v12.19 유화풍 영웅 4종 · 자연스러운 안쪽 시선/각도):
   const TABLE_SEAT_LAYOUTS = {
     1: [
-      { nx: 0.415, ny: 0.672, h: 0.270, z: 4, flip: false, lean: 1.4 }
+      { nx: 0.448, ny: 0.678, h: 0.305, z: 4, flip: false, lean: 0.8 }
     ],
     2: [
-      { nx: 0.376, ny: 0.672, h: 0.252, z: 4, flip: false, lean: 2.0 },
-      { nx: 0.506, ny: 0.678, h: 0.254, z: 5, flip: true, lean: 2.2 }
+      { nx: 0.382, ny: 0.678, h: 0.290, z: 4, flip: false, lean: 1.4 },
+      { nx: 0.514, ny: 0.680, h: 0.292, z: 5, flip: true, lean: 1.4 }
     ],
     3: [
-      { nx: 0.440, ny: 0.654, h: 0.236, z: 3, flip: false, lean: 1.0 },
-      { nx: 0.336, ny: 0.696, h: 0.250, z: 5, flip: false, lean: 2.6 },
-      { nx: 0.556, ny: 0.692, h: 0.248, z: 5, flip: true, lean: 2.6 }
+      { nx: 0.448, ny: 0.660, h: 0.275, z: 3, flip: false, lean: 0.6 },
+      { nx: 0.336, ny: 0.692, h: 0.284, z: 5, flip: false, lean: 1.6 },
+      { nx: 0.558, ny: 0.688, h: 0.282, z: 5, flip: true, lean: 1.6 }
     ],
     4: [
-      { nx: 0.406, ny: 0.660, h: 0.232, z: 3, flip: false, lean: 1.2 },
-      { nx: 0.496, ny: 0.660, h: 0.230, z: 3, flip: true, lean: 1.2 },
-      { nx: 0.312, ny: 0.708, h: 0.250, z: 5, flip: false, lean: 2.8 },
-      { nx: 0.584, ny: 0.702, h: 0.244, z: 5, flip: true, lean: 2.6 }
+      { nx: 0.402, ny: 0.664, h: 0.268, z: 3, flip: false, lean: 0.8 },
+      { nx: 0.498, ny: 0.664, h: 0.268, z: 3, flip: true, lean: 0.8 },
+      { nx: 0.308, ny: 0.694, h: 0.282, z: 5, flip: false, lean: 1.8 },
+      { nx: 0.598, ny: 0.688, h: 0.280, z: 5, flip: true, lean: 1.6 }
     ]
   };
 
@@ -1458,7 +1530,7 @@ window.Abyss.Lobby.App = (function () {
   }
 
   function renderPartyStage() {
-    const { ASSETS, DATA, sfx, Panels } = getDeps();
+    const { DATA, sfx, Panels } = getDeps();
     const party = (state && state.party) ? state.party : [];
     const total = 1 + party.length;
     const locked = !!(state && (state.isSearching || state.isEnteringDungeon));
@@ -1483,7 +1555,7 @@ window.Abyss.Lobby.App = (function () {
     const esc = Panels && Panels.escapeHtml ? Panels.escapeHtml : (s => String(s));
     stage.innerHTML = party.slice(0, 3).map((m, idx) => {
       const cls = DATA.CLASSES.find(c => c.id === m.classId) || DATA.CLASSES[0];
-      const svgRaw = decodeSvgDataUri(ASSETS.classes[cls.id]);
+      const heroHtml = buildHeroMarkup(cls.id, idx + 1);
       return `
         <div class="lobby-character-anchor lobby-party-seat" data-seat="${idx + 1}" data-cls="${cls.id}">
           <div class="hero-speech hidden"></div>
@@ -1494,7 +1566,7 @@ window.Abyss.Lobby.App = (function () {
             <span>${esc(m.nick)}</span>
           </div>
           <div class="lobby-char-frame">
-            <div class="lobby-char-rig">${svgRaw || ''}</div>
+            <div class="lobby-char-rig">${heroHtml || ''}</div>
           </div>
         </div>
       `;
@@ -1653,11 +1725,11 @@ window.Abyss.Lobby.App = (function () {
     const { ASSETS, DATA } = getDeps();
     const cls = DATA.CLASSES.find(c => c.id === state.classId) || DATA.CLASSES[0];
 
-    document.getElementById('hud-profile-img').src = ASSETS.classes[cls.id];
+    document.getElementById('hud-profile-img').src = (ASSETS.portraits && ASSETS.portraits[cls.id]) || ASSETS.classes[cls.id];
     document.getElementById('hud-lvl-class').textContent = `LV.${state.level} ${cls.name}`;
     document.getElementById('hud-nick').textContent = state.nickname || '모험가';
     const lobbyRigWrap = document.getElementById('lobby-char-rig');
-    if (lobbyRigWrap && (mountedLobbyClass !== cls.id || !lobbyRigWrap.querySelector('svg.hero-rig'))) {
+    if (lobbyRigWrap && (mountedLobbyClass !== cls.id || !lobbyRigWrap.querySelector('.hero-rig'))) {
       clearRigContainer('create-char-rig');
       if (mountRigSvg('lobby-char-rig', cls.id)) {
         mountedLobbyClass = cls.id;
@@ -1816,6 +1888,8 @@ window.Abyss.Lobby.App = (function () {
     cancelSearch(true);
     stopAmbientLoop();
     stopCharIdleDirector();
+    const { sfx } = getDeps();
+    if (sfx && sfx.stopAmbience) sfx.stopAmbience();
     clearRigContainer('create-char-rig');
     clearRigContainer('lobby-char-rig');
     clearRigContainer('lobby-party-stage');

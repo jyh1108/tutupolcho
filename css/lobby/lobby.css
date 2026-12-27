@@ -195,7 +195,7 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
   100%    { opacity: 0; }
 }
 
-/* --- RANGER: Gesture 1 (Adjust feathered hat brim) / Gesture 2 (Check bowstring) --- */
+/* --- RANGER: Clean anchored shoulder/bow motion (zero shoulder detach!) --- */
 .hero-ranger.do-gear-check .rig-arm-l {
   animation: rangerHatAdjust 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
 }
@@ -203,14 +203,12 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
   animation: rangerHeadNod 2.3s cubic-bezier(0.4, 0, 0.24, 1) forwards;
 }
 @keyframes rangerHatAdjust {
-  0%   { transform: rotate(0deg) translate(0px, 0px); }
-  32%  { transform: rotate(42deg) translate(16px, -32px); }
-  58%  { transform: rotate(37deg) translate(14px, -28px); }
-  100% { transform: rotate(0deg) translate(0px, 0px); }
+  0%, 100% { transform: rotate(0deg); }
+  36%, 60% { transform: rotate(12deg); }
 }
 @keyframes rangerHeadNod {
   0%, 100% { transform: rotate(0deg); }
-  34%, 62% { transform: rotate(-3.8deg); }
+  34%, 62% { transform: rotate(-3.2deg); }
 }
 
 .hero-ranger.do-gear-alt .rig-arm-r {
@@ -219,17 +217,13 @@ body:not(.in-lobby) .hero-wizard .rig-astrolabe-ring,
 .hero-ranger.do-gear-alt .rig-weapon-fg {
   animation: rangerBowTilt 2.1s cubic-bezier(0.4, 0, 0.24, 1) forwards;
 }
-.hero-ranger.do-gear-alt .rig-glint {
-  animation: softGearGlint 2.1s ease-in-out forwards;
-}
 @keyframes rangerBowCheck {
-  0%, 100% { transform: rotate(0deg) translate(0px, 0px); }
-  35%      { transform: rotate(-12deg) translate(-8px, -4px); }
-  62%      { transform: rotate(-5deg) translate(-3px, -1px); }
+  0%, 100% { transform: rotate(0deg); }
+  38%, 62% { transform: rotate(-4.5deg); }
 }
 @keyframes rangerBowTilt {
   0%, 100% { transform: rotate(0deg); }
-  40%      { transform: rotate(2.6deg); }
+  38%, 62% { transform: rotate(-2.2deg); }
 }
 
 /* --- WIZARD: Adjust astrolabe staff & briefly raise left hand with arcane spark --- */
@@ -4247,6 +4241,322 @@ body:not(.in-lobby) .cta-sheen,
     height: 25px;
   }
 }
+
+/* =========================================================================
+   v12.19 AAA OIL-PAINTED HEROES + LIVE2D BREATHING + GENUINE v2 UI FRAMES
+   - Zero clipped weapons/feathers (.lobby-char-frame overflow: visible)
+   - Smooth staggered chest breathing, poise tilt, weapon rim-sheen glint
+   - Exact portrait seating inside hand-painted iron shield bezel (plaque_profile v2)
+   - Hand-painted Diablo cathedral arch medallions (v2) & dragon-wing crimson CTA (v2)
+   ========================================================================= */
+
+/* 1. Zero-clip Hero Stage & Soft Oak-Table Seated Mask */
+.lobby-character-anchor .lobby-char-frame {
+  overflow: visible !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  filter: drop-shadow(0 10px 14px rgba(6, 4, 2, 0.8));
+}
+
+.lobby-char-rig {
+  height: 112%;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0.45) 95%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0.45) 95%, transparent 100%);
+}
+
+/* Painted Hero Live2D-Style Breathing & Subtle Poise Motion (GPU-only, zero joint break!) */
+.hero-rig.hero-painted {
+  position: relative;
+  height: 100%;
+  width: auto;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: 50% 94%;
+  animation: heroLiveBreath var(--breath-dur, 4.2s) ease-in-out var(--breath-delay, 0s) infinite;
+  transition: transform 0.85s cubic-bezier(0.36, 0.08, 0.24, 1);
+}
+
+.hero-painted-img {
+  height: 100%;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.create-char-rig {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.create-pedestal {
+  background: radial-gradient(ellipse at center, rgba(240, 186, 98, 0.16) 0%, rgba(10, 7, 5, 0.72) 60%, transparent 100%) !important;
+  border: 1px solid rgba(196, 152, 82, 0.24) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.75) !important;
+}
+
+.create-char-rig .hero-rig.hero-painted {
+  height: 92%;
+  filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.85));
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0.45) 94%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 84%, rgba(0, 0, 0, 0.45) 94%, transparent 100%);
+}
+
+@keyframes heroLiveBreath {
+  0%, 100% { transform: scale(1, 1) rotate(0deg); }
+  50%      { transform: scale(1.007, 1.017) rotate(0.35deg); }
+}
+
+/* Subtle gaze/poise shifts triggered by idle director */
+.hero-rig.hero-painted.head-tilt-l .hero-painted-img {
+  transform: rotate(-1.35deg) translateX(-1px);
+}
+.hero-rig.hero-painted.head-tilt-r .hero-painted-img {
+  transform: rotate(1.35deg) translateX(1px);
+}
+.hero-rig.hero-painted .hero-painted-img {
+  transform-origin: 50% 92%;
+  transition: transform 0.9s cubic-bezier(0.34, 0.08, 0.24, 1), filter 0.6s ease;
+}
+
+/* Deliberate ready-stance inhale + warm candlelight armor/blade shimmer */
+.hero-rig.hero-painted.do-gear-check .hero-painted-img,
+.hero-rig.hero-painted.do-gear-alt .hero-painted-img {
+  animation: heroReadyStance 2.4s cubic-bezier(0.4, 0, 0.24, 1) forwards;
+}
+
+@keyframes heroReadyStance {
+  0%, 100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+  36%      { transform: scale(1.022, 1.028) rotate(-1.1deg); filter: brightness(1.09) contrast(1.03); }
+  66%      { transform: scale(1.016, 1.02) rotate(0.6deg); filter: brightness(1.05); }
+}
+
+/* Subtle golden candlelight rim-pulse sheen across armor/weapon during gear check */
+.hero-rim-sheen {
+  position: absolute;
+  inset: 6% 10%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 62% 38%, rgba(255, 226, 152, 0.34) 0%, rgba(255, 192, 92, 0.08) 46%, transparent 72%);
+  mix-blend-mode: screen;
+}
+
+.hero-rig.hero-painted.hero-wizard .hero-rim-sheen {
+  background: radial-gradient(circle at 78% 46%, rgba(125, 224, 255, 0.44) 0%, rgba(96, 185, 255, 0.13) 34%, transparent 62%);
+  opacity: 0.55;
+  animation: wizardCrystalPulse 3.2s ease-in-out infinite;
+}
+
+.hero-rig.hero-painted.do-gear-check .hero-rim-sheen,
+.hero-rig.hero-painted.do-gear-alt .hero-rim-sheen {
+  animation: heroRimFlash 2.2s ease-in-out forwards;
+}
+
+@keyframes wizardCrystalPulse {
+  0%, 100% { opacity: 0.36; transform: scale(0.96); }
+  50%      { opacity: 0.78; transform: scale(1.08); }
+}
+
+@keyframes heroRimFlash {
+  0%, 15%  { opacity: 0; }
+  45%      { opacity: 0.72; }
+  100%     { opacity: 0; }
+}
+
+/* Pause painted hero CSS animations cleanly in background / subtabs / dungeon */
+body:not(.in-lobby) .hero-rig.hero-painted,
+body:not(.in-lobby) .hero-rim-sheen,
+#screen-lobby.in-subtab .hero-rig.hero-painted,
+#screen-lobby.in-subtab .hero-rim-sheen {
+  animation-play-state: paused !important;
+}
+
+/* 2. Hand-Painted v2 Shield-Socket Hero Nameplate (plaque_profile.webp 460x151 -> 3.05:1 exact!) */
+#dnd-lobby-app button.profile-card {
+  position: relative;
+  width: 238px;
+  min-width: 238px;
+  height: 78px;
+  padding: 0 22px 0 78px !important;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--ui-plaque-profile) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.86));
+}
+
+#dnd-lobby-app button.profile-card .profile-emblem {
+  position: absolute;
+  left: 11.4%;
+  top: 17%;
+  width: 14.8%;
+  height: 66%;
+  padding: 0;
+  border: none !important;
+  background: #14100d !important;
+  border-radius: 50% / 42% !important;
+  overflow: hidden;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.88) !important;
+}
+
+#dnd-lobby-app button.profile-card .profile-emblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+
+#dnd-lobby-app button.profile-card .profile-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+#dnd-lobby-app button.profile-card .profile-lvl {
+  font-size: 10.5px;
+  line-height: 1.15;
+}
+
+#dnd-lobby-app button.profile-card .profile-nick {
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+#dnd-lobby-app button.profile-card .btn-switch-char {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+#screen-lobby.in-subtab button.profile-card {
+  width: 190px;
+  min-width: 190px;
+  height: 62px;
+  padding: 0 17px 0 62px !important;
+}
+
+/* Close-up shield portraits inside Class create list & Class sub-tab */
+#dnd-lobby-app .class-opt-thumb img,
+#dnd-lobby-app .class-portrait-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  border-radius: 3px;
+}
+
+/* 3. Hand-Painted v2 Dragon-Wing Crimson CTA Blade (btn_crimson_cta.webp 440x111) */
+#dnd-lobby-app .lobby-middle .btn-match-action {
+  min-height: 60px;
+  padding: 11px 28px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 4. Hand-Painted v2 Diablo Cathedral Arch Medallion Dock (arch_medallion.webp 200x300) */
+.bottom-tabs {
+  gap: 7px;
+  padding: 0 12px 5px;
+}
+
+#dnd-lobby-app .nav-tab {
+  min-width: 78px;
+  height: 102px;
+  padding: 25px 6px 10px;
+  gap: 2px;
+  font-size: 11.5px;
+}
+
+#dnd-lobby-app .nav-tab .nav-painted-icon {
+  width: 38px;
+  height: 38px;
+}
+
+#dnd-lobby-app #toast-container {
+  bottom: calc(118px + env(safe-area-inset-bottom));
+}
+
+/* Mobile Landscape Overrides for v12.19 Painted Heroes & v2 Frames (max-height: 460px) */
+@media (max-height: 460px) {
+  #dnd-lobby-app button.profile-card {
+    width: 192px;
+    min-width: 192px;
+    height: 63px;
+    padding: 0 17px 0 63px !important;
+    gap: 5px;
+  }
+  #dnd-lobby-app button.profile-card .profile-lvl {
+    font-size: 9px;
+  }
+  #dnd-lobby-app button.profile-card .profile-nick {
+    font-size: 13px;
+  }
+  #dnd-lobby-app button.profile-card .btn-switch-char {
+    width: 22px;
+    height: 22px;
+  }
+  #screen-lobby.in-subtab button.profile-card {
+    width: 158px;
+    min-width: 158px;
+    height: 52px;
+    padding: 0 14px 0 52px !important;
+  }
+  #dnd-lobby-app .lobby-middle .btn-match-action {
+    min-height: 46px;
+    padding: 6px 22px 5px;
+  }
+  .bottom-tabs {
+    gap: 5px;
+    padding: 0 9px 4px;
+  }
+  #dnd-lobby-app .nav-tab {
+    min-width: 62px;
+    height: 80px;
+    padding: 19px 4px 7px;
+    font-size: 10px;
+  }
+  #dnd-lobby-app .nav-tab .nav-painted-icon {
+    width: 30px;
+    height: 30px;
+  }
+  #dnd-lobby-app #toast-container {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 780px) {
+  #dnd-lobby-app .nav-tab {
+    min-width: 55px;
+  }
+}
+
+@media (max-height: 360px) {
+  #dnd-lobby-app .nav-tab {
+    min-width: 54px;
+    height: 66px;
+    padding: 15px 3px 5px;
+    font-size: 9px;
+  }
+  #dnd-lobby-app .nav-tab .nav-painted-icon {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 
 
 

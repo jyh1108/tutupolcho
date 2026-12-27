@@ -175,7 +175,7 @@ window.Abyss.Lobby.Panels = (function () {
             <div class="class-summary-card">
               <div class="class-summary-top">
                 <div class="class-portrait-frame">
-                  <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
+                  <img src="${(ASSETS.portraits && ASSETS.portraits[cls.id]) || ASSETS.classes[cls.id]}" alt="${cls.name}">
                 </div>
                 <div class="class-summary-meta">
                   <div class="class-summary-name">${cls.name}</div>
@@ -730,7 +730,10 @@ window.Abyss.Lobby.Panels = (function () {
         }
       }
       if (sfxBtn) sfxBtn.textContent = sfx.enabled ? 'ON' : 'OFF';
-      if (sfx.enabled) sfx.click();
+      if (sfx.enabled) {
+        sfx.click();
+        if (sfx.startAmbience && document.body.classList.contains('in-lobby')) sfx.startAmbience();
+      }
     }, true);
     bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
       sfx.click();

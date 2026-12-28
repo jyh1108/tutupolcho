@@ -65,20 +65,45 @@ window.Abyss.Lobby.App = (function () {
 
   function buildHeroMarkup(classId, seatIdx) {
     const { ASSETS } = getDeps();
+    const rig = ASSETS && ASSETS.heroRigs ? ASSETS.heroRigs[classId] : null;
+    const idx = typeof seatIdx === 'number' ? seatIdx : 0;
+    const delay = (-idx * 1.15).toFixed(2);
+    const dur = (4.1 + (idx % 3) * 0.45).toFixed(2);
+    const armDur = (4.9 + (idx % 3) * 0.58).toFixed(2);
+    const headDur = (6.4 + (idx % 2) * 0.85).toFixed(2);
+
+    if (rig && rig.parts && rig.parts.torso && rig.parts.head && rig.parts.arm_r) {
+      const origCss = (p) => (typeof p.ox === 'number') ? `transform-origin:${p.ox}% ${p.oy}%;` : '';
+      const boxStyle = (p) => `left:${p.l}%;top:${p.t}%;width:${p.w}%;height:${p.h}%;${origCss(p)}`;
+      const idleStyle = (p) => origCss(p);
+
+      const dualJoint = (key, p, innerHtml) => {
+        if (!p) return '';
+        return `<div class="l2d-joint l2d-${key}-dir" style="${boxStyle(p)}"><div class="l2d-idle l2d-${key}-idle" style="${idleStyle(p)}"><img class="l2d-part l2d-img" src="${p.src}" alt="" />${innerHtml || ''}</div></div>`;
+      };
+
+      const torso = rig.parts.torso;
+      const torsoImg = `<img class="l2d-part l2d-torso" src="${torso.src}" alt="${classId}" style="${boxStyle(torso)}" />`;
+
+      const eyesHtml = (rig.eyes || []).map((e) =>
+        `<span class="l2d-eye l2d-eye-${e.mode || 'lid'}" style="left:${e.l}%;top:${e.t}%;width:${e.w}%;height:${e.h}%;--eye-rot:${e.rot || 0}deg;--eye-col:${e.rgb || '#9e755e'};" aria-hidden="true"></span>`
+      ).join('');
+
+      const backBlock = dualJoint('back', rig.parts.back);
+      const armLBlock = dualJoint('arm-l', rig.parts.arm_l);
+      const headBlock = dualJoint('head', rig.parts.head, eyesHtml);
+      const armRBlock = dualJoint('arm-r', rig.parts.arm_r);
+      const orbBlock = rig.parts.orb
+        ? dualJoint('orb', rig.parts.orb, '<span class="l2d-orb-glow" aria-hidden="true"></span>')
+        : '';
+
+      return `<div class="hero-rig hero-painted hero-live2d hero-${classId}" data-cls="${classId}" style="aspect-ratio:${rig.w}/${rig.h};--breath-delay:${delay}s;--breath-dur:${dur}s;--arm-dur:${armDur}s;--head-dur:${headDur}s;"><div class="l2d-body">${backBlock}${torsoImg}${armLBlock}${headBlock}${armRBlock}${orbBlock}</div></div>`;
+    }
+
     const uri = ASSETS && ASSETS.classes ? ASSETS.classes[classId] : '';
     if (!uri) return '';
-    const idx = typeof seatIdx === 'number' ? seatIdx : 0;
-    const delay = (-idx * 1.37).toFixed(2);
-    const dur = (3.9 + (idx % 3) * 0.45).toFixed(2);
-    const armDur = (4.9 + (idx % 3) * 0.55).toFixed(2);
-    const headDur = (6.3 + (idx % 2) * 0.85).toFixed(2);
     if (uri.indexOf('image/svg+xml') !== -1) {
-      const svgRaw = decodeSvgDataUri(uri);
-      if (!svgRaw) return '';
-      return svgRaw.replace(
-        '<svg ',
-        `<svg style="--breath-delay:${delay}s;--breath-dur:${dur}s;--arm-dur:${armDur}s;--head-dur:${headDur}s;" `
-      );
+      return decodeSvgDataUri(uri);
     }
     return `<div class="hero-rig hero-painted hero-${classId}" data-cls="${classId}" style="--breath-delay:${delay}s;--breath-dur:${dur}s;"><img class="hero-painted-img" src="${uri}" alt="${classId}" /></div>`;
   }
@@ -457,7 +482,18 @@ window.Abyss.Lobby.App = (function () {
     const appRoot = document.getElementById('dnd-lobby-app');
     if (appRoot && ASSETS.ui) {
       const uiMap = {
+        '--ui-monolith': ASSETS.ui.monolith,
+        '--ui-banner-party': ASSETS.ui.bannerParty,
+        '--ui-banner-idle': ASSETS.ui.bannerIdle,
         '--ui-obsidian-tex': ASSETS.ui.obsidianTex,
+        '--ui-frame-9slice': ASSETS.ui.frame9,
+        '--ui-btn-crimson': ASSETS.ui.btnCrimson,
+        '--ui-arch': ASSETS.ui.arch,
+        '--ui-arch-active': ASSETS.ui.archActive,
+        '--ui-plaque-profile': ASSETS.ui.plaqueProfile,
+        '--ui-hud-pill': ASSETS.ui.hudPill,
+        '--ui-hud-bar-wide': ASSETS.ui.hudBarWide,
+        '--ui-menu-tray': ASSETS.ui.menuTray,
         '--ui-scroll-roller': ASSETS.ui.scrollRoller,
         '--ui-scroll-parchment': ASSETS.ui.scrollParchment
       };
@@ -476,7 +512,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.21';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.22';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -924,7 +960,7 @@ window.Abyss.Lobby.App = (function () {
             track(() => {
               if (svg.isConnected) svg.classList.remove(clsName);
               gearLoop(5200 + Math.random() * 4000);
-            }, 2600);
+            }, 1450);
           } else {
             gearLoop(3200 + Math.random() * 2000);
           }
@@ -989,7 +1025,7 @@ window.Abyss.Lobby.App = (function () {
       }, delay);
     }
 
-    // 3. Deliberate periodic equipment-maintenance gesture (stroke sword / adjust hat / bow / astrolabe / mask / stiletto)
+    // 3. Deliberate periodic equipment-maintenance gesture (smooth dual-wrapper GPU transition, zero reflow!)
     function triggerGearGesture() {
       const svg = getRigSvg();
       if (!svg) return;
@@ -1007,7 +1043,7 @@ window.Abyss.Lobby.App = (function () {
       setTimeout(() => {
         svg.classList.remove(clsName);
         scheduleNextGear(5800 + Math.random() * 3600);
-      }, 2700);
+      }, 1500);
     }
 
     function scheduleNextGear(ms) {

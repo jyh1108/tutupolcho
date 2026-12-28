@@ -65,43 +65,22 @@ window.Abyss.Lobby.App = (function () {
 
   function buildHeroMarkup(classId, seatIdx) {
     const { ASSETS } = getDeps();
-    const rig = ASSETS && ASSETS.heroRigs ? ASSETS.heroRigs[classId] : null;
-    const idx = typeof seatIdx === 'number' ? seatIdx : 0;
-    const delay = (-idx * 1.15).toFixed(2);
-    const dur = (3.9 + (idx % 3) * 0.45).toFixed(2);
-    const armDur = (4.8 + (idx % 3) * 0.62).toFixed(2);
-    const headDur = (6.1 + (idx % 2) * 0.85).toFixed(2);
-
-    if (rig && rig.parts && rig.parts.torso && rig.parts.head && rig.parts.arm_r) {
-      const pStyle = (p) => {
-        const orig = (typeof p.ox === 'number') ? `transform-origin:${p.ox}% ${p.oy}%;` : '';
-        return `left:${p.l}%;top:${p.t}%;width:${p.w}%;height:${p.h}%;${orig}`;
-      };
-      const pImg = (cls, p) => p
-        ? `<img class="l2d-part ${cls}" src="${p.src}" alt="" style="${pStyle(p)}" />`
-        : '';
-
-      const head = rig.parts.head;
-      const eyesHtml = (rig.eyes || []).map((e) =>
-        `<span class="l2d-eye l2d-eye-${e.mode || 'lid'}" style="left:${e.l}%;top:${e.t}%;width:${e.w}%;height:${e.h}%;--eye-rot:${e.rot || 0}deg;--eye-col:${e.rgb || '#9e755e'};" aria-hidden="true"></span>`
-      ).join('');
-
-      const headBlock = `<div class="l2d-head-wrap" style="${pStyle(head)}"><img class="l2d-part l2d-head-img" src="${head.src}" alt="${classId}" />${eyesHtml}</div>`;
-      const armR = rig.parts.arm_r;
-      const armRBlock = `<div class="l2d-arm-r-wrap" style="${pStyle(armR)}"><img class="l2d-part l2d-arm-r-img" src="${armR.src}" alt="" /></div>`;
-      const orbBlock = rig.parts.orb
-        ? `<div class="l2d-orb-wrap" style="${pStyle(rig.parts.orb)}"><img class="l2d-part l2d-orb-img" src="${rig.parts.orb.src}" alt="" /><span class="l2d-orb-glow" aria-hidden="true"></span></div>`
-        : '';
-
-      return `<div class="hero-rig hero-painted hero-live2d hero-${classId}" data-cls="${classId}" style="aspect-ratio:${rig.w}/${rig.h};--breath-delay:${delay}s;--breath-dur:${dur}s;--arm-dur:${armDur}s;--head-dur:${headDur}s;"><div class="l2d-body">${pImg('l2d-back', rig.parts.back)}${pImg('l2d-torso', rig.parts.torso)}${pImg('l2d-arm-l', rig.parts.arm_l)}${headBlock}${armRBlock}${orbBlock}</div><span class="hero-rim-sheen" aria-hidden="true"></span></div>`;
-    }
-
     const uri = ASSETS && ASSETS.classes ? ASSETS.classes[classId] : '';
     if (!uri) return '';
+    const idx = typeof seatIdx === 'number' ? seatIdx : 0;
+    const delay = (-idx * 1.37).toFixed(2);
+    const dur = (3.9 + (idx % 3) * 0.45).toFixed(2);
+    const armDur = (4.9 + (idx % 3) * 0.55).toFixed(2);
+    const headDur = (6.3 + (idx % 2) * 0.85).toFixed(2);
     if (uri.indexOf('image/svg+xml') !== -1) {
-      return decodeSvgDataUri(uri);
+      const svgRaw = decodeSvgDataUri(uri);
+      if (!svgRaw) return '';
+      return svgRaw.replace(
+        '<svg ',
+        `<svg style="--breath-delay:${delay}s;--breath-dur:${dur}s;--arm-dur:${armDur}s;--head-dur:${headDur}s;" `
+      );
     }
-    return `<div class="hero-rig hero-painted hero-${classId}" data-cls="${classId}" style="--breath-delay:${delay}s;--breath-dur:${dur}s;"><img class="hero-painted-img" src="${uri}" alt="${classId}" /><span class="hero-rim-sheen" aria-hidden="true"></span></div>`;
+    return `<div class="hero-rig hero-painted hero-${classId}" data-cls="${classId}" style="--breath-delay:${delay}s;--breath-dur:${dur}s;"><img class="hero-painted-img" src="${uri}" alt="${classId}" /></div>`;
   }
 
   function mountRigSvg(containerId, classId) {
@@ -478,18 +457,7 @@ window.Abyss.Lobby.App = (function () {
     const appRoot = document.getElementById('dnd-lobby-app');
     if (appRoot && ASSETS.ui) {
       const uiMap = {
-        '--ui-monolith': ASSETS.ui.monolith,
-        '--ui-banner-party': ASSETS.ui.bannerParty,
-        '--ui-banner-idle': ASSETS.ui.bannerIdle,
         '--ui-obsidian-tex': ASSETS.ui.obsidianTex,
-        '--ui-frame-9slice': ASSETS.ui.frame9,
-        '--ui-btn-crimson': ASSETS.ui.btnCrimson,
-        '--ui-arch': ASSETS.ui.arch,
-        '--ui-arch-active': ASSETS.ui.archActive,
-        '--ui-plaque-profile': ASSETS.ui.plaqueProfile,
-        '--ui-hud-pill': ASSETS.ui.hudPill,
-        '--ui-hud-bar-wide': ASSETS.ui.hudBarWide,
-        '--ui-menu-tray': ASSETS.ui.menuTray,
         '--ui-scroll-roller': ASSETS.ui.scrollRoller,
         '--ui-scroll-parchment': ASSETS.ui.scrollParchment
       };
@@ -508,7 +476,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.20';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.21';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -949,7 +917,6 @@ window.Abyss.Lobby.App = (function () {
           if (!svg) return;
           if (canAnimate()) {
             svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
-            void svg.getBoundingClientRect();
             const hasAlt = svg.classList.contains('hero-ranger') || svg.classList.contains('hero-rogue');
             const clsName = (hasAlt && altToggle) ? 'do-gear-alt' : 'do-gear-check';
             altToggle = !altToggle;
@@ -1031,7 +998,6 @@ window.Abyss.Lobby.App = (function () {
         return;
       }
       svg.classList.remove('head-tilt-l', 'head-tilt-r', 'do-gear-check', 'do-gear-alt');
-      void svg.getBoundingClientRect();
 
       const hasAlt = svg.classList.contains('hero-ranger') || svg.classList.contains('hero-rogue');
       const clsName = (hasAlt && gearAltToggle) ? 'do-gear-alt' : 'do-gear-check';

@@ -2521,13 +2521,14 @@
 }
 
 #dnd-lobby-app .scroll-parchment-sheet .sub-action-btn {
-  background: var(--ui-hud-pill) center / 100% 100% no-repeat !important;
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 5px 18px !important;
+  background: linear-gradient(180deg, rgba(42, 32, 24, 0.94) 0%, rgba(18, 13, 10, 0.98) 100%) !important;
+  border: 1.4px solid #c99d4f !important;
+  border-radius: 3px !important;
+  padding: 5px 14px !important;
   min-height: 30px;
   color: #fff2d2 !important;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+  box-shadow: inset 0 0 0 1px rgba(10, 8, 6, 0.85), 0 2px 6px rgba(0, 0, 0, 0.65) !important;
+  filter: none !important;
 }
 
 /* Antique Thin Bronze Scrollbars inside Parchment Scrolls & Modals (Zero Bright White OS Bars!) */
@@ -2550,15 +2551,15 @@
 /* 4. War-Map Scroll Upgrade for ALL Modals (Friends, Party, Dungeon Select, Mail, Settings, Patchnotes) */
 #dnd-lobby-app .modal-box {
   background:
-    radial-gradient(ellipse at 50% 45%, rgba(28, 19, 13, 0.18) 0%, rgba(10, 7, 5, 0.52) 100%),
+    radial-gradient(ellipse at 50% 45%, rgba(28, 19, 13, 0.14) 0%, rgba(10, 7, 5, 0.46) 100%),
     var(--ui-scroll-parchment) center / 100% 100% no-repeat !important;
   border: none !important;
   border-radius: 0 !important;
   padding: 8px 24px 10px !important;
   box-shadow:
-    inset 20px 0 22px -12px rgba(0, 0, 0, 0.88),
-    inset -20px 0 22px -12px rgba(0, 0, 0, 0.88),
-    0 22px 52px rgba(0, 0, 0, 0.94) !important;
+    inset 18px 0 20px -12px rgba(0, 0, 0, 0.84),
+    inset -18px 0 20px -12px rgba(0, 0, 0, 0.84),
+    0 18px 42px rgba(0, 0, 0, 0.88) !important;
   animation: modalScrollUnfurl 0.34s cubic-bezier(0.20, 0.96, 0.32, 1) forwards;
 }
 
@@ -2568,7 +2569,7 @@
   position: absolute;
   top: -16px;
   bottom: -16px;
-  width: 38px;
+  width: 34px;
   border: none !important;
   border-image: none !important;
   background: var(--ui-scroll-roller) center / 100% 100% no-repeat;
@@ -2577,17 +2578,17 @@
 }
 
 #dnd-lobby-app .modal-box::before {
-  left: -17px;
+  left: -15px;
   right: auto;
-  filter: drop-shadow(5px 8px 14px rgba(0, 0, 0, 0.92));
+  filter: none;
 }
 
 #dnd-lobby-app .modal-box::after {
-  right: -17px;
+  right: -15px;
   left: auto;
-  inset: -16px -17px -16px auto;
+  inset: -16px -15px -16px auto;
   transform: scaleX(-1);
-  filter: drop-shadow(-5px 8px 14px rgba(0, 0, 0, 0.92));
+  filter: none;
 }
 
 @keyframes modalScrollUnfurl {
@@ -2603,8 +2604,8 @@
 /* Mobile Landscape Sizing for War-Map Scroll Rollers & Sheet */
 @media (max-height: 480px) {
   #dnd-lobby-app .subtab-layer {
-    top: 52px;
-    bottom: 84px;
+    top: 46px;
+    bottom: 76px;
     width: min(860px, calc(100vw - 44px));
   }
   #dnd-lobby-app .scroll-parchment-sheet {
@@ -2613,29 +2614,29 @@
   #dnd-lobby-app .scroll-roller-track {
     top: -12px;
     bottom: -12px;
-    width: 32px;
+    width: 30px;
   }
   #dnd-lobby-app .scroll-roller-track-l {
-    left: -13px;
+    left: -12px;
   }
   #dnd-lobby-app .scroll-roller-track-r {
-    right: -13px;
+    right: -12px;
   }
   @keyframes rollerUnfurlLeft {
-    0%   { left: calc(46% - 13px); }
-    100% { left: -13px; }
+    0%   { left: calc(46% - 12px); }
+    100% { left: -12px; }
   }
   @keyframes rollerUnfurlRight {
-    0%   { right: calc(46% - 13px); }
-    100% { right: -13px; }
+    0%   { right: calc(46% - 12px); }
+    100% { right: -12px; }
   }
   @keyframes rollerSwitchLeft {
-    0%   { left: calc(16% - 13px); }
-    100% { left: -13px; }
+    0%   { left: calc(16% - 12px); }
+    100% { left: -12px; }
   }
   @keyframes rollerSwitchRight {
-    0%   { right: calc(16% - 13px); }
-    100% { right: -13px; }
+    0%   { right: calc(16% - 12px); }
+    100% { right: -12px; }
   }
   #dnd-lobby-app .modal-box {
     max-height: calc(100dvh - 34px);
@@ -2645,13 +2646,13 @@
   #dnd-lobby-app .modal-box::after {
     top: -12px;
     bottom: -12px;
-    width: 30px;
+    width: 28px;
   }
   #dnd-lobby-app .modal-box::before {
-    left: -13px;
+    left: -12px;
   }
   #dnd-lobby-app .modal-box::after {
-    inset: -12px -13px -12px auto;
+    inset: -12px -12px -12px auto;
   }
 }
 

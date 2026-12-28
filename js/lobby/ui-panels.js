@@ -75,21 +75,37 @@ window.Abyss.Lobby.Panels = (function () {
     rightWrap.appendChild(closeBtn);
     head.appendChild(rightWrap);
     bindPanelTap(closeBtn, () => {
-      sfx.tab();
+      if (sfx.scrollClose) sfx.scrollClose(); else sfx.tab();
       if (actions.openTab) actions.openTab('lobby');
     }, false);
   }
 
   function renderSubTab(tabId, state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
-    const layer = document.getElementById('subtab-layer');
+    const outer = document.getElementById('subtab-layer');
+    const layer = document.getElementById('subtab-sheet') || outer;
+    if (!outer) return;
     if (tabId === 'lobby') {
-      layer.classList.add('hidden');
+      outer.classList.add('hidden');
+      outer.classList.remove('is-unfurling', 'is-switching');
+      delete outer.dataset.scrollTab;
       layer.innerHTML = '';
       return;
     }
 
-    layer.classList.remove('hidden');
+    const wasHidden = outer.classList.contains('hidden');
+    const prevTab = outer.dataset.scrollTab || '';
+    outer.dataset.scrollTab = tabId;
+    outer.classList.remove('hidden');
+    if (wasHidden) {
+      outer.classList.remove('is-unfurling', 'is-switching');
+      void outer.offsetWidth;
+      outer.classList.add('is-unfurling');
+    } else if (prevTab && prevTab !== tabId) {
+      outer.classList.remove('is-unfurling', 'is-switching');
+      void outer.offsetWidth;
+      outer.classList.add('is-switching');
+    }
     try {
 
     if (tabId === 'stash') {

@@ -316,6 +316,37 @@ window.Abyss.Lobby.Sfx = (function () {
       noiseBurst(1150, 1.4, 0.045, 0.032);
       tone(235, 0.065, 'triangle', 0.042, 310, 0.01);
     },
+    // Ancient parchment war-map unfurling + carved wooden roller settle
+    scrollUnfurl() {
+      const c = ensure();
+      if (!c || !noiseBuf) return;
+      const now = c.currentTime;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(620, now);
+      bp.frequency.exponentialRampToValueAtTime(1850, now + 0.16);
+      bp.frequency.exponentialRampToValueAtTime(780, now + 0.30);
+      bp.Q.setValueAtTime(1.1, now);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.048, now + 0.055);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(c.destination);
+      src.onended = () => { try { src.disconnect(); bp.disconnect(); g.disconnect(); } catch (_) {} };
+      src.start(now, 0, 0.34);
+      // Warm wooden scroll roller thud at unfurl arrival
+      tone(148, 0.07, 'triangle', 0.038, 92, 0.18);
+      tone(296, 0.055, 'sine', 0.018, 220, 0.19);
+    },
+    // Soft parchment roll-up sound on close
+    scrollClose() {
+      noiseBurst(980, 1.3, 0.12, 0.034, 0);
+      tone(180, 0.065, 'triangle', 0.03, 118, 0.04);
+    },
     // Deep medieval war-horn / bronze gong for matchmaking start
     searchStart() {
       tone(146.83, 0.36, 'sawtooth', 0.042, 146.83, 0);

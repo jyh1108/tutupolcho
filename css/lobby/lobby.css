@@ -4557,6 +4557,562 @@ body:not(.in-lobby) .hero-rim-sheen,
   }
 }
 
+/* =========================================================================
+   v12.20 TRUE LIVE2D ARTICULATED HEROES (HEAD / BODY / ARMS / ORB / BLINK)
+   + HAND-PAINTED TOP-RIGHT FORGED-IRON HUD & MENU TRAY + CHISELED MONOLITH
+   ========================================================================= */
+
+/* 1. Hierarchical Live2D Articulated Hero Rig Container */
+.hero-rig.hero-painted.hero-live2d {
+  position: relative;
+  height: 100%;
+  width: auto;
+  display: block;
+  overflow: visible;
+  animation: none !important;
+}
+
+.hero-live2d .l2d-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 94%;
+  animation: l2dTorsoBreath var(--breath-dur, 4.0s) ease-in-out var(--breath-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.hero-live2d .l2d-part {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.hero-live2d .l2d-back      { z-index: 1; will-change: transform; }
+.hero-live2d .l2d-torso     { z-index: 2; }
+.hero-live2d .l2d-arm-l     { z-index: 3; will-change: transform; }
+.hero-live2d .l2d-head-wrap {
+  position: absolute;
+  z-index: 4;
+  transition: transform 0.72s cubic-bezier(0.32, 0.08, 0.24, 1);
+  will-change: transform;
+}
+.hero-live2d .l2d-arm-r-wrap {
+  position: absolute;
+  z-index: 5;
+  will-change: transform;
+}
+.hero-live2d .l2d-orb-wrap {
+  position: absolute;
+  z-index: 6;
+  will-change: transform;
+}
+
+.hero-live2d .l2d-head-img,
+.hero-live2d .l2d-arm-r-img,
+.hero-live2d .l2d-orb-img {
+  position: relative;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+/* Natural Skin-Sampled Blinking Eyelids & Masked Assassin Eye Glint */
+.hero-live2d .l2d-eye {
+  position: absolute;
+  transform: translate(-50%, -50%) rotate(var(--eye-rot, 0deg)) scaleY(0);
+  transform-origin: 50% 15%;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.075s ease-in, opacity 0.06s ease;
+}
+
+.hero-live2d .l2d-eye-lid {
+  border-radius: 50% 50% 45% 45%;
+  background: linear-gradient(180deg, var(--eye-col, #9e755e) 0%, var(--eye-col, #9e755e) 76%, rgba(28, 16, 11, 0.92) 100%);
+  box-shadow: 0 1px 1.5px rgba(18, 10, 7, 0.65);
+}
+
+.hero-live2d.is-blinking .l2d-eye-lid {
+  transform: translate(-50%, -50%) rotate(var(--eye-rot, 0deg)) scaleY(1.08);
+  opacity: 0.96;
+}
+
+.hero-live2d .l2d-eye-glint {
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 224, 134, 0.92) 0%, rgba(235, 166, 62, 0.48) 55%, transparent 100%);
+  mix-blend-mode: screen;
+  transform: translate(-50%, -50%) rotate(var(--eye-rot, 0deg)) scale(0.7);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.hero-live2d.is-blinking .l2d-eye-glint,
+.hero-live2d.do-gear-check .l2d-eye-glint {
+  opacity: 0.85;
+  transform: translate(-50%, -50%) rotate(var(--eye-rot, 0deg)) scale(1.12);
+}
+
+/* Torso Core Breathing (independent of head & arms!) */
+@keyframes l2dTorsoBreath {
+  0%, 100% { transform: translateY(0px) scale(1, 1); }
+  50%      { transform: translateY(-2px) scale(1.006, 1.016); }
+}
+
+/* Independent Continuous Head Micro-Life (nod & subtle gaze drift on neck pivot) */
+.hero-live2d .l2d-head-wrap {
+  animation: l2dHeadIdle var(--head-dur, 6.2s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+
+@keyframes l2dHeadIdle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  28%      { transform: rotate(-2.8deg) translateY(0.8px); }
+  58%      { transform: rotate(2.6deg) translateY(-0.5px); }
+  82%      { transform: rotate(-1.2deg) translateY(0.4px); }
+}
+
+/* Idle Director Active Head Turns (overrides continuous micro-drift cleanly!) */
+.hero-live2d.head-tilt-l .l2d-head-wrap {
+  animation-play-state: paused;
+  transform: rotate(-5.2deg) translate(-1px, 0.8px) !important;
+}
+.hero-live2d.head-tilt-r .l2d-head-wrap {
+  animation-play-state: paused;
+  transform: rotate(5.0deg) translate(1px, 0.5px) !important;
+}
+
+/* --- CLASS 1: FIGHTER (Greatsword Heft + Left Pauldron Counter + Helmet Plume Flutter) --- */
+.hero-live2d.hero-fighter .l2d-arm-r-wrap {
+  animation: fighterSwordIdle var(--arm-dur, 4.9s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-fighter .l2d-arm-l {
+  animation: fighterArmLIdle var(--arm-dur, 4.9s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-fighter .l2d-back {
+  animation: fighterPlumeIdle 3.4s ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-fighter.do-gear-check .l2d-arm-r-wrap,
+.hero-live2d.hero-fighter.do-gear-alt .l2d-arm-r-wrap {
+  animation: fighterSwordInspect 2.4s cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
+}
+
+@keyframes fighterSwordIdle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  45%      { transform: rotate(-3.4deg) translateY(-1.8px); }
+  75%      { transform: rotate(2.2deg) translateY(0.6px); }
+}
+@keyframes fighterArmLIdle {
+  0%, 100% { transform: rotate(0deg); }
+  45%      { transform: rotate(-1.6deg); }
+  75%      { transform: rotate(1.4deg); }
+}
+@keyframes fighterPlumeIdle {
+  0%, 100% { transform: rotate(0deg); }
+  40%      { transform: rotate(-4.2deg); }
+  75%      { transform: rotate(3.8deg); }
+}
+@keyframes fighterSwordInspect {
+  0%, 100% { transform: rotate(0deg) translateY(0px); filter: brightness(1); }
+  34%      { transform: rotate(-6.2deg) translateY(-3.5px); filter: brightness(1.12); }
+  68%      { transform: rotate(2.8deg) translateY(0.5px); filter: brightness(1.04); }
+}
+
+/* --- CLASS 2: RANGER (Bow Aim Sway + Independent Draw-Hand Tension + Cloak/Quiver Breeze) --- */
+.hero-live2d.hero-ranger .l2d-arm-r-wrap {
+  animation: rangerBowIdle var(--arm-dur, 5.1s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-ranger .l2d-arm-l {
+  animation: rangerDrawIdle var(--arm-dur, 5.1s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-ranger .l2d-back {
+  animation: rangerCloakIdle 4.4s ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-ranger.do-gear-check .l2d-arm-r-wrap,
+.hero-live2d.hero-ranger.do-gear-alt .l2d-arm-r-wrap {
+  animation: rangerBowAim 2.4s cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
+}
+.hero-live2d.hero-ranger.do-gear-check .l2d-arm-l,
+.hero-live2d.hero-ranger.do-gear-alt .l2d-arm-l {
+  animation: rangerStringCheck 2.4s cubic-bezier(0.38, 0.04, 0.24, 1) forwards;
+}
+
+@keyframes rangerBowIdle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  48%      { transform: rotate(-3.2deg) translateY(-1.5px); }
+  80%      { transform: rotate(2.0deg) translateY(0.6px); }
+}
+@keyframes rangerDrawIdle {
+  0%, 100% { transform: rotate(0deg) translateX(0px); }
+  48%      { transform: rotate(-2.4deg) translateX(-1.5px); }
+  80%      { transform: rotate(2.0deg) translateX(0.8px); }
+}
+@keyframes rangerCloakIdle {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-3.2deg); }
+  85%      { transform: rotate(2.0deg); }
+}
+@keyframes rangerBowAim {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  38%      { transform: rotate(-4.8deg) translateY(-2.5px); }
+  72%      { transform: rotate(2.2deg) translateY(0.4px); }
+}
+@keyframes rangerStringCheck {
+  0%, 100% { transform: rotate(0deg) translateX(0px); }
+  38%      { transform: rotate(-3.6deg) translateX(-2.8px); }
+  72%      { transform: rotate(1.8deg) translateX(0.5px); }
+}
+
+/* --- CLASS 3: WIZARD (Golden Staff Channel + Floating Levitating Crystal Orb + Draped Mantle) --- */
+.hero-live2d.hero-wizard .l2d-arm-r-wrap {
+  animation: wizardStaffIdle var(--arm-dur, 5.4s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-wizard .l2d-arm-l {
+  animation: wizardMantleIdle var(--arm-dur, 5.4s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-wizard .l2d-orb-wrap {
+  animation: wizardOrbFloat 3.1s ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-wizard .l2d-orb-glow {
+  position: absolute;
+  inset: -45%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(132, 234, 255, 0.56) 0%, rgba(86, 188, 255, 0.16) 45%, transparent 72%);
+  mix-blend-mode: screen;
+  animation: wizardCrystalPulse 2.8s ease-in-out infinite;
+}
+.hero-live2d.hero-wizard.do-gear-check .l2d-arm-r-wrap,
+.hero-live2d.hero-wizard.do-gear-alt .l2d-arm-r-wrap {
+  animation: wizardStaffChannel 2.4s cubic-bezier(0.36, 0.06, 0.24, 1) forwards;
+}
+.hero-live2d.hero-wizard.do-gear-check .l2d-orb-wrap,
+.hero-live2d.hero-wizard.do-gear-alt .l2d-orb-wrap {
+  animation: wizardOrbSurge 2.4s ease-in-out forwards;
+}
+
+@keyframes wizardStaffIdle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  46%      { transform: rotate(-3.6deg) translateY(-1.8px); }
+  78%      { transform: rotate(2.6deg) translateY(0.6px); }
+}
+@keyframes wizardMantleIdle {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-2.2deg); }
+}
+@keyframes wizardOrbFloat {
+  0%, 100% { transform: translateY(0px) scale(1); filter: brightness(1); }
+  50%      { transform: translateY(-5.5px) scale(1.06); filter: brightness(1.22); }
+}
+@keyframes wizardStaffChannel {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  36%      { transform: rotate(-5.6deg) translateY(-3.2px); }
+  68%      { transform: rotate(3.2deg) translateY(-0.5px); }
+}
+@keyframes wizardOrbSurge {
+  0%, 100% { transform: translateY(0px) scale(1); filter: brightness(1); }
+  40%      { transform: translateY(-8.5px) scale(1.16); filter: brightness(1.42) drop-shadow(0 0 10px rgba(125,228,255,0.85)); }
+  70%      { transform: translateY(-3px) scale(1.06); filter: brightness(1.18); }
+}
+
+/* --- CLASS 4: ROGUE (Curved Dagger Edge-Flick + Predatory Shoulder Shift + Hooded Head) --- */
+.hero-live2d.hero-rogue .l2d-arm-r-wrap {
+  animation: rogueDaggerIdle var(--arm-dur, 4.6s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-rogue .l2d-arm-l {
+  animation: rogueArmLIdle var(--arm-dur, 4.6s) ease-in-out var(--breath-delay, 0s) infinite;
+}
+.hero-live2d.hero-rogue.do-gear-check .l2d-arm-r-wrap,
+.hero-live2d.hero-rogue.do-gear-alt .l2d-arm-r-wrap {
+  animation: rogueDaggerFlourish 2.3s cubic-bezier(0.36, 0.04, 0.22, 1) forwards;
+}
+
+@keyframes rogueDaggerIdle {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  38%      { transform: rotate(-5.2deg) translateY(-1.5px); }
+  72%      { transform: rotate(4.2deg) translateY(0.8px); }
+}
+@keyframes rogueArmLIdle {
+  0%, 100% { transform: rotate(0deg); }
+  45%      { transform: rotate(-2.4deg); }
+  80%      { transform: rotate(2.0deg); }
+}
+@keyframes rogueDaggerFlourish {
+  0%, 100% { transform: rotate(0deg) translateY(0px); filter: brightness(1); }
+  26%      { transform: rotate(-9.0deg) translateY(-3px); filter: brightness(1.16); }
+  56%      { transform: rotate(6.0deg) translateY(0.5px); filter: brightness(1.08); }
+  80%      { transform: rotate(-2.5deg) translateY(-0.5px); filter: brightness(1.03); }
+}
+
+/* Pause ALL Live2D sub-joint animations cleanly when hidden / in subtab / in dungeon */
+body:not(.in-lobby) .hero-live2d *,
+#screen-lobby.in-subtab .hero-live2d * {
+  animation-play-state: paused !important;
+}
+
+/* =========================================================================
+   2. TOP-RIGHT HAND-PAINTED FORGED-IRON & GOLD HUD PLAQUES (ZERO FLAT BOXES!)
+   ========================================================================= */
+.top-right-hud {
+  gap: 5px;
+}
+
+#dnd-lobby-app .currency-pill,
+#dnd-lobby-app .btn-lobby-patchnotes,
+#dnd-lobby-app .top-menu-btn,
+#screen-lobby.in-subtab .party-pennant-btn {
+  position: relative;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 22px 0 20px;
+  background: var(--ui-hud-pill) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.86));
+  color: #fcf1d8;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
+  transition: filter 0.14s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app .currency-pill {
+  min-width: 122px;
+  justify-content: center;
+  gap: 6px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes {
+  min-width: 96px;
+  padding: 0 18px;
+  justify-content: center;
+}
+
+#dnd-lobby-app .top-menu-btn {
+  min-width: 108px;
+  padding: 0 20px;
+  justify-content: center;
+  gap: 5px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes .lobby-notif-dot,
+#dnd-lobby-app .top-menu-btn .lobby-notif-dot {
+  top: 5px;
+  right: 13px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes:active,
+#dnd-lobby-app .top-menu-btn:active {
+  transform: translateY(1px) scale(0.97);
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.9)) brightness(1.12);
+}
+
+#screen-lobby.in-subtab .party-pennant-btn {
+  min-width: 96px;
+  height: 40px;
+  min-height: 40px;
+  margin-top: 0;
+  padding: 0 18px;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+/* Hand-Painted Hanging Forged-Iron Gothic Menu Drawer Tray (menu_tray.webp) */
+.top-menu-drawer {
+  top: calc(100% + 4px);
+  right: -2px;
+  padding: 15px 18px 13px !important;
+  gap: 0 !important;
+  background: var(--ui-menu-tray) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.92));
+}
+
+#dnd-lobby-app .top-menu-item {
+  position: relative;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+  padding: 6px 14px;
+  min-height: 36px;
+  color: #f4e2bc;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+#dnd-lobby-app .top-menu-item + .top-menu-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, rgba(208, 166, 92, 0.55) 50%, transparent);
+}
+
+#dnd-lobby-app .top-menu-item:hover,
+#dnd-lobby-app .top-menu-item:active {
+  background: radial-gradient(ellipse at center, rgba(214, 166, 78, 0.24) 0%, transparent 78%) !important;
+  color: #fff9e6;
+}
+
+/* 3. Hand-Painted Wide Iron-Gold Banner for Toasts & Matchmaking Status Bar */
+#dnd-lobby-app .toast {
+  background: var(--ui-hud-bar-wide) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9));
+  padding: 13px 38px !important;
+  color: #fff3d4;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96);
+}
+
+#dnd-lobby-app .lobby-match-bar {
+  background: var(--ui-hud-bar-wide) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9));
+  padding: 8px 34px !important;
+}
+
+/* 4. Sculpted Chiseled-Stone Monolith Interior (No Flat HTML Boxes Inside Monolith!) */
+.queue-mode-toggle {
+  background: linear-gradient(180deg, rgba(12, 9, 7, 0.85) 0%, rgba(22, 16, 12, 0.72) 100%) !important;
+  border: none !important;
+  border-top: 1px solid rgba(196, 152, 82, 0.42) !important;
+  border-bottom: 1px solid rgba(196, 152, 82, 0.34) !important;
+  border-radius: 1px !important;
+  padding: 3px 2px !important;
+  gap: 3px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+#dnd-lobby-app .mode-seg-btn {
+  border: 1px solid rgba(126, 96, 54, 0.38) !important;
+  border-radius: 1px !important;
+  background: linear-gradient(180deg, rgba(36, 28, 22, 0.88) 0%, rgba(16, 12, 10, 0.94) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 164, 0.08);
+  color: #cbb794;
+}
+
+#dnd-lobby-app .mode-seg-btn.active {
+  background: linear-gradient(180deg, rgba(168, 118, 46, 0.94) 0%, rgba(92, 58, 18, 0.96) 100%) !important;
+  border: 1px solid #f0c975 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 196, 0.45), 0 0 10px rgba(224, 172, 74, 0.32);
+  color: #fff9e8;
+}
+
+#dnd-lobby-app button.match-dungeon-preview {
+  border: 1px solid rgba(176, 134, 72, 0.48) !important;
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(10, 7, 5, 0.88),
+    inset 0 0 0 3px rgba(146, 110, 58, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.72) !important;
+}
+
+/* 5. Bottom Dock: Seamless Tapered Dark-Stone Altar Plinth (Zero Clunky Rectangle!) */
+.bottom-tabs::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(18, 13, 10, 0.82) 10%, rgba(28, 21, 16, 0.9) 50%, rgba(18, 13, 10, 0.82) 90%, transparent 100%) !important;
+  border: none !important;
+  border-top: 1px solid rgba(196, 152, 82, 0.38) !important;
+  border-radius: 0 !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* 6. Bottom-Left Translucent Tavern Chat: Engraved Corner Filigree (Keep Ultra-Transparent!) */
+#dnd-lobby-app .lobby-mini-chat {
+  background: linear-gradient(180deg, rgba(16, 12, 9, 0.28) 0%, rgba(11, 8, 6, 0.50) 100%) !important;
+  border: 1px solid rgba(184, 144, 82, 0.34) !important;
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(10, 8, 6, 0.42),
+    inset 0 1px 0 rgba(246, 214, 148, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.52) !important;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-send {
+  border-radius: 2px !important;
+}
+
+/* Refined Antique Hero Nametags */
+.lobby-char-nametag {
+  background: linear-gradient(180deg, rgba(22, 16, 12, 0.88) 0%, rgba(12, 9, 7, 0.94) 100%) !important;
+  border: 1px solid rgba(196, 152, 82, 0.54) !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.16), 0 3px 8px rgba(0, 0, 0, 0.82) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #dnd-lobby-app .btn-lobby-patchnotes:hover,
+  #dnd-lobby-app .top-menu-btn:hover {
+    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.9)) brightness(1.11);
+  }
+}
+
+/* Mobile Landscape Sizing for Hand-Painted Top-Right Plaques & Hanging Tray (max-height: 460px) */
+@media (max-height: 460px) {
+  .top-right-hud {
+    gap: 3px;
+  }
+  #dnd-lobby-app .currency-pill,
+  #dnd-lobby-app .btn-lobby-patchnotes,
+  #dnd-lobby-app .top-menu-btn {
+    height: 36px;
+    min-height: 36px;
+  }
+  #dnd-lobby-app .currency-pill {
+    min-width: 98px;
+    padding: 0 16px 0 15px;
+    gap: 4px;
+  }
+  #dnd-lobby-app .btn-lobby-patchnotes {
+    min-width: 78px;
+    padding: 0 14px;
+  }
+  #dnd-lobby-app .top-menu-btn {
+    min-width: 88px;
+    padding: 0 15px;
+    gap: 4px;
+  }
+  #dnd-lobby-app .btn-lobby-patchnotes .lobby-notif-dot,
+  #dnd-lobby-app .top-menu-btn .lobby-notif-dot {
+    top: 4px;
+    right: 10px;
+  }
+  #screen-lobby.in-subtab .party-pennant-btn {
+    min-width: 82px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0 14px;
+  }
+  .top-menu-drawer {
+    top: 100%;
+    padding: 8px 13px 7px !important;
+  }
+  #dnd-lobby-app .top-menu-item {
+    padding: 3px 9px;
+    min-height: 26px;
+    font-size: 11px;
+  }
+  #dnd-lobby-app .toast {
+    padding: 10px 30px !important;
+  }
+  #dnd-lobby-app .lobby-match-bar {
+    padding: 6px 26px !important;
+  }
+}
+
+
 
 
 

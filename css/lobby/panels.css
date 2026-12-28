@@ -2297,6 +2297,365 @@
   }
 }
 
+/* =========================================================================
+   v12.20 UNFURLING MEDIEVAL WAR-MAP SCROLL SUB-TABS & MODALS
+   ("지도처럼 펼쳐지는" 1:1 Lockstep Carved Oak Rollers + Smoked Vellum Map)
+   ========================================================================= */
+
+/* 1. Sub-Tab Outer Stage (Transparent holder for rollers + unrolling map sheet) */
+#dnd-lobby-app .subtab-layer {
+  position: absolute;
+  top: 66px;
+  bottom: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(920px, calc(100vw - 68px));
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  display: flex;
+  flex-direction: column;
+}
+
+#dnd-lobby-app .subtab-layer::after {
+  display: none !important;
+}
+
+/* Hand-Painted Aged Dark-Sepia Medieval War-Map Parchment Sheet */
+#dnd-lobby-app .scroll-parchment-sheet {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 26px 12px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(28, 19, 13, 0.16) 0%, rgba(10, 7, 5, 0.46) 100%),
+    var(--ui-scroll-parchment) center / 100% 100% no-repeat !important;
+  box-shadow:
+    inset 24px 0 26px -14px rgba(0, 0, 0, 0.88),
+    inset -24px 0 26px -14px rgba(0, 0, 0, 0.88),
+    inset 0 12px 22px -12px rgba(0, 0, 0, 0.72),
+    inset 0 -12px 22px -12px rgba(0, 0, 0, 0.72),
+    0 20px 46px rgba(0, 0, 0, 0.9) !important;
+  overflow: hidden;
+  will-change: clip-path;
+}
+
+/* 1:1 Pixel-Locked Scroll Rollers -> animated on the EXACT same frame clock as clip-path! */
+#dnd-lobby-app .scroll-roller-track {
+  position: absolute;
+  top: -18px;
+  bottom: -18px;
+  width: 44px;
+  pointer-events: none;
+  z-index: 36;
+}
+
+#dnd-lobby-app .scroll-roller-track-l {
+  left: -18px;
+}
+
+#dnd-lobby-app .scroll-roller-track-r {
+  right: -18px;
+}
+
+#dnd-lobby-app .scroll-roller {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--ui-scroll-roller) center / 100% 100% no-repeat;
+}
+
+#dnd-lobby-app .scroll-roller-track-l .scroll-roller {
+  filter: drop-shadow(6px 8px 14px rgba(0, 0, 0, 0.92));
+}
+
+#dnd-lobby-app .scroll-roller-track-r .scroll-roller {
+  transform: scaleX(-1);
+  filter: drop-shadow(-6px 8px 14px rgba(0, 0, 0, 0.92));
+}
+
+/* Physical War-Map Unfurl Animation (Rollers glued to exact unrolling parchment edge!) */
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-parchment-sheet {
+  animation: warMapUnfurl 0.48s cubic-bezier(0.22, 0.80, 0.28, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-roller-track-l {
+  animation: rollerUnfurlLeft 0.48s cubic-bezier(0.22, 0.80, 0.28, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-roller-track-r {
+  animation: rollerUnfurlRight 0.48s cubic-bezier(0.22, 0.80, 0.28, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-parchment-sheet > * {
+  animation: warMapInkReveal 0.30s ease-out 0.14s both;
+}
+
+/* Crisp Secondary Scroll-Shift when switching between already-open sub-tabs */
+#dnd-lobby-app .subtab-layer.is-switching .scroll-parchment-sheet {
+  animation: warMapSwitch 0.26s cubic-bezier(0.22, 0.82, 0.32, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-switching .scroll-roller-track-l {
+  animation: rollerSwitchLeft 0.26s cubic-bezier(0.22, 0.82, 0.32, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-switching .scroll-roller-track-r {
+  animation: rollerSwitchRight 0.26s cubic-bezier(0.22, 0.82, 0.32, 1) forwards;
+}
+#dnd-lobby-app .subtab-layer.is-switching .scroll-parchment-sheet > * {
+  animation: warMapInkReveal 0.22s ease-out 0.05s both;
+}
+
+@keyframes warMapUnfurl {
+  0%   { clip-path: inset(0 46% 0 46%); }
+  100% { clip-path: inset(0 0% 0 0%); }
+}
+@keyframes rollerUnfurlLeft {
+  0%   { left: calc(46% - 18px); }
+  100% { left: -18px; }
+}
+@keyframes rollerUnfurlRight {
+  0%   { right: calc(46% - 18px); }
+  100% { right: -18px; }
+}
+@keyframes warMapSwitch {
+  0%   { clip-path: inset(0 16% 0 16%); }
+  100% { clip-path: inset(0 0% 0 0%); }
+}
+@keyframes rollerSwitchLeft {
+  0%   { left: calc(16% - 18px); }
+  100% { left: -18px; }
+}
+@keyframes rollerSwitchRight {
+  0%   { right: calc(16% - 18px); }
+  100% { right: -18px; }
+}
+@keyframes warMapInkReveal {
+  0%   { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* 2. Antique Cartography Header & Wax-Seal Clasp inside War-Map Scroll */
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head,
+#dnd-lobby-app .modal-box .modal-header {
+  background: linear-gradient(180deg, rgba(22, 14, 9, 0.52) 0%, rgba(14, 9, 6, 0.18) 100%) !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+  padding-bottom: 8px;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head::after,
+#dnd-lobby-app .modal-box .modal-header::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent 0%, rgba(214, 174, 96, 0.65) 14%, rgba(242, 206, 130, 0.85) 50%, rgba(214, 174, 96, 0.65) 86%, transparent 100%);
+  pointer-events: none;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head h3,
+#dnd-lobby-app .modal-box .modal-header h3 {
+  color: #fcefd2 !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-close-btn,
+#dnd-lobby-app .modal-box .modal-close {
+  background: radial-gradient(circle at 38% 32%, #8e242a 0%, #4d1014 82%) !important;
+  border: 1.4px solid #d4a65a !important;
+  border-radius: 50% !important;
+  color: #fff2d4 !important;
+  box-shadow: inset 0 1px 2px rgba(255, 224, 172, 0.35), 0 3px 8px rgba(0, 0, 0, 0.82) !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-close-btn:hover,
+#dnd-lobby-app .modal-box .modal-close:hover {
+  filter: brightness(1.18);
+  border-color: #ffe29c !important;
+}
+
+/* 3. Smoked-Sepia Ink-Ruled Cartography Interiors (Let War-Map Texture Breathe Through!) */
+#dnd-lobby-app .scroll-parchment-sheet .class-summary-card,
+#dnd-lobby-app .scroll-parchment-sheet .skill-item,
+#dnd-lobby-app .scroll-parchment-sheet .stash-col,
+#dnd-lobby-app .scroll-parchment-sheet .stash-detail-bar,
+#dnd-lobby-app .scroll-parchment-sheet .shop-card,
+#dnd-lobby-app .scroll-parchment-sheet .rank-filter-btn,
+#dnd-lobby-app .scroll-parchment-sheet .rank-row,
+#dnd-lobby-app .scroll-parchment-sheet .guild-summary-card,
+#dnd-lobby-app .scroll-parchment-sheet .guild-member-row,
+#dnd-lobby-app .scroll-parchment-sheet .guild-empty-box,
+#dnd-lobby-app .modal-box .dungeon-card,
+#dnd-lobby-app .modal-box .friend-row,
+#dnd-lobby-app .modal-box .mail-item,
+#dnd-lobby-app .modal-box .setting-row,
+#dnd-lobby-app .modal-box .patch-card,
+#dnd-lobby-app .modal-box .party-cand-row {
+  background: linear-gradient(180deg, rgba(24, 16, 11, 0.62) 0%, rgba(14, 10, 7, 0.72) 100%) !important;
+  border: 1px solid rgba(196, 152, 82, 0.36) !important;
+  border-radius: 2px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(8, 5, 3, 0.52),
+    inset 0 1px 0 rgba(252, 222, 156, 0.14),
+    0 3px 10px rgba(0, 0, 0, 0.42) !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .item-slot,
+#dnd-lobby-app .scroll-parchment-sheet .shop-glyph-box {
+  background: radial-gradient(circle at 50% 35%, rgba(36, 25, 17, 0.82) 0%, rgba(14, 9, 6, 0.90) 100%) !important;
+  border: 1.2px solid rgba(182, 140, 76, 0.46) !important;
+  border-radius: 2px !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(248, 214, 146, 0.12) !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .item-slot.empty {
+  background: rgba(12, 8, 5, 0.44) !important;
+  border: 1px dashed rgba(164, 126, 72, 0.34) !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .sub-action-btn {
+  background: var(--ui-hud-pill) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 5px 18px !important;
+  min-height: 30px;
+  color: #fff2d2 !important;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+}
+
+/* Antique Thin Bronze Scrollbars inside Parchment Scrolls & Modals (Zero Bright White OS Bars!) */
+#dnd-lobby-app .scroll-parchment-sheet ::-webkit-scrollbar,
+#dnd-lobby-app .modal-box ::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+#dnd-lobby-app .scroll-parchment-sheet ::-webkit-scrollbar-track,
+#dnd-lobby-app .modal-box ::-webkit-scrollbar-track {
+  background: rgba(12, 8, 5, 0.42);
+  border-radius: 3px;
+}
+#dnd-lobby-app .scroll-parchment-sheet ::-webkit-scrollbar-thumb,
+#dnd-lobby-app .modal-box ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #b88c48 0%, #6d4f22 100%);
+  border-radius: 3px;
+}
+
+/* 4. War-Map Scroll Upgrade for ALL Modals (Friends, Party, Dungeon Select, Mail, Settings, Patchnotes) */
+#dnd-lobby-app .modal-box {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(28, 19, 13, 0.18) 0%, rgba(10, 7, 5, 0.52) 100%),
+    var(--ui-scroll-parchment) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 8px 24px 10px !important;
+  box-shadow:
+    inset 20px 0 22px -12px rgba(0, 0, 0, 0.88),
+    inset -20px 0 22px -12px rgba(0, 0, 0, 0.88),
+    0 22px 52px rgba(0, 0, 0, 0.94) !important;
+  animation: modalScrollUnfurl 0.34s cubic-bezier(0.20, 0.96, 0.32, 1) forwards;
+}
+
+#dnd-lobby-app .modal-box::before,
+#dnd-lobby-app .modal-box::after {
+  content: "";
+  position: absolute;
+  top: -16px;
+  bottom: -16px;
+  width: 38px;
+  border: none !important;
+  border-image: none !important;
+  background: var(--ui-scroll-roller) center / 100% 100% no-repeat;
+  pointer-events: none;
+  z-index: 35;
+}
+
+#dnd-lobby-app .modal-box::before {
+  left: -17px;
+  right: auto;
+  filter: drop-shadow(5px 8px 14px rgba(0, 0, 0, 0.92));
+}
+
+#dnd-lobby-app .modal-box::after {
+  right: -17px;
+  left: auto;
+  inset: -16px -17px -16px auto;
+  transform: scaleX(-1);
+  filter: drop-shadow(-5px 8px 14px rgba(0, 0, 0, 0.92));
+}
+
+@keyframes modalScrollUnfurl {
+  0%   { opacity: 0; transform: scaleX(0.42); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+#dnd-lobby-app .modal-box .dungeon-modal-footer {
+  background: linear-gradient(180deg, rgba(16, 11, 7, 0.35) 0%, rgba(12, 8, 5, 0.65) 100%) !important;
+  border-top: 1px solid rgba(196, 152, 82, 0.42) !important;
+}
+
+/* Mobile Landscape Sizing for War-Map Scroll Rollers & Sheet */
+@media (max-height: 480px) {
+  #dnd-lobby-app .subtab-layer {
+    top: 52px;
+    bottom: 84px;
+    width: min(860px, calc(100vw - 44px));
+  }
+  #dnd-lobby-app .scroll-parchment-sheet {
+    padding: 6px 19px 8px;
+  }
+  #dnd-lobby-app .scroll-roller-track {
+    top: -12px;
+    bottom: -12px;
+    width: 32px;
+  }
+  #dnd-lobby-app .scroll-roller-track-l {
+    left: -13px;
+  }
+  #dnd-lobby-app .scroll-roller-track-r {
+    right: -13px;
+  }
+  @keyframes rollerUnfurlLeft {
+    0%   { left: calc(46% - 13px); }
+    100% { left: -13px; }
+  }
+  @keyframes rollerUnfurlRight {
+    0%   { right: calc(46% - 13px); }
+    100% { right: -13px; }
+  }
+  @keyframes rollerSwitchLeft {
+    0%   { left: calc(16% - 13px); }
+    100% { left: -13px; }
+  }
+  @keyframes rollerSwitchRight {
+    0%   { right: calc(16% - 13px); }
+    100% { right: -13px; }
+  }
+  #dnd-lobby-app .modal-box {
+    max-height: calc(100dvh - 34px);
+    padding: 4px 18px 6px !important;
+  }
+  #dnd-lobby-app .modal-box::before,
+  #dnd-lobby-app .modal-box::after {
+    top: -12px;
+    bottom: -12px;
+    width: 30px;
+  }
+  #dnd-lobby-app .modal-box::before {
+    left: -13px;
+  }
+  #dnd-lobby-app .modal-box::after {
+    inset: -12px -13px -12px auto;
+  }
+}
+
+
 
 
 

@@ -495,7 +495,10 @@ window.Abyss.Lobby.App = (function () {
         '--ui-hud-bar-wide': ASSETS.ui.hudBarWide,
         '--ui-menu-tray': ASSETS.ui.menuTray,
         '--ui-scroll-roller': ASSETS.ui.scrollRoller,
-        '--ui-scroll-parchment': ASSETS.ui.scrollParchment
+        '--ui-scroll-parchment': ASSETS.ui.scrollParchment,
+        '--ui-panel-slate': ASSETS.ui.panelSlate,
+        '--ui-btn-close': ASSETS.ui.btnClose,
+        '--ui-btn-bronze': ASSETS.ui.btnBronze
       };
       Object.entries(uiMap).forEach(([varName, dataUri]) => {
         if (dataUri) appRoot.style.setProperty(varName, `url("${dataUri}")`);
@@ -512,7 +515,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.24';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.25';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -2415,6 +2418,14 @@ window.Abyss.Lobby.App = (function () {
         closeTopMenu();
         sfx.click();
         Panels.openFriendsModal(state, panelActions);
+      });
+    }
+    const rankingMenuBtn = document.getElementById('btn-ranking-menu');
+    if (rankingMenuBtn) {
+      bindReliableTap(rankingMenuBtn, () => {
+        closeTopMenu();
+        sfx.tab();
+        panelActions.openTab('ranking');
       });
     }
     const patchBtn = document.getElementById('btn-lobby-patchnotes');

@@ -21,10 +21,10 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./css/style.css?v=45" />
   <!-- Tuturu 로비 UI 스타일 (스코프 격리) -->
-  <link rel="stylesheet" href="./css/lobby/base.css?v=61" />
-  <link rel="stylesheet" href="./css/lobby/screens.css?v=61" />
-  <link rel="stylesheet" href="./css/lobby/lobby.css?v=61" />
-  <link rel="stylesheet" href="./css/lobby/panels.css?v=61" />
+  <link rel="stylesheet" href="./css/lobby/base.css?v=62" />
+  <link rel="stylesheet" href="./css/lobby/screens.css?v=62" />
+  <link rel="stylesheet" href="./css/lobby/lobby.css?v=62" />
+  <link rel="stylesheet" href="./css/lobby/panels.css?v=62" />
 </head>
 <body class="in-lobby screen-is-login">
 
@@ -53,7 +53,7 @@
 
       <div class="login-shell">
         <div class="login-badge-row">
-          <strong id="login-version-badge" class="login-ver-pill">v12.24</strong>
+          <strong id="login-version-badge" class="login-ver-pill">v12.25</strong>
         </div>
 
         <div class="game-title-block">
@@ -82,7 +82,7 @@
 
         <p class="login-footnote hidden"></p>
       </div>
-      <div id="login-corner-ver" class="login-corner-ver">v12.24</div>
+      <div id="login-corner-ver" class="login-corner-ver">v12.25</div>
     </section>
 
     <!-- SCREEN 2: LOADING -->
@@ -214,11 +214,11 @@
             <span id="hud-gem">320</span>
           </div>
           <button type="button" id="btn-lobby-patchnotes" class="btn-lobby-patchnotes" title="패치노트">
-            <span id="lobby-patch-ver" class="patch-pill-ver">v12.24</span>
+            <span id="lobby-patch-ver" class="patch-pill-ver">v12.25</span>
             <span id="lobby-patch-dot" class="lobby-notif-dot"></span>
           </button>
 
-          <!-- Consolidated Top-Right Gothic Menu Dropdown (Mail / Friends / Settings) -->
+          <!-- Consolidated Top-Right Gothic Menu Dropdown (Mail / Friends / Ranking / Settings) -->
           <div class="top-menu-wrap">
             <button type="button" id="btn-top-menu" class="hud-icon-btn top-menu-btn" title="메뉴" aria-label="메뉴" aria-expanded="false" aria-controls="top-menu-drawer">
               <svg class="tmb-bars" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
@@ -245,6 +245,12 @@
                 </svg>
                 <span>친구</span>
                 <span id="friends-dot" class="lobby-notif-dot"></span>
+              </button>
+              <button type="button" id="btn-ranking-menu" class="top-menu-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+                </svg>
+                <span>랭킹</span>
               </button>
               <button type="button" id="btn-settings" class="top-menu-item" role="menuitem">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -314,7 +320,7 @@
         <div id="subtab-sheet" class="scroll-parchment-sheet"></div>
       </div>
 
-      <!-- BOTTOM FLOATING HAND-PAINTED GOTHIC 5-ARCH MEDALLION DOCK -->
+      <!-- BOTTOM FLOATING HAND-PAINTED GOTHIC 4-ARCH MEDALLION DOCK -->
       <nav class="lobby-bottom-bar" aria-label="메인 메뉴">
         <div class="bottom-tabs">
           <button type="button" class="nav-tab" data-tab="class">
@@ -335,11 +341,6 @@
           <button type="button" class="nav-tab" data-tab="guild">
             <img class="nav-painted-icon" data-icon="guild" src="" alt="" />
             <span>길드</span>
-          </button>
-
-          <button type="button" class="nav-tab" data-tab="ranking">
-            <img class="nav-painted-icon" data-icon="ranking" src="" alt="" />
-            <span>랭킹</span>
           </button>
         </div>
       </nav>
@@ -768,13 +769,13 @@
 
   <!-- Polcho 코어 및 던전 모듈 (상대경로, 무빌드 실행) -->
   <script src="./js/namespace.js"></script>
-  <script src="./js/config.js?v=61"></script>
+  <script src="./js/config.js?v=62"></script>
   <script src="./js/data/classes.js"></script>
   <script src="./js/data/skills.js"></script>
   <script src="./js/data/items.js"></script>
   <script src="./js/data/monsters.js"></script>
   <script src="./js/data/stages.js"></script>
-  <script src="./js/data/patchnotes.js?v=61"></script>
+  <script src="./js/data/patchnotes.js?v=62"></script>
   <script src="./js/systems/assets.js"></script>
   <script src="./js/systems/storage.js"></script>
   <script src="./js/systems/audio.js?v=45"></script>
@@ -790,11 +791,11 @@
   <script src="./js/engine.js?v=45"></script>
 
   <!-- Tuturu 로비 UI 모듈 -->
-  <script src="./js/lobby/assets-data.js?v=61"></script>
-  <script src="./js/lobby/audio.js?v=61"></script>
-  <script src="./js/lobby/game-data.js?v=61"></script>
-  <script src="./js/lobby/ui-panels.js?v=61"></script>
-  <script src="./js/lobby/lobby-app.js?v=61"></script>
+  <script src="./js/lobby/assets-data.js?v=62"></script>
+  <script src="./js/lobby/audio.js?v=62"></script>
+  <script src="./js/lobby/game-data.js?v=62"></script>
+  <script src="./js/lobby/ui-panels.js?v=62"></script>
+  <script src="./js/lobby/lobby-app.js?v=62"></script>
 
   <!-- 통합 엔트리포인트 -->
   <script src="./js/main.js"></script>

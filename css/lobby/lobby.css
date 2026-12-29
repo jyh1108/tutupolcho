@@ -5499,10 +5499,17 @@ body:not(.in-lobby) .hero-live2d *,
 }
 
 /* =========================================================================
-   v12.24 SUB-TAB FULL-SPACE RECLAMATION (SLIM TOP/BOTTOM CHROME ONLY IN SUBTABS)
-   - Reclaims wasted mint top & bottom-corner space when browsing sub-tabs
-   - Keeps Main Lobby 5-Arch Medallions & Hero Stage 100% untouched!
+   v12.25 4-ARCH HAND-PAINTED BOTTOM DOCK (ALIVE IN SUBTABS TOO!)
+   + BALANCED LOWERED DUNGEON MONOLITH + ZERO FLAT CSS BORDERS ANYWHERE
    ========================================================================= */
+
+/* 1. 4 Spacious Hand-Painted Gothic Cathedral Arches (클래스 · 보관함 · 상점 · 길드) */
+.bottom-tabs {
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 10px;
+}
+
+/* Keep the REAL hand-painted Gothic Arch Medallions alive while in sub-tabs (compact height, zero flat rectangle bar!) */
 #screen-lobby.in-subtab .lobby-top-bar {
   padding:
     max(4px, env(safe-area-inset-top))
@@ -5524,66 +5531,160 @@ body:not(.in-lobby) .hero-live2d *,
   padding: 0 13px !important;
 }
 
-#screen-lobby.in-subtab .lobby-bottom-bar {
-  padding:
-    0
-    max(12px, env(safe-area-inset-right))
-    max(5px, env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
-}
-
 #screen-lobby.in-subtab .bottom-tabs {
-  width: min(1080px, calc(100vw - 24px));
-  max-width: 100%;
-  padding: 4px 6px !important;
-  gap: 6px !important;
-  align-items: center !important;
-  background: linear-gradient(180deg, rgba(28, 21, 16, 0.96) 0%, rgba(13, 10, 8, 0.98) 100%) !important;
-  border: 1.4px solid rgba(176, 136, 74, 0.62) !important;
-  border-radius: 4px !important;
-  box-shadow:
-    inset 0 1px 0 rgba(250, 222, 162, 0.18),
-    0 6px 18px rgba(0, 0, 0, 0.85) !important;
-}
-
-#screen-lobby.in-subtab .bottom-tabs::before {
-  display: none !important;
+  gap: 8px;
+  padding: 0 10px 3px;
 }
 
 #screen-lobby.in-subtab .nav-tab {
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-width: 0 !important;
-  height: 36px !important;
-  padding: 0 10px !important;
-  gap: 7px !important;
-  background: linear-gradient(180deg, rgba(40, 31, 24, 0.85) 0%, rgba(19, 15, 12, 0.94) 100%) !important;
-  border: 1px solid rgba(154, 120, 68, 0.36) !important;
-  border-radius: 3px !important;
-  filter: none !important;
-  font-size: 12.5px !important;
-  color: #e4cfa4;
-  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.10) !important;
-  transform: none !important;
+  min-width: 72px;
+  height: 78px;
+  padding: 17px 5px 7px;
+  font-size: 11px;
 }
 
 #screen-lobby.in-subtab .nav-tab .nav-painted-icon {
-  width: 22px !important;
-  height: 22px !important;
-  filter: none !important;
+  width: 32px;
+  height: 32px;
 }
 
-#screen-lobby.in-subtab .nav-tab.active {
-  background: linear-gradient(180deg, #8e6528 0%, #503410 100%) !important;
-  border-color: #f0c975 !important;
-  color: #fff9e8 !important;
+/* 2. Lower Dungeon Monolith Card back down to balanced Goldilocks middle-right position */
+.lobby-middle .match-card {
+  align-self: flex-start !important;
+  margin-top: 62px !important;
+  margin-bottom: 0 !important;
+}
+
+/* Remove flat CSS border from top-left profile swap icon (⇄) inside hand-painted plaque */
+#dnd-lobby-app button.profile-card .btn-switch-char {
+  border: none !important;
+  border-radius: 3px !important;
+  background: rgba(12, 8, 6, 0.52) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 192, 0.44),
-    0 0 10px rgba(224, 172, 74, 0.28) !important;
+    inset 0 2px 6px rgba(0, 0, 0, 0.88),
+    inset 0 -1px 0 rgba(255, 224, 162, 0.14) !important;
+}
+
+/* 3. ZERO FLAT CSS BORDERS on Top-Center Matchmaking Bar -> Hand-Painted Forged Iron Wide Banner! */
+#dnd-lobby-app .lobby-match-bar {
+  background: var(--ui-hud-bar-wide) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.9)) !important;
+  height: 38px;
+  padding: 0 20px !important;
+  gap: 7px;
+}
+
+#dnd-lobby-app .lobby-match-bar .lmb-cancel {
+  background: var(--ui-btn-crimson) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  height: 24px;
+  padding: 0 11px;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  color: #fff4dd;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.96);
+}
+
+/* 4. ZERO FLAT CSS BORDERS on Chat, Nametags & Monolith Interior */
+#dnd-lobby-app .lobby-mini-chat {
+  border: none !important;
+  border-radius: 4px !important;
+  background: linear-gradient(180deg, rgba(14, 10, 8, 0.24) 0%, rgba(9, 7, 6, 0.56) 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 214, 148, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.48) !important;
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form {
+  border-top: none !important;
+  background: rgba(10, 7, 6, 0.44);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-form input {
+  border: none !important;
+  border-radius: 3px;
+  background: rgba(8, 6, 5, 0.62);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78);
+}
+
+#dnd-lobby-app .lobby-mini-chat .mini-chat-send {
+  background: var(--ui-btn-bronze) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 13px !important;
+  color: #fff6df !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+.lobby-char-nametag {
+  border: none !important;
+  border-radius: 3px !important;
+  background: linear-gradient(180deg, rgba(20, 15, 11, 0.86) 0%, rgba(10, 8, 6, 0.94) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.16), 0 3px 10px rgba(0, 0, 0, 0.86) !important;
+}
+
+/* Carved borderless monolith interior (zero flat HTML boxes!) */
+.queue-mode-toggle {
+  border: none !important;
+  border-radius: 3px !important;
+  background: rgba(8, 6, 5, 0.72) !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.88) !important;
+  padding: 3px !important;
+  gap: 4px;
+}
+
+#dnd-lobby-app .mode-seg-btn {
+  border: none !important;
+  border-radius: 2px !important;
+  background: linear-gradient(180deg, rgba(32, 24, 19, 0.78) 0%, rgba(14, 11, 9, 0.88) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 226, 164, 0.08) !important;
+}
+
+#dnd-lobby-app .mode-seg-btn.active {
+  background: var(--ui-btn-bronze) center / 100% 100% no-repeat !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #fff8e4 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+}
+
+#dnd-lobby-app button.match-dungeon-preview {
+  border: none !important;
+  border-radius: 3px !important;
+  box-shadow:
+    inset 0 2px 12px rgba(0, 0, 0, 0.9),
+    0 3px 10px rgba(0, 0, 0, 0.65) !important;
+}
+
+.parchment-map-frame {
+  border: none !important;
+}
+
+.match-change-chip,
+.match-diff-tag {
+  border: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 185, 0.18), 0 2px 6px rgba(0, 0, 0, 0.86) !important;
+}
+
+.lobby-middle .match-dungeon-info {
+  border-top: none !important;
+}
+
+/* 4-item hanging top-right menu tray fits cleanly on both mobile & desktop */
+.top-menu-drawer {
+  white-space: nowrap;
 }
 
 @media (max-height: 480px) {
+  .bottom-tabs {
+    gap: 8px;
+  }
   #screen-lobby.in-subtab .lobby-top-bar {
     padding:
       max(3px, env(safe-area-inset-top))
@@ -5592,10 +5693,10 @@ body:not(.in-lobby) .hero-live2d *,
       max(8px, env(safe-area-inset-left));
   }
   #screen-lobby.in-subtab button.profile-card {
-    width: 140px;
-    min-width: 140px;
-    height: 38px;
-    padding: 0 10px 0 46px !important;
+    width: 144px;
+    min-width: 144px;
+    height: 40px;
+    padding: 0 10px 0 48px !important;
   }
   #screen-lobby.in-subtab button.profile-card .profile-lvl {
     font-size: 8px;
@@ -5618,23 +5719,48 @@ body:not(.in-lobby) .hero-live2d *,
     padding:
       0
       max(8px, env(safe-area-inset-right))
-      max(3px, env(safe-area-inset-bottom))
+      max(2px, env(safe-area-inset-bottom))
       max(8px, env(safe-area-inset-left));
   }
   #screen-lobby.in-subtab .bottom-tabs {
-    width: calc(100vw - 16px);
-    padding: 3px 5px !important;
-    gap: 5px !important;
+    gap: 6px;
+    padding: 0 8px 2px;
   }
   #screen-lobby.in-subtab .nav-tab {
-    height: 30px !important;
-    padding: 0 6px !important;
-    gap: 5px !important;
-    font-size: 11px !important;
+    min-width: 58px;
+    height: 60px;
+    padding: 13px 4px 4px;
+    font-size: 9.5px;
   }
   #screen-lobby.in-subtab .nav-tab .nav-painted-icon {
-    width: 18px !important;
-    height: 18px !important;
+    width: 24px;
+    height: 24px;
+  }
+  #dnd-lobby-app .lobby-match-bar {
+    height: 32px;
+    padding: 0 16px !important;
+    gap: 5px;
+  }
+  #dnd-lobby-app .lobby-match-bar .lmb-cancel {
+    height: 21px;
+    padding: 0 9px;
+    font-size: 9.5px;
+  }
+  #dnd-lobby-app .top-menu-item {
+    padding: 3px 8px;
+    font-size: 10.5px;
+  }
+  /* Lower Dungeon Monolith cleanly clear of hanging menu tray on Mobile Landscape */
+  .lobby-middle .match-card {
+    align-self: flex-start !important;
+    margin-top: 22px !important;
+    margin-bottom: 0 !important;
+  }
+}
+
+@media (max-height: 360px) {
+  .lobby-middle .match-card {
+    margin-top: 14px !important;
   }
 }
 

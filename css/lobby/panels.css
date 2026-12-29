@@ -2655,6 +2655,152 @@
   }
 }
 
+/* =========================================================================
+   v12.23 SLEEK RPG MERCHANT SHOP CARDS (KILL STRETCHED GOLD BRICKS!)
+   ========================================================================= */
+#dnd-lobby-app .scroll-parchment-sheet .shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: auto !important;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 10px;
+  height: auto !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card {
+  padding: 11px 12px 9px !important;
+  gap: 10px !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-glyph-box {
+  width: 40px;
+  height: 40px;
+  font-size: 11px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card h4 {
+  font-size: 13.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card p {
+  font-size: 11px;
+  color: #cdbda0;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(196, 152, 82, 0.24);
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .shop-grade-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: rgba(10, 7, 5, 0.65);
+  border: 1px solid currentColor;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Override #dnd-lobby-app .btn-arcade padding so buy buttons stay sleek & compact! */
+#dnd-lobby-app .scroll-parchment-sheet .shop-buy-btn {
+  width: auto !important;
+  min-width: 72px;
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 0 12px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  border-radius: 3px !important;
+  border-width: 1.4px !important;
+  flex-shrink: 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 194, 0.44),
+    0 2px 0 #261606,
+    0 3px 8px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Sleek compact Guild check-in button inside war-map scroll */
+#dnd-lobby-app .scroll-parchment-sheet .guild-checkin-btn {
+  padding: 6px 10px !important;
+  min-height: 32px !important;
+  font-size: 12px !important;
+  border-radius: 3px !important;
+}
+
+@media (max-height: 480px) {
+  #dnd-lobby-app .scroll-parchment-sheet .shop-grid {
+    gap: 6px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-card {
+    padding: 6px 8px 5px !important;
+    gap: 5px !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-glyph-box {
+    width: 30px;
+    height: 30px;
+    font-size: 9.5px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-card h4 {
+    font-size: 11.5px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-card p {
+    font-size: 9.5px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-card-foot {
+    padding-top: 4px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-grade-tag {
+    font-size: 9px;
+    padding: 1px 5px;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .shop-buy-btn {
+    min-width: 60px;
+    height: 23px !important;
+    min-height: 23px !important;
+    padding: 0 9px !important;
+    font-size: 10.5px !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .guild-checkin-btn {
+    padding: 5px 8px !important;
+    min-height: 28px !important;
+    font-size: 11px !important;
+  }
+}
+
 
 
 

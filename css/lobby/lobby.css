@@ -5185,6 +5185,319 @@ body:not(.in-lobby) .hero-live2d *,
   }
 }
 
+/* =========================================================================
+   v12.23 TOP HUD COHESION + ZERO-COLLISION MATCH BAR + RAISED MONOLITH + 2-TAB MODE
+   ========================================================================= */
+
+/* 1. Ensure top HUD & dropdown menu always float cleanly above raised monolith */
+.lobby-top-bar {
+  z-index: 95 !important;
+  gap: 6px;
+}
+
+#screen-lobby.in-subtab .lobby-top-bar {
+  align-items: center;
+  padding-top: max(5px, env(safe-area-inset-top));
+}
+
+/* 2. Top-Left Profile + Party: crisp 2-line meta & vertical alignment in subtabs */
+.top-left-group {
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#screen-lobby.in-subtab .top-left-group {
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+#screen-lobby.in-subtab button.profile-card {
+  width: 184px;
+  min-width: 184px;
+  height: 60px;
+  padding: 0 18px 0 64px !important;
+}
+
+#screen-lobby.in-subtab button.profile-card .profile-meta {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: center;
+  gap: 1px !important;
+  min-width: 0;
+}
+
+#screen-lobby.in-subtab button.profile-card .profile-lvl {
+  font-size: 10px;
+  line-height: 1.15;
+  color: #cfb077;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+#screen-lobby.in-subtab button.profile-card .profile-nick {
+  font-size: 13.5px;
+  line-height: 1.15;
+  color: #fcf1d8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+#screen-lobby.in-subtab .party-pennant-btn {
+  min-width: 0 !important;
+  width: auto !important;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 15px !important;
+  gap: 5px;
+}
+
+#dnd-lobby-app .party-pennant-btn:disabled {
+  opacity: 0.78 !important;
+}
+
+/* 3. Top-Right HUD Plaques: compact auto-fit, snug spacing (zero 띄엄띄엄 gaps, zero overflow) */
+.top-right-hud {
+  gap: 0px !important;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.top-right-hud > * + * {
+  margin-left: -3px;
+}
+
+#dnd-lobby-app .currency-pill,
+#dnd-lobby-app .btn-lobby-patchnotes,
+#dnd-lobby-app .top-menu-btn {
+  min-width: 0 !important;
+  width: auto;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 15px;
+  font-size: 13px;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+#dnd-lobby-app .currency-pill {
+  padding: 0 15px 0 13px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes {
+  padding: 0 15px;
+}
+
+#dnd-lobby-app .top-menu-btn {
+  padding: 0 15px;
+  gap: 4px;
+}
+
+#dnd-lobby-app .btn-lobby-patchnotes .lobby-notif-dot,
+#dnd-lobby-app .top-menu-btn .lobby-notif-dot {
+  top: 4px;
+  right: 9px;
+}
+
+/* 4. Top-Center Live Matchmaking HUD Bar: sleek compact forged-iron pill (취소 100% visible!) */
+.top-center-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
+  justify-content: center;
+  align-items: center;
+  z-index: 45;
+}
+
+#dnd-lobby-app .lobby-match-bar {
+  position: relative;
+  z-index: 45;
+  height: 34px;
+  padding: 0 6px 0 11px !important;
+  gap: 7px;
+  background:
+    linear-gradient(180deg, rgba(44, 33, 24, 0.96) 0%, rgba(19, 14, 11, 0.98) 100%) !important;
+  border: 1.5px solid #d4a34c !important;
+  border-radius: 3px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(10, 8, 6, 0.85),
+    inset 0 1px 0 rgba(255, 232, 174, 0.28),
+    0 4px 14px rgba(0, 0, 0, 0.85) !important;
+  filter: none !important;
+  max-width: 100%;
+  overflow: visible;
+}
+
+#dnd-lobby-app .lobby-match-bar .lmb-label {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 11.5px;
+  color: #f6dc9c;
+}
+
+#dnd-lobby-app .lobby-match-bar .lmb-timer {
+  font-size: 12px;
+  color: #fffaf0;
+}
+
+#dnd-lobby-app .lobby-match-bar .lmb-cancel {
+  height: 23px;
+  padding: 0 9px;
+  border-radius: 2px;
+  font-size: 10.5px;
+}
+
+@media (max-width: 1060px) {
+  #dnd-lobby-app .lobby-match-bar .lmb-dungeon {
+    display: none !important;
+  }
+}
+
+/* 5. Clean 2-Tab Mode Toggle (솔로 | 스쿼드) */
+.queue-mode-toggle {
+  grid-template-columns: 1fr 1fr !important;
+}
+
+/* 6. Raise Dungeon Monolith Card noticeably HIGHER on Desktop */
+.lobby-middle .match-card {
+  align-self: flex-start !important;
+  margin-top: 14px !important;
+  margin-bottom: 0 !important;
+}
+
+/* 7. Mobile Landscape Compact Top Bar + Zero-Overlap Match Bar + Raised Monolith (max-height: 460px) */
+@media (max-height: 460px) {
+  .lobby-top-bar {
+    gap: 4px;
+    padding:
+      max(4px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      0
+      max(10px, env(safe-area-inset-left));
+  }
+  #dnd-lobby-app button.profile-card {
+    width: 184px;
+    min-width: 184px;
+    height: 60px;
+    padding: 0 14px 0 60px !important;
+  }
+  #screen-lobby.in-subtab button.profile-card {
+    width: 150px;
+    min-width: 150px;
+    height: 48px;
+    padding: 0 12px 0 52px !important;
+  }
+  #screen-lobby.in-subtab button.profile-card .profile-lvl {
+    font-size: 8.5px;
+  }
+  #screen-lobby.in-subtab button.profile-card .profile-nick {
+    font-size: 12px;
+  }
+  #screen-lobby.in-subtab .party-pennant-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 11px !important;
+    gap: 4px;
+  }
+  #screen-lobby.in-subtab .party-pennant-btn .pp-label {
+    font-size: 9.5px;
+  }
+  #screen-lobby.in-subtab .party-pennant-btn .pp-count {
+    font-size: 11.5px;
+  }
+  .top-right-hud > * + * {
+    margin-left: -3px;
+  }
+  #dnd-lobby-app .currency-pill,
+  #dnd-lobby-app .btn-lobby-patchnotes,
+  #dnd-lobby-app .top-menu-btn {
+    height: 32px;
+    min-height: 32px;
+    padding: 0 12px !important;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  #dnd-lobby-app .currency-pill {
+    padding: 0 12px 0 10px !important;
+  }
+  #dnd-lobby-app .currency-pill .hud-currency-icon {
+    width: 16px;
+    height: 16px;
+  }
+  #dnd-lobby-app .btn-lobby-patchnotes .patch-pill-ver {
+    font-size: 10.5px;
+  }
+  #dnd-lobby-app .top-menu-btn {
+    padding: 0 12px !important;
+    gap: 3px;
+  }
+  #dnd-lobby-app .top-menu-btn .tmb-bars {
+    width: 13px;
+    height: 13px;
+  }
+  #dnd-lobby-app .top-menu-btn .tmb-label {
+    font-size: 11px;
+  }
+  #dnd-lobby-app .btn-lobby-patchnotes .lobby-notif-dot,
+  #dnd-lobby-app .top-menu-btn .lobby-notif-dot {
+    top: 3px;
+    right: 7px;
+  }
+  #dnd-lobby-app .lobby-match-bar {
+    height: 30px;
+    padding: 0 5px 0 9px !important;
+    gap: 5px;
+  }
+  #dnd-lobby-app .lobby-match-bar .lmb-dot {
+    width: 6px;
+    height: 6px;
+  }
+  #dnd-lobby-app .lobby-match-bar .lmb-label {
+    font-size: 10.5px;
+  }
+  #dnd-lobby-app .lobby-match-bar .lmb-timer {
+    font-size: 11px;
+  }
+  #dnd-lobby-app .lobby-match-bar .lmb-cancel {
+    height: 21px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+  /* Raise 던전 입장 Monolith noticeably higher on mobile landscape */
+  .lobby-middle .match-card {
+    align-self: flex-start !important;
+    margin-top: -10px !important;
+    margin-bottom: 0 !important;
+    padding: 14px 11px 10px;
+    gap: 4px;
+  }
+  .monolith-frame-bg {
+    inset: -16px -11px -12px -11px;
+  }
+  .lobby-middle .match-dungeon-thumb {
+    height: 38px;
+  }
+  #dnd-lobby-app .lobby-middle .btn-match-action {
+    min-height: 41px;
+    padding: 5px 18px 4px;
+  }
+}
+
+@media (max-height: 360px) {
+  .lobby-middle .match-card {
+    margin-top: -12px !important;
+    padding: 12px 10px 8px;
+  }
+  .lobby-middle .match-dungeon-thumb {
+    height: 32px;
+  }
+  #dnd-lobby-app .lobby-middle .btn-match-action {
+    min-height: 36px;
+  }
+}
+
 
 
 

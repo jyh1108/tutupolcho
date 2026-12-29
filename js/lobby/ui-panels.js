@@ -235,7 +235,7 @@ window.Abyss.Lobby.Panels = (function () {
         <div class="subtab-body compact-body">
           <div class="shop-grid">
             ${DATA.SHOP_ITEMS.map(item => `
-              <div class="shop-card">
+              <div class="shop-card grade-${item.grade}">
                 <div class="shop-card-top">
                   <div class="shop-glyph-box" style="color:${item.color};border-color:${gradeColor(item.grade)};">${item.glyph}</div>
                   <div class="shop-card-meta">
@@ -243,9 +243,12 @@ window.Abyss.Lobby.Panels = (function () {
                     <p>${item.stat}</p>
                   </div>
                 </div>
-                <button type="button" class="btn-arcade btn-gold shop-buy-btn" data-shop-id="${item.id}">
-                  ${item.price.toLocaleString()} G
-                </button>
+                <div class="shop-card-foot">
+                  <span class="shop-grade-tag" style="color:${gradeColor(item.grade)};">${gradeKorean(item.grade)}</span>
+                  <button type="button" class="btn-arcade btn-gold shop-buy-btn" data-shop-id="${item.id}">
+                    ${item.price.toLocaleString()} G
+                  </button>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -489,8 +492,8 @@ window.Abyss.Lobby.Panels = (function () {
           </div>
         </div>
         <div class="dungeon-modal-footer">
-          <div class="dungeon-footer-summary">길드 전용 보스 토벌 · 추후 오픈</div>
-          <button type="button" id="btn-goto-guild-tab" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 14px;font-size:12px;">길드 보기</button>
+          <div class="dungeon-footer-summary">길드 전용 보스 토벌 · 추후 업데이트 예정</div>
+          <button type="button" id="btn-guild-raid-close" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 16px;font-size:12px;">닫기</button>
         </div>
       </div>
     `;
@@ -507,10 +510,9 @@ window.Abyss.Lobby.Panels = (function () {
     backdrop.querySelectorAll('.raid-card[data-rid]').forEach(card => {
       bindPanelTap(card, () => selectBoss(card.dataset.rid), true);
     });
-    bindPanelTap(backdrop.querySelector('#btn-goto-guild-tab'), () => {
-      sfx.tab();
+    bindPanelTap(backdrop.querySelector('#btn-guild-raid-close'), () => {
+      sfx.click();
       closeModal();
-      if (actions.openTab) actions.openTab('guild');
     }, false);
   }
 

@@ -515,7 +515,7 @@ window.Abyss.Lobby.App = (function () {
     document.body.classList.add('in-lobby', 'screen-is-login');
     document.body.classList.remove('in-dungeon');
 
-    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.25';
+    const appVer = (window.Abyss && window.Abyss.Config && window.Abyss.Config.APP_VERSION) || 'v12.26';
     const verBadge = document.getElementById('login-version-badge');
     if (verBadge) verBadge.textContent = appVer;
     const cornerVer = document.getElementById('login-corner-ver');
@@ -2194,6 +2194,7 @@ window.Abyss.Lobby.App = (function () {
           color: item.color
         });
       }
+      state.shopNpcQuote = `탁월한 선택이오! ${item.name}, 잘 쓰시게나.`;
       updateLobbyUI();
       Panels.renderSubTab('shop', state, panelActions);
       showToast(`${item.name} 구매`);

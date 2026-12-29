@@ -3470,6 +3470,525 @@
   }
 }
 
+/* =========================================================================
+   v12.26 BREAK OUT OF THE OUTER BOX — FULL-VIEWPORT OPEN-STAGE RPG SUB-TABS
+   + MUSEUM OIL-PAINTED PICASSO MERCHANT NPC + FULL MINT-ZONE UTILIZATION
+   (Bottom-Left Mint = Full-Height Picasso NPC/Hero · Bottom-Right Mint = Counter/CTA)
+   ========================================================================= */
+
+/* Rich atmospheric smoked-tavern vignette replacing the giant confining outer box */
+#dnd-lobby-app .subtab-backdrop {
+  background:
+    radial-gradient(ellipse at 22% 58%, rgba(84, 52, 24, 0.24) 0%, rgba(16, 11, 8, 0.78) 46%, rgba(5, 4, 3, 0.93) 100%) !important;
+  backdrop-filter: blur(2px);
+}
+
+/* 1. Abolish the giant centered rectangular cage on ALL sub-tabs -> full 100% open stage! */
+#dnd-lobby-app .subtab-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  transform: none !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet {
+  border: none !important;
+  border-image: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  overflow: visible !important;
+  pointer-events: none !important;
+}
+
+/* 2. Floating Frameless Open-Stage Header (Title + Ruby X Medallion, ZERO divider bar!) */
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head {
+  position: relative;
+  z-index: 12;
+  flex-shrink: 0;
+  margin-top: 56px;
+  padding: 4px 24px 6px !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head::after {
+  display: none !important;
+  content: none !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head h3 {
+  pointer-events: none;
+  font-size: 19px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98), 0 0 18px rgba(0, 0, 0, 0.85);
+}
+
+#dnd-lobby-app .scroll-parchment-sheet .subtab-head .subtab-head-right {
+  pointer-events: auto;
+}
+
+/* Shift title beside the full-height left character on Shop & Class so the feathered beret stays 100% unobstructed! */
+#dnd-lobby-app .subtab-layer[data-scroll-tab="shop"] .scroll-parchment-sheet .subtab-head,
+#dnd-lobby-app .subtab-layer[data-scroll-tab="class"] .scroll-parchment-sheet .subtab-head {
+  padding-left: calc(clamp(300px, 31vw, 430px) + 22px) !important;
+}
+
+/* Re-enable clicks only on actual stage cards, NPCs & interactive blocks (empty open tavern still closes to lobby!) */
+#dnd-lobby-app .scroll-parchment-sheet .subtab-body {
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+
+/* 3. OPEN-STAGE SHOP: Left Picasso Merchant NPC (Full Height to Bottom-Left Mint!)
+      + Center 3x2 Compact RPG Tiles (Above 4 Arches)
+      + Right Inspector & Bronze Buy Counter (Reaching Down into Bottom-Right Mint!) */
+#dnd-lobby-app .shop-body-wrap,
+#dnd-lobby-app .class-open-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+}
+
+#dnd-lobby-app .shop-open-stage,
+#dnd-lobby-app .class-open-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: clamp(300px, 31vw, 430px) minmax(0, 1fr) clamp(260px, 26vw, 340px);
+  gap: 20px;
+  padding: 0 26px 0 8px;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+/* Left Mint-Zone Full-Height Character Stage (Picasso Merchant NPC & Picasso Hero!) */
+#dnd-lobby-app .shop-npc-stage,
+#dnd-lobby-app .class-hero-stage {
+  position: relative;
+  height: calc(100% + 48px);
+  margin-top: -48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: auto;
+  overflow: visible;
+}
+
+#dnd-lobby-app .shop-npc-stage {
+  cursor: pointer;
+}
+
+#dnd-lobby-app .stage-torch-halo {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  width: 96%;
+  height: 76%;
+  background: radial-gradient(ellipse at 50% 52%, rgba(236, 166, 68, 0.24) 0%, rgba(154, 88, 28, 0.08) 46%, transparent 74%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#dnd-lobby-app .stage-character-rig {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  transform-origin: bottom center;
+  will-change: transform;
+  animation: stageNpcBreathe 5.2s ease-in-out infinite;
+}
+
+@keyframes stageNpcBreathe {
+  0%, 100% { transform: translate3d(0, 0px, 0) scale(1, 1); }
+  50%      { transform: translate3d(0, -4px, 0) scale(1.008, 1.014); }
+}
+
+#dnd-lobby-app .stage-character-rig img {
+  height: min(82dvh, 570px);
+  width: auto;
+  max-width: 106%;
+  object-fit: contain;
+  object-position: bottom center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+#dnd-lobby-app .class-hero-rig img {
+  height: min(76dvh, 520px);
+}
+
+/* Floating Borderless Merchant Banter & Class Nameplate tucked inside the Bottom-Left Mint Zone */
+#dnd-lobby-app .merchant-whisper,
+#dnd-lobby-app .stage-nameplate {
+  position: absolute;
+  left: 14px;
+  right: 8px;
+  bottom: 16px;
+  z-index: 6;
+  padding: 9px 13px;
+  border: none !important;
+  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(16, 11, 8, 0.90) 0%, rgba(10, 7, 5, 0.78) 100%);
+  box-shadow:
+    inset 0 2px 10px rgba(0, 0, 0, 0.85),
+    0 8px 22px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+}
+
+#dnd-lobby-app .mw-name,
+#dnd-lobby-app .sn-role {
+  display: block;
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e9be69;
+  letter-spacing: 0.04em;
+  margin-bottom: 2px;
+}
+
+#dnd-lobby-app .mw-quote {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4e8cf;
+  line-height: 1.38;
+  margin: 0;
+}
+
+#dnd-lobby-app .sn-name {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff4da;
+}
+
+/* Center Shop Shelf (3x2 Square RPG Tiles floating cleanly above the 4 Bottom Gothic Arches!) */
+#dnd-lobby-app .shop-open-stage .shop-tiles-grid {
+  pointer-events: auto;
+  align-self: center;
+  width: 100%;
+  max-width: 480px;
+  justify-self: center;
+  height: auto;
+  max-height: none;
+  margin-bottom: 94px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(128px, 1fr));
+  gap: 12px;
+}
+
+/* Right Merchant Counter anchored snugly in the BOTTOM-RIGHT MINT ZONE (zero dead empty vertical stretch!) */
+#dnd-lobby-app .shop-open-stage .shop-inspector {
+  pointer-events: auto;
+  align-self: end;
+  height: auto;
+  max-height: 410px;
+  margin: 0 0 24px;
+  padding: 20px 18px;
+  gap: 14px;
+  background: linear-gradient(180deg, rgba(24, 17, 12, 0.88) 0%, rgba(11, 8, 6, 0.95) 100%) !important;
+  box-shadow:
+    inset 0 2px 14px rgba(0, 0, 0, 0.88),
+    0 12px 32px rgba(0, 0, 0, 0.72) !important;
+}
+
+#dnd-lobby-app .shop-open-stage .shop-insp-buy {
+  max-width: none;
+  width: 100%;
+  height: 44px !important;
+  min-height: 44px !important;
+}
+
+/* Center Skills + Right Mint-Zone Stats/CTA on Class Tab (compact flex stack cleanly ABOVE the 4 arches!) */
+#dnd-lobby-app .class-open-stage .class-skills-list {
+  pointer-events: auto;
+  display: flex !important;
+  flex-direction: column !important;
+  height: auto !important;
+  align-self: center !important;
+  justify-content: center !important;
+  margin: 0 0 96px !important;
+  gap: 11px !important;
+}
+
+#dnd-lobby-app .class-open-stage .skill-item {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  padding: 13px 15px !important;
+}
+
+#dnd-lobby-app .class-open-stage .class-stats-panel {
+  pointer-events: auto;
+  align-self: end;
+  height: auto;
+  margin: 0 0 24px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  border: none !important;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(24, 17, 12, 0.88) 0%, rgba(11, 8, 6, 0.95) 100%) !important;
+  box-shadow:
+    inset 0 2px 14px rgba(0, 0, 0, 0.88),
+    0 12px 32px rgba(0, 0, 0, 0.72) !important;
+}
+
+#dnd-lobby-app .csp-heading {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 14px;
+  font-weight: 900;
+  color: #f4d99b;
+  letter-spacing: 0.04em;
+}
+
+#dnd-lobby-app .class-stats-panel .compact-stat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#dnd-lobby-app .class-switch-cta {
+  width: 100%;
+  height: 42px !important;
+  min-height: 42px !important;
+  font-size: 13.5px !important;
+}
+
+/* 4. Open-Stage Full-Width Layouts for Stash, Guild & Ranking (NO outer rectangle cage!) */
+#dnd-lobby-app .subtab-layer[data-scroll-tab="stash"] .subtab-body,
+#dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .subtab-body,
+#dnd-lobby-app .subtab-layer[data-scroll-tab="ranking"] .subtab-body {
+  padding: 6px 24px 92px !important;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#dnd-lobby-app .stash-columns,
+#dnd-lobby-app .stash-detail-bar,
+#dnd-lobby-app .guild-layout,
+#dnd-lobby-app .guild-empty-box,
+#dnd-lobby-app .ranking-layout {
+  pointer-events: auto;
+}
+
+#dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .guild-layout {
+  height: 100%;
+}
+
+/* On Guild, let the left summary + raid column also flow smoothly into the bottom-left mint space! */
+#dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .subtab-body {
+  padding-bottom: 18px !important;
+}
+
+#dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .guild-members-wrap {
+  margin-bottom: 76px;
+}
+
+#dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .guild-summary-col {
+  padding-bottom: 6px;
+}
+
+/* 5. Mobile Landscape (800x360 Samsung & 844x390 Mobile) Exact Pixel-Precision Mint-Zone Stage! */
+@media (max-height: 480px) {
+  #dnd-lobby-app .subtab-layer {
+    inset: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet {
+    border: none !important;
+    padding: 0 !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .subtab-head {
+    margin-top: 40px;
+    padding: 2px 12px 2px !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet .subtab-head h3 {
+    font-size: 14px;
+  }
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="shop"] .scroll-parchment-sheet .subtab-head,
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="class"] .scroll-parchment-sheet .subtab-head {
+    padding-left: 230px !important;
+  }
+
+  #dnd-lobby-app .shop-open-stage,
+  #dnd-lobby-app .class-open-stage {
+    grid-template-columns: 222px minmax(0, 1fr) 216px;
+    gap: 8px;
+    padding: 0 10px 0 2px;
+  }
+
+  #dnd-lobby-app .shop-npc-stage,
+  #dnd-lobby-app .class-hero-stage {
+    height: calc(100% + 34px);
+    margin-top: -34px;
+  }
+
+  #dnd-lobby-app .stage-character-rig img {
+    height: min(86dvh, 308px);
+    max-width: 108%;
+  }
+
+  #dnd-lobby-app .class-hero-rig img {
+    height: min(82dvh, 294px);
+  }
+
+  #dnd-lobby-app .merchant-whisper,
+  #dnd-lobby-app .stage-nameplate {
+    left: 6px;
+    right: 4px;
+    bottom: 6px;
+    padding: 5px 8px;
+  }
+
+  #dnd-lobby-app .mw-name,
+  #dnd-lobby-app .sn-role {
+    font-size: 9px;
+    margin-bottom: 1px;
+  }
+
+  #dnd-lobby-app .mw-quote {
+    font-size: 9.5px;
+    line-height: 1.28;
+  }
+
+  #dnd-lobby-app .sn-name {
+    font-size: 13px;
+  }
+
+  /* Shop 3x2 square tiles floating cleanly ABOVE the 60px bottom arches with crisp crown clearance */
+  #dnd-lobby-app .shop-open-stage .shop-tiles-grid {
+    margin: 2px 0 72px;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: calc(100% - 74px);
+    gap: 6px;
+    align-self: stretch;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-tile {
+    padding: 5px 4px 4px;
+    gap: 2px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-tile-name {
+    font-size: 10.5px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-tile-price {
+    font-size: 10px;
+  }
+
+  /* Right Merchant Counter flowing all the way into the BOTTOM-RIGHT MINT ZONE! */
+  #dnd-lobby-app .shop-open-stage .shop-inspector {
+    align-self: stretch;
+    max-height: none;
+    margin: 2px 0 10px;
+    padding: 10px 11px;
+    gap: 6px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-insp-icon {
+    width: 38px;
+    height: 38px;
+    font-size: 11px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-insp-title h4 {
+    font-size: 13px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-insp-stat {
+    padding: 7px 9px;
+    font-size: 11px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-insp-meta {
+    font-size: 10px;
+  }
+
+  #dnd-lobby-app .shop-open-stage .shop-insp-buy {
+    height: 36px !important;
+    min-height: 36px !important;
+    font-size: 12px !important;
+  }
+
+  /* Class Skills (compact 3-card stack cleanly above the 4 bottom arches!) & Right Mint-Zone Stats */
+  #dnd-lobby-app .class-open-stage .class-skills-list {
+    margin: 2px 0 72px !important;
+    align-self: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+  }
+
+  #dnd-lobby-app .class-open-stage .skill-item {
+    padding: 7px 10px !important;
+  }
+
+  #dnd-lobby-app .class-open-stage .skill-item-top strong {
+    font-size: 12px;
+  }
+
+  #dnd-lobby-app .class-open-stage .skill-item p {
+    font-size: 10.5px;
+    margin-top: 2px;
+  }
+
+  #dnd-lobby-app .class-open-stage .class-stats-panel {
+    align-self: stretch;
+    margin: 2px 0 10px;
+    padding: 10px 11px;
+    gap: 8px;
+  }
+
+  #dnd-lobby-app .class-stats-panel .compact-stat-list {
+    gap: 9px;
+  }
+
+  #dnd-lobby-app .class-switch-cta {
+    height: 35px !important;
+    min-height: 35px !important;
+    font-size: 12px !important;
+  }
+
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="stash"] .subtab-body,
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="ranking"] .subtab-body {
+    padding: 4px 12px 66px !important;
+  }
+
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .subtab-body {
+    padding: 4px 12px 10px !important;
+  }
+
+  #dnd-lobby-app .subtab-layer[data-scroll-tab="guild"] .guild-members-wrap {
+    margin-bottom: 58px;
+  }
+}
+
+
 
 
 

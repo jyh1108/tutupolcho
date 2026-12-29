@@ -5498,6 +5498,146 @@ body:not(.in-lobby) .hero-live2d *,
   }
 }
 
+/* =========================================================================
+   v12.24 SUB-TAB FULL-SPACE RECLAMATION (SLIM TOP/BOTTOM CHROME ONLY IN SUBTABS)
+   - Reclaims wasted mint top & bottom-corner space when browsing sub-tabs
+   - Keeps Main Lobby 5-Arch Medallions & Hero Stage 100% untouched!
+   ========================================================================= */
+#screen-lobby.in-subtab .lobby-top-bar {
+  padding:
+    max(4px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    0
+    max(12px, env(safe-area-inset-left));
+}
+
+#screen-lobby.in-subtab button.profile-card {
+  width: 164px;
+  min-width: 164px;
+  height: 46px;
+  padding: 0 14px 0 54px !important;
+}
+
+#screen-lobby.in-subtab .party-pennant-btn {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 13px !important;
+}
+
+#screen-lobby.in-subtab .lobby-bottom-bar {
+  padding:
+    0
+    max(12px, env(safe-area-inset-right))
+    max(5px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+}
+
+#screen-lobby.in-subtab .bottom-tabs {
+  width: min(1080px, calc(100vw - 24px));
+  max-width: 100%;
+  padding: 4px 6px !important;
+  gap: 6px !important;
+  align-items: center !important;
+  background: linear-gradient(180deg, rgba(28, 21, 16, 0.96) 0%, rgba(13, 10, 8, 0.98) 100%) !important;
+  border: 1.4px solid rgba(176, 136, 74, 0.62) !important;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(250, 222, 162, 0.18),
+    0 6px 18px rgba(0, 0, 0, 0.85) !important;
+}
+
+#screen-lobby.in-subtab .bottom-tabs::before {
+  display: none !important;
+}
+
+#screen-lobby.in-subtab .nav-tab {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0 !important;
+  height: 36px !important;
+  padding: 0 10px !important;
+  gap: 7px !important;
+  background: linear-gradient(180deg, rgba(40, 31, 24, 0.85) 0%, rgba(19, 15, 12, 0.94) 100%) !important;
+  border: 1px solid rgba(154, 120, 68, 0.36) !important;
+  border-radius: 3px !important;
+  filter: none !important;
+  font-size: 12.5px !important;
+  color: #e4cfa4;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 168, 0.10) !important;
+  transform: none !important;
+}
+
+#screen-lobby.in-subtab .nav-tab .nav-painted-icon {
+  width: 22px !important;
+  height: 22px !important;
+  filter: none !important;
+}
+
+#screen-lobby.in-subtab .nav-tab.active {
+  background: linear-gradient(180deg, #8e6528 0%, #503410 100%) !important;
+  border-color: #f0c975 !important;
+  color: #fff9e8 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 192, 0.44),
+    0 0 10px rgba(224, 172, 74, 0.28) !important;
+}
+
+@media (max-height: 480px) {
+  #screen-lobby.in-subtab .lobby-top-bar {
+    padding:
+      max(3px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      0
+      max(8px, env(safe-area-inset-left));
+  }
+  #screen-lobby.in-subtab button.profile-card {
+    width: 140px;
+    min-width: 140px;
+    height: 38px;
+    padding: 0 10px 0 46px !important;
+  }
+  #screen-lobby.in-subtab button.profile-card .profile-lvl {
+    font-size: 8px;
+  }
+  #screen-lobby.in-subtab button.profile-card .profile-nick {
+    font-size: 11.5px;
+  }
+  #screen-lobby.in-subtab .party-pennant-btn {
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px !important;
+  }
+  #screen-lobby.in-subtab .currency-pill,
+  #screen-lobby.in-subtab .btn-lobby-patchnotes,
+  #screen-lobby.in-subtab .top-menu-btn {
+    height: 30px;
+    min-height: 30px;
+  }
+  #screen-lobby.in-subtab .lobby-bottom-bar {
+    padding:
+      0
+      max(8px, env(safe-area-inset-right))
+      max(3px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  #screen-lobby.in-subtab .bottom-tabs {
+    width: calc(100vw - 16px);
+    padding: 3px 5px !important;
+    gap: 5px !important;
+  }
+  #screen-lobby.in-subtab .nav-tab {
+    height: 30px !important;
+    padding: 0 6px !important;
+    gap: 5px !important;
+    font-size: 11px !important;
+  }
+  #screen-lobby.in-subtab .nav-tab .nav-painted-icon {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
 
 
 

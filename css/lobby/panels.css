@@ -2801,6 +2801,322 @@
   }
 }
 
+/* =========================================================================
+   v12.24 ZERO SCROLL ROLLERS + FULL-SPACE PANEL + COMPACT SQUARE RPG SHOP
+   ========================================================================= */
+
+/* 1. Completely remove bulky wooden scroll rollers from Sub-tabs & Modals */
+#dnd-lobby-app .scroll-roller-track,
+#dnd-lobby-app .modal-box::before,
+#dnd-lobby-app .modal-box::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* 2. Full-Space Clean Dark-Fantasy Frame reclaiming all mint top/bottom/side margins */
+#dnd-lobby-app .subtab-layer {
+  top: 56px !important;
+  bottom: 54px !important;
+  width: min(1080px, calc(100vw - 24px)) !important;
+}
+
+#dnd-lobby-app .scroll-parchment-sheet {
+  padding: 8px 14px 10px !important;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(30, 22, 16, 0.90) 0%, rgba(13, 10, 8, 0.97) 100%),
+    var(--ui-obsidian-tex) center / 140px repeat !important;
+  border: 1.5px solid rgba(186, 146, 80, 0.65) !important;
+  border-radius: 5px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(8, 6, 4, 0.88),
+    inset 0 1px 0 rgba(252, 224, 162, 0.22),
+    0 14px 36px rgba(0, 0, 0, 0.88) !important;
+  will-change: auto;
+}
+
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-parchment-sheet,
+#dnd-lobby-app .subtab-layer.is-switching .scroll-parchment-sheet {
+  animation: subtabCleanFade 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+#dnd-lobby-app .subtab-layer.is-unfurling .scroll-parchment-sheet > *,
+#dnd-lobby-app .subtab-layer.is-switching .scroll-parchment-sheet > * {
+  animation: none !important;
+}
+
+@keyframes subtabCleanFade {
+  0%   { opacity: 0; transform: translateY(6px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#dnd-lobby-app .modal-box {
+  padding: 0 !important;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(30, 22, 16, 0.95) 0%, rgba(13, 10, 8, 0.98) 100%),
+    var(--ui-obsidian-tex) center / 140px repeat !important;
+  border: 1.6px solid rgba(196, 152, 82, 0.72) !important;
+  border-radius: 5px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(8, 6, 4, 0.88),
+    inset 0 1px 0 rgba(252, 224, 162, 0.24),
+    0 20px 48px rgba(0, 0, 0, 0.92) !important;
+  animation: subtabCleanFade 0.16s ease-out forwards !important;
+}
+
+/* 3. Sleek 2-Pane RPG Merchant Shop: Compact Near-Square Item Tiles + Right Inspector */
+#dnd-lobby-app .shop-body-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 12px !important;
+}
+
+#dnd-lobby-app .shop-merchant-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 480px) minmax(240px, 1fr);
+  gap: 14px;
+  height: 100%;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+#dnd-lobby-app .shop-tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  height: 100%;
+  max-height: 310px;
+  min-height: 0;
+}
+
+#dnd-lobby-app .shop-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px 7px;
+  background: linear-gradient(180deg, rgba(30, 22, 16, 0.88) 0%, rgba(16, 12, 9, 0.95) 100%) !important;
+  border: 1.4px solid rgba(146, 114, 66, 0.44) !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(252, 224, 162, 0.10), 0 3px 10px rgba(0, 0, 0, 0.5) !important;
+  text-align: center;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+}
+
+#dnd-lobby-app .shop-tile:hover {
+  border-color: rgba(224, 178, 92, 0.78) !important;
+}
+
+#dnd-lobby-app .shop-tile.selected {
+  background: linear-gradient(180deg, rgba(66, 48, 24, 0.92) 0%, rgba(28, 20, 11, 0.96) 100%) !important;
+  border: 1.8px solid #f0c975 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 192, 0.34),
+    0 0 14px rgba(224, 172, 74, 0.28) !important;
+}
+
+#dnd-lobby-app .shop-tile-grade {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.92;
+}
+
+#dnd-lobby-app .shop-tile .shop-glyph-box {
+  width: 38px;
+  height: 38px;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 4px !important;
+}
+
+#dnd-lobby-app .shop-tile-name {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8ecd0;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+#dnd-lobby-app .shop-tile-price {
+  font-size: 11px;
+  font-weight: 900;
+  color: #e8bc62;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Right Merchant Item Inspector & Purchase Counter */
+#dnd-lobby-app .shop-inspector {
+  height: 100%;
+  max-height: 310px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(180deg, rgba(24, 17, 12, 0.92) 0%, rgba(13, 10, 8, 0.96) 100%);
+  border: 1.4px solid rgba(186, 146, 80, 0.52);
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 rgba(252, 224, 162, 0.14), 0 4px 14px rgba(0, 0, 0, 0.52);
+}
+
+#dnd-lobby-app .shop-insp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#dnd-lobby-app .shop-insp-icon {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 2px solid #8a6b3d;
+  background: radial-gradient(circle at 50% 35%, rgba(42, 30, 20, 0.9) 0%, rgba(12, 9, 6, 0.96) 100%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+#dnd-lobby-app .shop-insp-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+#dnd-lobby-app .shop-insp-title h4 {
+  font-family: 'Noto Serif KR', 'Nanum Myeongjo', Georgia, serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff3d6;
+  line-height: 1.2;
+}
+
+#dnd-lobby-app .shop-insp-stat {
+  padding: 10px 12px;
+  background: rgba(10, 7, 5, 0.72);
+  border: 1px solid rgba(164, 128, 72, 0.32);
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #efe2c6;
+}
+
+#dnd-lobby-app .shop-insp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #bda988;
+  padding-top: 4px;
+  border-top: 1px solid rgba(164, 128, 72, 0.24);
+}
+
+#dnd-lobby-app .shop-insp-meta strong {
+  color: #f6dc9c;
+  font-weight: 900;
+  margin-left: 4px;
+}
+
+#dnd-lobby-app .shop-insp-buy {
+  width: 100%;
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  font-size: 13.5px !important;
+  border-radius: 4px !important;
+}
+
+#dnd-lobby-app .shop-insp-buy:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.5);
+  cursor: default;
+}
+
+@media (max-height: 480px) {
+  #dnd-lobby-app .subtab-layer {
+    top: 43px !important;
+    bottom: 42px !important;
+    width: calc(100vw - 16px) !important;
+  }
+  #dnd-lobby-app .scroll-parchment-sheet {
+    padding: 5px 10px 7px !important;
+  }
+  #dnd-lobby-app .shop-body-wrap {
+    padding: 7px 6px !important;
+  }
+  #dnd-lobby-app .shop-merchant-layout {
+    grid-template-columns: minmax(0, 420px) minmax(210px, 1fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  #dnd-lobby-app .shop-tiles-grid {
+    gap: 7px;
+    max-height: none;
+  }
+  #dnd-lobby-app .shop-tile {
+    padding: 6px 5px 5px;
+    gap: 3px;
+  }
+  #dnd-lobby-app .shop-tile-grade {
+    top: 4px;
+    right: 5px;
+    font-size: 8.5px;
+  }
+  #dnd-lobby-app .shop-tile .shop-glyph-box {
+    width: 32px;
+    height: 32px;
+    font-size: 10px;
+  }
+  #dnd-lobby-app .shop-tile-name {
+    font-size: 11px;
+  }
+  #dnd-lobby-app .shop-tile-price {
+    font-size: 10.5px;
+  }
+  #dnd-lobby-app .shop-inspector {
+    max-height: none;
+    padding: 10px 12px;
+    gap: 7px;
+  }
+  #dnd-lobby-app .shop-insp-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 12px;
+  }
+  #dnd-lobby-app .shop-insp-title h4 {
+    font-size: 14px;
+  }
+  #dnd-lobby-app .shop-insp-stat {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  #dnd-lobby-app .shop-insp-meta {
+    font-size: 11px;
+  }
+  #dnd-lobby-app .shop-insp-buy {
+    height: 34px !important;
+    min-height: 34px !important;
+    font-size: 12.5px !important;
+  }
+}
+
 
 
 

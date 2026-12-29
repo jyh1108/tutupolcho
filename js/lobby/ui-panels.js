@@ -227,41 +227,71 @@ window.Abyss.Lobby.Panels = (function () {
     }
 
     if (tabId === 'shop') {
+      const items = DATA.SHOP_ITEMS || [];
+      if (!state.selectedShopId || !items.some(i => i.id === state.selectedShopId)) {
+        state.selectedShopId = items[0] ? items[0].id : null;
+      }
+      const sel = items.find(i => i.id === state.selectedShopId) || items[0];
+      const getOwnedQty = (name) => {
+        const hit = (state.stash || []).find(s => s.name === name);
+        return hit ? (hit.qty || 1) : 0;
+      };
+      const owned = sel ? getOwnedQty(sel.name) : 0;
+      const canAfford = sel ? (state.gold >= sel.price) : false;
+
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>상점</h3>
-          <span class="sub-gold">${state.gold.toLocaleString()} G</span>
+          <h3>상점 <span class="sub-note">선술집 잡화상</span></h3>
         </div>
-        <div class="subtab-body compact-body">
-          <div class="shop-grid">
-            ${DATA.SHOP_ITEMS.map(item => `
-              <div class="shop-card grade-${item.grade}">
-                <div class="shop-card-top">
+        <div class="subtab-body compact-body shop-body-wrap">
+          <div class="shop-merchant-layout">
+            <div class="shop-tiles-grid">
+              ${items.map(item => `
+                <button type="button" class="shop-tile grade-${item.grade} ${sel && sel.id === item.id ? 'selected' : ''}" data-shop-select="${item.id}">
+                  <span class="shop-tile-grade" style="color:${gradeColor(item.grade)};">${gradeKorean(item.grade)}</span>
                   <div class="shop-glyph-box" style="color:${item.color};border-color:${gradeColor(item.grade)};">${item.glyph}</div>
-                  <div class="shop-card-meta">
-                    <h4>${item.name}</h4>
-                    <p>${item.stat}</p>
+                  <div class="shop-tile-name">${escapeHtml(item.name)}</div>
+                  <div class="shop-tile-price">${item.price.toLocaleString()} G</div>
+                </button>
+              `).join('')}
+            </div>
+
+            ${sel ? `
+              <aside class="shop-inspector">
+                <div class="shop-insp-head">
+                  <div class="shop-insp-icon" style="color:${sel.color};border-color:${gradeColor(sel.grade)};">${sel.glyph}</div>
+                  <div class="shop-insp-title">
+                    <span class="shop-grade-tag" style="color:${gradeColor(sel.grade)};">${gradeKorean(sel.grade)}</span>
+                    <h4>${escapeHtml(sel.name)}</h4>
                   </div>
                 </div>
-                <div class="shop-card-foot">
-                  <span class="shop-grade-tag" style="color:${gradeColor(item.grade)};">${gradeKorean(item.grade)}</span>
-                  <button type="button" class="btn-arcade btn-gold shop-buy-btn" data-shop-id="${item.id}">
-                    ${item.price.toLocaleString()} G
-                  </button>
+                <div class="shop-insp-stat">${escapeHtml(sel.stat)}</div>
+                <div class="shop-insp-meta">
+                  <span>창고 보유 <strong>${owned}개</strong></span>
+                  <span>소지 골드 <strong>${state.gold.toLocaleString()} G</strong></span>
                 </div>
-              </div>
-            `).join('')}
+                <button type="button" id="btn-shop-buy-selected" class="btn-arcade btn-gold shop-insp-buy" ${canAfford ? '' : 'disabled'}>
+                  ${canAfford ? `구매 · ${sel.price.toLocaleString()} G` : `골드 부족 (${sel.price.toLocaleString()} G)`}
+                </button>
+              </aside>
+            ` : ''}
           </div>
         </div>
       `;
 
-      layer.querySelectorAll('.shop-buy-btn').forEach(btn => {
-        bindPanelTap(btn, () => {
-          const item = DATA.SHOP_ITEMS.find(i => i.id === btn.dataset.shopId);
-          if (!item) return;
-          actions.buyShopItem(item);
+      layer.querySelectorAll('.shop-tile[data-shop-select]').forEach(tile => {
+        bindPanelTap(tile, () => {
+          sfx.click();
+          state.selectedShopId = tile.dataset.shopSelect;
+          renderSubTab('shop', state, actions);
         }, true);
       });
+      const buyBtn = layer.querySelector('#btn-shop-buy-selected');
+      if (buyBtn && sel) {
+        bindPanelTap(buyBtn, () => {
+          actions.buyShopItem(sel);
+        }, false);
+      }
       return;
     }
 

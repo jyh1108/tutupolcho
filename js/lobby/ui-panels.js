@@ -75,21 +75,37 @@ window.Abyss.Lobby.Panels = (function () {
     rightWrap.appendChild(closeBtn);
     head.appendChild(rightWrap);
     bindPanelTap(closeBtn, () => {
-      sfx.tab();
+      if (sfx.scrollClose) sfx.scrollClose(); else sfx.tab();
       if (actions.openTab) actions.openTab('lobby');
     }, false);
   }
 
   function renderSubTab(tabId, state, actions) {
     const { ASSETS, DATA, sfx } = getDeps();
-    const layer = document.getElementById('subtab-layer');
+    const outer = document.getElementById('subtab-layer');
+    const layer = document.getElementById('subtab-sheet') || outer;
+    if (!outer) return;
     if (tabId === 'lobby') {
-      layer.classList.add('hidden');
+      outer.classList.add('hidden');
+      outer.classList.remove('is-unfurling', 'is-switching');
+      delete outer.dataset.scrollTab;
       layer.innerHTML = '';
       return;
     }
 
-    layer.classList.remove('hidden');
+    const wasHidden = outer.classList.contains('hidden');
+    const prevTab = outer.dataset.scrollTab || '';
+    outer.dataset.scrollTab = tabId;
+    outer.classList.remove('hidden');
+    if (wasHidden) {
+      outer.classList.remove('is-unfurling', 'is-switching');
+      void outer.offsetWidth;
+      outer.classList.add('is-unfurling');
+    } else if (prevTab && prevTab !== tabId) {
+      outer.classList.remove('is-unfurling', 'is-switching');
+      void outer.offsetWidth;
+      outer.classList.add('is-switching');
+    }
     try {
 
     if (tabId === 'stash') {
@@ -165,30 +181,24 @@ window.Abyss.Lobby.Panels = (function () {
 
     if (tabId === 'class') {
       const cls = classMeta(DATA, state.classId);
+      const fullHeroSrc = (ASSETS.classes && ASSETS.classes[cls.id]) || (ASSETS.portraits && ASSETS.portraits[cls.id]) || '';
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>클래스</h3>
-          <button type="button" id="btn-class-tab-switch" class="sub-action-btn">캐릭터 교체</button>
+          <h3>클래스 <span class="sub-note">${cls.name} · ${cls.role}</span></h3>
         </div>
-        <div class="subtab-body compact-body">
-          <div class="class-tab-grid">
-            <div class="class-summary-card">
-              <div class="class-summary-top">
-                <div class="class-portrait-frame">
-                  <img src="${ASSETS.classes[cls.id]}" alt="${cls.name}">
-                </div>
-                <div class="class-summary-meta">
-                  <div class="class-summary-name">${cls.name}</div>
-                  <div class="class-summary-role">${cls.role}</div>
-                </div>
+        <div class="subtab-body compact-body class-open-body">
+          <div class="class-open-stage">
+            <div class="class-hero-stage" aria-label="${cls.name}">
+              <div class="stage-torch-halo" aria-hidden="true"></div>
+              <div class="stage-character-rig class-hero-rig">
+                <img src="${fullHeroSrc}" alt="${cls.name}" draggable="false" />
               </div>
-              <div class="stat-list compact-stat-list">
-                ${renderMiniStat('체력', cls.stats.hp)}
-                ${renderMiniStat('공격', cls.stats.atk)}
-                ${renderMiniStat('민첩', cls.stats.agi)}
-                ${renderMiniStat('마법', cls.stats.mag)}
+              <div class="stage-nameplate">
+                <span class="sn-role">${cls.role}</span>
+                <strong class="sn-name">${cls.name}</strong>
               </div>
             </div>
+
             <div class="class-skills-list">
               ${cls.skills.map(s => `
                 <div class="skill-item">
@@ -200,6 +210,17 @@ window.Abyss.Lobby.Panels = (function () {
                 </div>
               `).join('')}
             </div>
+
+            <aside class="class-stats-panel">
+              <div class="csp-heading">전투 능력치</div>
+              <div class="stat-list compact-stat-list">
+                ${renderMiniStat('체력', cls.stats.hp)}
+                ${renderMiniStat('공격', cls.stats.atk)}
+                ${renderMiniStat('민첩', cls.stats.agi)}
+                ${renderMiniStat('마법', cls.stats.mag)}
+              </div>
+              <button type="button" id="btn-class-tab-switch" class="btn-arcade btn-gold class-switch-cta">캐릭터 교체</button>
+            </aside>
           </div>
         </div>
       `;
@@ -211,38 +232,111 @@ window.Abyss.Lobby.Panels = (function () {
     }
 
     if (tabId === 'shop') {
+      const items = DATA.SHOP_ITEMS || [];
+      if (!state.selectedShopId || !items.some(i => i.id === state.selectedShopId)) {
+        state.selectedShopId = items[0] ? items[0].id : null;
+      }
+      const sel = items.find(i => i.id === state.selectedShopId) || items[0];
+      const getOwnedQty = (name) => {
+        const hit = (state.stash || []).find(s => s.name === name);
+        return hit ? (hit.qty || 1) : 0;
+      };
+      const owned = sel ? getOwnedQty(sel.name) : 0;
+      const canAfford = sel ? (state.gold >= sel.price) : false;
+      const merchantSrc = (ASSETS.npcs && ASSETS.npcs.merchant) || '';
+      const ITEM_LINES = {
+        shop_hp: '던전 바닥에서 목숨을 살리는 건 결국 물약 한 병이라오.',
+        shop_mp: '마력이 마르면 지팡이도 그저 몽둥이일 뿐이지.',
+        shop_key: '잠긴 궤짝 뒤엔 늘 대박이 숨어 있다네.',
+        shop_dagger: '흑철 날에 출혈까지… 눈썰미가 예사롭지 않군.',
+        shop_shield: '살아 돌아와야 전리품도 챙기는 법이지.',
+        shop_charm: '행운을 돈으로 살 수 있다면, 이거야말로 헐값이오.'
+      };
+      const NPC_CHATS = [
+        '어서 오시오. 오늘 물건은 유독 빛이 곱다오.',
+        '흥정은 사절이지만, 품질만큼은 선술집 최고라네.',
+        '던전 들어가기 전에 주머니 든든히 채워 두시게.',
+        '금화 냄새가 좋군… 귀한 물건 하나 골라 보시오.',
+        '빈손으로 내려갔다간 고블린 밥이 되기 십상이지.'
+      ];
+      const npcQuote = state.shopNpcQuote || (sel && ITEM_LINES[sel.id]) || NPC_CHATS[0];
+
       layer.innerHTML = `
         <div class="subtab-head">
-          <h3>상점</h3>
-          <span class="sub-gold">${state.gold.toLocaleString()} G</span>
+          <h3>상점 <span class="sub-note">선술집 잡화상</span></h3>
         </div>
-        <div class="subtab-body compact-body">
-          <div class="shop-grid">
-            ${DATA.SHOP_ITEMS.map(item => `
-              <div class="shop-card">
-                <div class="shop-card-top">
-                  <div class="shop-glyph-box" style="color:${item.color};border-color:${gradeColor(item.grade)};">${item.glyph}</div>
-                  <div class="shop-card-meta">
-                    <h4>${item.name}</h4>
-                    <p>${item.stat}</p>
+        <div class="subtab-body compact-body shop-body-wrap">
+          <div class="shop-open-stage">
+            <div class="shop-npc-stage" id="shop-npc-tap" role="button" tabindex="0" aria-label="잡화상 베르나르">
+              <div class="stage-torch-halo" aria-hidden="true"></div>
+              <div class="stage-character-rig merchant-npc-rig">
+                <img src="${merchantSrc}" alt="잡화상 베르나르" draggable="false" />
+              </div>
+              <div class="merchant-whisper">
+                <span class="mw-name">잡화상 베르나르</span>
+                <p id="merchant-quote-text" class="mw-quote">${escapeHtml(npcQuote)}</p>
+              </div>
+            </div>
+
+            <div class="shop-tiles-grid">
+              ${items.map(item => `
+                <button type="button" class="shop-tile grade-${item.grade} ${sel && sel.id === item.id ? 'selected' : ''}" data-shop-select="${item.id}">
+                  <span class="shop-tile-grade" style="color:${gradeColor(item.grade)};">${gradeKorean(item.grade)}</span>
+                  <div class="shop-glyph-box" style="color:${item.color};">${item.glyph}</div>
+                  <div class="shop-tile-name">${escapeHtml(item.name)}</div>
+                  <div class="shop-tile-price">${item.price.toLocaleString()} G</div>
+                </button>
+              `).join('')}
+            </div>
+
+            ${sel ? `
+              <aside class="shop-inspector">
+                <div class="shop-insp-head">
+                  <div class="shop-insp-icon" style="color:${sel.color};">${sel.glyph}</div>
+                  <div class="shop-insp-title">
+                    <span class="shop-grade-tag" style="color:${gradeColor(sel.grade)};">${gradeKorean(sel.grade)}</span>
+                    <h4>${escapeHtml(sel.name)}</h4>
                   </div>
                 </div>
-                <button type="button" class="btn-arcade btn-gold shop-buy-btn" data-shop-id="${item.id}">
-                  ${item.price.toLocaleString()} G
+                <div class="shop-insp-stat">${escapeHtml(sel.stat)}</div>
+                <div class="shop-insp-meta">
+                  <span>창고 보유 <strong>${owned}개</strong></span>
+                  <span>소지 골드 <strong>${state.gold.toLocaleString()} G</strong></span>
+                </div>
+                <button type="button" id="btn-shop-buy-selected" class="btn-arcade btn-gold shop-insp-buy" ${canAfford ? '' : 'disabled'}>
+                  ${canAfford ? `구매 · ${sel.price.toLocaleString()} G` : `골드 부족 (${sel.price.toLocaleString()} G)`}
                 </button>
-              </div>
-            `).join('')}
+              </aside>
+            ` : ''}
           </div>
         </div>
       `;
 
-      layer.querySelectorAll('.shop-buy-btn').forEach(btn => {
-        bindPanelTap(btn, () => {
-          const item = DATA.SHOP_ITEMS.find(i => i.id === btn.dataset.shopId);
-          if (!item) return;
-          actions.buyShopItem(item);
+      const npcTap = layer.querySelector('#shop-npc-tap');
+      if (npcTap) {
+        bindPanelTap(npcTap, () => {
+          sfx.click();
+          state._npcIdx = ((state._npcIdx || 0) + 1) % NPC_CHATS.length;
+          state.shopNpcQuote = NPC_CHATS[state._npcIdx];
+          const qEl = layer.querySelector('#merchant-quote-text');
+          if (qEl) qEl.textContent = state.shopNpcQuote;
+        }, false);
+      }
+
+      layer.querySelectorAll('.shop-tile[data-shop-select]').forEach(tile => {
+        bindPanelTap(tile, () => {
+          sfx.click();
+          state.selectedShopId = tile.dataset.shopSelect;
+          state.shopNpcQuote = ITEM_LINES[state.selectedShopId] || NPC_CHATS[0];
+          renderSubTab('shop', state, actions);
         }, true);
       });
+      const buyBtn = layer.querySelector('#btn-shop-buy-selected');
+      if (buyBtn && sel) {
+        bindPanelTap(buyBtn, () => {
+          actions.buyShopItem(sel);
+        }, false);
+      }
       return;
     }
 
@@ -473,8 +567,8 @@ window.Abyss.Lobby.Panels = (function () {
           </div>
         </div>
         <div class="dungeon-modal-footer">
-          <div class="dungeon-footer-summary">길드 전용 보스 토벌 · 추후 오픈</div>
-          <button type="button" id="btn-goto-guild-tab" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 14px;font-size:12px;">길드 보기</button>
+          <div class="dungeon-footer-summary">길드 전용 보스 토벌 · 추후 업데이트 예정</div>
+          <button type="button" id="btn-guild-raid-close" class="btn-arcade btn-gold" style="min-height:36px;padding:6px 16px;font-size:12px;">닫기</button>
         </div>
       </div>
     `;
@@ -491,10 +585,9 @@ window.Abyss.Lobby.Panels = (function () {
     backdrop.querySelectorAll('.raid-card[data-rid]').forEach(card => {
       bindPanelTap(card, () => selectBoss(card.dataset.rid), true);
     });
-    bindPanelTap(backdrop.querySelector('#btn-goto-guild-tab'), () => {
-      sfx.tab();
+    bindPanelTap(backdrop.querySelector('#btn-guild-raid-close'), () => {
+      sfx.click();
       closeModal();
-      if (actions.openTab) actions.openTab('guild');
     }, false);
   }
 
@@ -730,7 +823,10 @@ window.Abyss.Lobby.Panels = (function () {
         }
       }
       if (sfxBtn) sfxBtn.textContent = sfx.enabled ? 'ON' : 'OFF';
-      if (sfx.enabled) sfx.click();
+      if (sfx.enabled) {
+        sfx.click();
+        if (sfx.startAmbience && document.body.classList.contains('in-lobby')) sfx.startAmbience();
+      }
     }, true);
     bindPanelTap(backdrop.querySelector('#btn-toggle-fs'), () => {
       sfx.click();

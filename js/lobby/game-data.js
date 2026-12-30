@@ -76,8 +76,8 @@ window.Abyss.Lobby.Data = {
     },
     squad: {
       id: 'squad',
-      name: '다인팟',
-      fullName: '다인팟 모드',
+      name: '스쿼드',
+      fullName: '스쿼드 모드',
       shortMeta: '최대 4인 · 총 8인',
       maxParty: 4,
       totalPlayers: 8
